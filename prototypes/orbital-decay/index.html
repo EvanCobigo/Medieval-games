@@ -1,0 +1,1256 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is flying the Exodus in a decaying, debris-choked orbit, while ordering a small fleet, fun for one 12-minute match? -->
+<!-- Date: 2026-12-06 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbital Decay</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #04060f; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; cursor: crosshair; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="config.js"></script>
+<script>
+'use strict';
+// Orbital Decay: pilot the Exodus in a decaying orbit, command a small fleet from a slowed-time
+// view, keep the home station up, and destroy the Ascendancy flagship Exegesis.
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 1280, H = 720;        // logical size
+const PIXEL = false;
+const FONT = '"Consolas", "Menlo", "DejaVu Sans Mono", monospace'; // mission-control type
+const TITLE = 'Orbital Decay';
+const CONTROLS = [
+  'W thrust   S brake (match the orbit)   A / D turn',
+  'Mouse aim   Left-click fire   Space dodge boost',
+  'R burn fuel to climb   E (hold) board a disabled ship',
+  'Tab command view: click a wing, then a target or an orbit',
+  'Z / X / C build fighter / lancer / gunship   V reboost the station',
+  'P pause   M mute',
+];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap';
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rr = (a, b) => a + (b - a) * rng();
+const events = [];
+
+// ---- Palette (the brief's Look) ---------------------------------------------------------
+const C = {
+  void: '#070b1a', star: '#8fa3c8',
+  usHull: '#e8f4ff', usAccent: '#3fe0ff', usDark: '#24425e',
+  themHull: '#d9a63a', themAccent: '#c4223a', themGlow: '#ffd36b', themDark: '#5a3a12',
+  debris: '#7d8590', amber: '#ffb02e',
+  planetA: '#137080', planetB: '#06343b', atmo: '#ff8a3d',
+  ring: 'rgba(63,224,255,0.22)', hud: '#bfe9ff', hudDim: '#6f93ad', warn: '#ffb02e', bad: '#ff4d5e',
+  engine: '#ffb070',
+};
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let VIEW_K = 1;
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const s = k;
+  const r = s * (devicePixelRatio || 1);
+  VIEW_K = r;
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = true;
+}
+addEventListener('resize', fit); fit();
+function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+function text(s, x, y, size, c, align = 'center') {
+  ctx.fillStyle = c; ctx.font = `${size}px ${FONT}`; ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+
+// ---- Input ---------------------------------------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+const held = code => down.has(code);
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('blur', () => { down.clear(); mouse.down = false; });
+const mouse = { x: W / 2, y: H / 2, down: false, clicks: [] };
+function toLogical(e) {
+  const b = canvas.getBoundingClientRect();
+  return { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * H };
+}
+canvas.addEventListener('pointermove', e => { const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; });
+canvas.addEventListener('pointerdown', e => {
+  startAudio();
+  const p = toLogical(e); mouse.x = p.x; mouse.y = p.y;
+  if (e.button === 0) { mouse.down = true; mouse.clicks.push({ x: p.x, y: p.y, b: 0 }); }
+  if (e.button === 2) mouse.clicks.push({ x: p.x, y: p.y, b: 2 });
+});
+addEventListener('pointerup', e => { if (e.button === 0) mouse.down = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---- Audio ---------------------------------------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out };
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+function noise(dur, vol = 0.3, freq = 800) {
+  if (!audio || muted) return;
+  const ac = audio.ac, n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (((i * 2654435761) >>> 0) / 4294967296 * 2 - 1) * (1 - i / n);
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+  src.connect(f).connect(g).connect(audio.out); src.start();
+}
+let sfxGate = {};
+function sfx(name) {
+  const now = state ? state.t : 0;
+  const gap = { shot: 0.05, hit: 0.04, boom: 0.06, scoop: 0.05, alert: 1.2 }[name] || 0;
+  if (sfxGate[name] !== undefined && now - sfxGate[name] < gap && now >= sfxGate[name]) return;
+  sfxGate[name] = now;
+  switch (name) {
+    case 'shot': tone(920, 0.05, 'square', 0.04, 0.6); break;
+    case 'enemyshot': tone(420, 0.07, 'sawtooth', 0.03, 0.7); break;
+    case 'lance': tone(180, 0.5, 'sawtooth', 0.08, 3); break;
+    case 'hit': tone(200, 0.06, 'square', 0.05, 0.5); break;
+    case 'boom': noise(0.5, 0.35, 600); break;
+    case 'bigboom': noise(1.6, 0.6, 300); tone(60, 1.2, 'sine', 0.4, 0.5); break;
+    case 'scoop': tone(1300, 0.06, 'triangle', 0.08, 1.5); break;
+    case 'bank': tone(660, 0.1, 'triangle', 0.12); setTimeout(() => tone(990, 0.15, 'triangle', 0.12), 90); break;
+    case 'alert': tone(740, 0.18, 'square', 0.1); setTimeout(() => tone(554, 0.25, 'square', 0.1), 200); break;
+    case 'order': tone(1180, 0.05, 'sine', 0.1); setTimeout(() => tone(1480, 0.06, 'sine', 0.1), 60); break;
+    case 'select': tone(880, 0.05, 'sine', 0.08); break;
+    case 'build': tone(330, 0.12, 'triangle', 0.12, 2); break;
+    case 'boost': noise(0.25, 0.2, 1800); break;
+    case 'reboost': tone(140, 0.5, 'sawtooth', 0.08, 2.5); break;
+    case 'deny': tone(160, 0.12, 'square', 0.08); break;
+    case 'board': tone(520, 0.3, 'triangle', 0.12, 2); break;
+    case 'cascade': tone(300, 0.6, 'sawtooth', 0.1, 0.3); break;
+  }
+}
+
+// ---- Orbital model ------------------------------------------------------------------
+// Everything rides an orbit flow: a tangential speed that is faster lower down, and a sink
+// (decay) that is fastest near the atmosphere. A body's own velocity is relative to that flow.
+function omega(r) { return tune.orbit_speed * Math.pow(400 / Math.max(r, 50), tune.orbit_exp); }
+function sink(r) { return tune.decay_edge * Math.exp(-(r - tune.atmo_r) / tune.decay_scale) + tune.decay_floor; }
+function flow(x, y) {
+  const r = Math.hypot(x, y) || 1, om = omega(r), s = sink(r);
+  return { x: -y * om - x / r * s, y: x * om - y / r * s };
+}
+function tierName(r) { return r < tune.atmo_r ? 'BURNING' : r < tune.low_top ? 'LOW' : r < tune.mid_top ? 'MID' : 'HIGH'; }
+
+// ---- Ship kinds --------------------------------------------------------------------
+const KIND = {
+  exodus: { r: 18, name: 'Exodus' },
+  station: { r: 34, name: 'Home station' },
+  fighter: { r: 8, name: 'Fighter' },
+  lancer: { r: 10, name: 'Lancer' },
+  gunship: { r: 13, name: 'Gunship' },
+  exegesis: { r: 56, name: 'Exegesis' },
+  satellite: { r: 10, name: 'Sensor satellite' },
+};
+function maxHp(kind) {
+  return { exodus: tune.exodus_hull, station: tune.station_hull, fighter: tune.fighter_hp, lancer: tune.lancer_hp,
+    gunship: tune.gunship_hp, exegesis: tune.exegesis_hp, satellite: 10 }[kind];
+}
+function speedOf(kind) { return { fighter: tune.fighter_speed, lancer: tune.lancer_speed, gunship: tune.gunship_speed, exegesis: tune.exegesis_speed }[kind] || 0; }
+
+let scene, state, nextId = 1;
+function makeShip(kind, side, x, y) {
+  const m = maxHp(kind);
+  const s = { id: nextId++, kind, side, x, y, vx: 0, vy: 0, wx: 0, wy: 0, a: 0, hp: m, max: m,
+    r: KIND[kind].r, cd: rr(0, 1), charge: 0, disabled: false, disabledT: 0, dead: false,
+    order: null, target: null, flash: 0, launchT: 20, boardT: 0, captured: false, lastHitBy: '' };
+  const f = flow(x, y); s.wx = f.x; s.wy = f.y;
+  s.a = Math.atan2(f.y, f.x);
+  state.ships.push(s);
+  return s;
+}
+function polar(r, th) { return { x: Math.cos(th) * r, y: Math.sin(th) * r }; }
+
+// ---- Reset ---------------------------------------------------------------------------
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  nextId = 1;
+  state = { t: 0, score: 0, gained: '', ships: [], shots: [], debris: [], parts: [], markers: [],
+    msgs: [], banner: null, pings: [], selection: [], selKind: null, command: false,
+    cam: { x: 0, y: 0, z: tune.pilot_zoom }, carried: 0, banked: tune.start_scrap, fuel: tune.fuel_start,
+    boostCd: 0, invuln: 0, thrusting: false, aim: 0, gunCd: 0, gunSide: 1, respawnT: 0,
+    raidIdx: 0, lateRaids: 0, nextLate: 0, warned: -1, descended: false, cascade: { n: 0, t: -99 },
+    stats: { kills: 0, captures: 0, cascades: 0, bestCascade: 0, salvaged: 0, built: 0 },
+    hint: 0, hintT: 0, everMoved: false, ended: null, endT: 0, boardTarget: null, alertT: -99,
+    stars: [] };
+  for (let i = 0; i < 160; i++) state.stars.push({ x: rng() * W, y: rng() * H, b: rr(0.2, 0.9), d: rr(0.02, 0.08) });
+  // Home station, mid tier, angle 0
+  const sp = polar(tune.station_start_r, 0);
+  state.station = makeShip('station', 'us', sp.x, sp.y);
+  // The Exodus, just ahead along the orbit
+  const ep = polar(tune.station_start_r + 10, 0.16);
+  state.exodus = makeShip('exodus', 'us', ep.x, ep.y);
+  // Escort fighters
+  for (let i = 0; i < tune.start_fighters; i++) {
+    const p = polar(tune.station_start_r - 20 - i * 16, 0.1 + i * 0.04);
+    const f = makeShip('fighter', 'us', p.x, p.y);
+    f.order = { type: 'guard', target: state.exodus };
+  }
+  // The Exegesis, parked in the high tier on the far side
+  const xp = polar(760, Math.PI);
+  state.exegesis = makeShip('exegesis', 'them', xp.x, xp.y);
+  state.exegesis.order = { type: 'park' };
+  // Ascendancy sensor satellites: the tutorial target just ahead, and a few more
+  const tp = polar(tune.station_start_r + 50, 0.34);
+  state.tutorialSat = makeShip('satellite', 'them', tp.x, tp.y);
+  [[300, 1.6], [420, 2.6], [280, 4.0], [500, 4.9]].forEach(([r, th]) => { const p = polar(r, th); makeShip('satellite', 'them', p.x, p.y); });
+  // The old junk ring in the low tier: slow debris, safe to scoop
+  for (let i = 0; i < tune.junk_count; i++) {
+    const r = rr(tune.atmo_r + 25, tune.low_top - 10), th = rng() * Math.PI * 2;
+    const p = polar(r, th);
+    addDebris(p.x, p.y, rr(-25, 25), 0, rr(2.5, 5.5));
+  }
+  state.cam.x = state.exodus.x; state.cam.y = state.exodus.y;
+}
+
+// ---- Debris ----------------------------------------------------------------------------
+function addDebris(x, y, vt, vr, size) {
+  const verts = [], n = 4 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rr(-0.3, 0.3); verts.push([Math.cos(a) * size * rr(0.55, 1.1), Math.sin(a) * size * rr(0.55, 1.1)]); }
+  state.debris.push({ x, y, vt, vr, size, verts, rot: rng() * 6.28, spin: rr(-3, 3), wx: 0, wy: 0, amber: false, age: 0 });
+  if (state.debris.length > tune.debris_cap) state.debris.shift();
+}
+function shatter(s) {
+  const counts = { fighter: 6, lancer: 9, gunship: 14, exegesis: 70, satellite: 8, exodus: 12 };
+  const n = counts[s.kind] || 6;
+  const r = Math.hypot(s.x, s.y) || 1, tx = -s.y / r, ty = s.x / r, nx = s.x / r, ny = s.y / r;
+  const rvt = s.vx * tx + s.vy * ty, rvr = s.vx * nx + s.vy * ny;
+  const spread = s.kind === 'satellite' ? Math.min(30, tune.debris_spread) : tune.debris_spread;
+  for (let i = 0; i < n; i++) {
+    const ang = rng() * 6.28, d = rr(0, s.r);
+    addDebris(s.x + Math.cos(ang) * d, s.y + Math.sin(ang) * d, rvt + rr(-spread, spread), rvr + rr(-40, 40), rr(2, s.kind === 'exegesis' ? 9 : 5));
+  }
+}
+
+// ---- Effects -------------------------------------------------------------------------
+function burst(x, y, n, color, speed, life, size = 2) {
+  for (let i = 0; i < n; i++) {
+    const a = rng() * 6.28, v = rr(0.2, 1) * speed;
+    state.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(0.5, 1) * life, max: life, color, size });
+  }
+}
+function boomRing(x, y, r, color) { state.parts.push({ ring: true, x, y, r0: r * 0.2, r1: r, life: 0.5, max: 0.5, color }); }
+function msg(text, color = C.hud) { state.msgs.push({ text, t: 3.5, color }); if (state.msgs.length > 3) state.msgs.shift(); }
+function banner(text, color = C.warn, t = 4) { state.banner = { text, t, color }; }
+
+// ---- Damage, death, capture -------------------------------------------------------------
+function onScreen(x, y) {
+  const c = state.cam, sx = (x - c.x) * c.z + W / 2, sy = (y - c.y) * c.z + H / 2;
+  return sx > 0 && sx < W && sy > 0 && sy < H;
+}
+function hurt(s, dmg, source) {
+  if (s.dead) return;
+  if (s === state.exodus && state.invuln > 0) return;
+  if (s.kind === 'gunship') dmg = Math.max(dmg * 0.1, dmg - tune.gunship_armor);
+  s.hp -= dmg; s.flash = 0.08; s.lastHitBy = source;
+  if (s.side === 'us' && s !== state.exodus && !state.command && !onScreen(s.x, s.y)) {
+    state.pings.push({ x: s.x, y: s.y, t: 1.2 });
+    if (state.t - state.alertT > 6) { state.alertT = state.t; sfx('alert'); msg(s === state.station ? 'Station under attack: Tab to see it' : 'Escorts in a fight off screen', C.warn); }
+  }
+  if (s.hp <= 0) { kill(s, source); return; }
+  if (s.side === 'them' && (s.kind === 'lancer' || s.kind === 'gunship') && !s.disabled &&
+      source !== 'debris' && s.hp <= s.max * tune.disable_frac) {
+    s.disabled = true; s.disabledT = tune.disabled_time;
+    msg(`${KIND[s.kind].name} disabled: hold E beside it to board`, C.usAccent);
+  }
+}
+function kill(s, source) {
+  s.dead = true; s.hp = 0;
+  shatter(s);
+  const big = s.kind === 'exegesis' || s.kind === 'station';
+  burst(s.x, s.y, big ? 120 : 26, s.side === 'us' ? C.usAccent : C.themGlow, big ? 260 : 140, big ? 2 : 0.9, big ? 3 : 2);
+  burst(s.x, s.y, big ? 60 : 12, C.engine, big ? 120 : 70, 1.2, 3);
+  boomRing(s.x, s.y, s.r * 3, s.side === 'us' ? C.usAccent : C.themGlow);
+  sfx(big ? 'bigboom' : 'boom');
+  if (s.side === 'them') { state.stats.kills++; state.score += { fighter: 10, lancer: 20, gunship: 30, satellite: 5, exegesis: 500 }[s.kind] || 0; }
+  if (source === 'debris') {
+    const cw = tune.cascade_window;
+    if (state.t - state.cascade.t < cw) state.cascade.n++; else state.cascade.n = 1;
+    state.cascade.t = state.t;
+    if (state.cascade.n >= 2) {
+      if (state.cascade.n === 2) state.stats.cascades++;
+      state.stats.bestCascade = Math.max(state.stats.bestCascade, state.cascade.n);
+      banner(`KESSLER CASCADE x${state.cascade.n}`, C.amber, 2.5); sfx('cascade');
+    }
+  }
+  if (s === state.exodus) {
+    state.respawnT = tune.respawn_time;
+    if (state.carried > 0) msg(`Exodus lost with ${Math.round(state.carried)} scrap aboard`, C.bad);
+    state.carried = 0;
+  }
+  if (s === state.station && !state.ended) endMatch(false, 'The home station was destroyed');
+  if (s === state.exegesis && !state.ended) endMatch(true, 'The Exegesis is destroyed');
+}
+function endMatch(won, why) {
+  state.ended = { won, why }; state.endT = 2.5;
+  banner(why, won ? C.usAccent : C.bad, 3);
+  events.push({ type: won ? 'win' : 'loss' });
+}
+
+// ---- Steering --------------------------------------------------------------------------
+function steer(s, tx, ty, tvx, tvy, speed, accel, dt, slowR = 120) {
+  const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1;
+  const k = Math.min(1, d / slowR);
+  const f = flow(s.x, s.y);
+  const dvx = dx / d * speed * k + tvx - f.x - s.vx, dvy = dy / d * speed * k + tvy - f.y - s.vy;
+  const m = Math.hypot(dvx, dvy) || 1, a = Math.min(m, accel * dt);
+  s.vx += dvx / m * a; s.vy += dvy / m * a;
+}
+function turnTo(s, ang, rate, dt) {
+  let d = ang - s.a; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
+  s.a += Math.max(-rate * dt, Math.min(rate * dt, d));
+  return Math.abs(d);
+}
+function nearestFoe(s, x, y, range) {
+  let best = null, bd = range;
+  for (const o of state.ships) {
+    if (o.dead || o.side === s.side) continue;
+    if (s.side === 'them' && o.side !== 'us') continue;
+    if (o.kind === 'satellite' && s !== state.exodus) continue; // left for the pilot or a direct order
+    const d = Math.hypot(o.x - x, o.y - y) - o.r;
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
+}
+function fire(s, ang, speed, dmg, life, kind, spreadN = 1, spreadA = 0) {
+  for (let i = 0; i < spreadN; i++) {
+    const a = ang + (spreadN > 1 ? (i / (spreadN - 1) - 0.5) * spreadA : 0);
+    const ox = s.x + Math.cos(s.a) * s.r * 0.8, oy = s.y + Math.sin(s.a) * s.r * 0.8;
+    state.shots.push({ x: ox, y: oy, vx: s.wx + Math.cos(a) * speed, vy: s.wy + Math.sin(a) * speed, life, dmg, side: s.side, kind });
+  }
+}
+
+// Fight a target with this kind's way of fighting.
+function fight(s, t, dt) {
+  const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+  s.cd -= dt;
+  if (s.kind === 'fighter') {
+    // Dart in, strafe around, lead the shot
+    if (d > 150) steer(s, t.x, t.y, t.wx, t.wy, tune.fighter_speed, 320, dt, 60);
+    else {
+      const oa = Math.atan2(s.y - t.y, s.x - t.x) + (s.id % 2 ? 0.9 : -0.9);
+      steer(s, t.x + Math.cos(oa) * 110, t.y + Math.sin(oa) * 110, t.wx, t.wy, tune.fighter_speed, 320, dt, 40);
+    }
+    const lead = d / 520;
+    const la = Math.atan2(t.y + (t.wy - s.wy) * lead - s.y, t.x + (t.wx - s.wx) * lead - s.x);
+    const off = turnTo(s, d < tune.fighter_range * 1.4 ? la : Math.atan2(s.vy + 1e-6, s.vx), 6, dt);
+    if (d < tune.fighter_range && off < 0.25 && s.cd <= 0) {
+      s.cd = 1 / 3; fire(s, s.a + rr(-0.05, 0.05), 520, tune.fighter_dmg, 0.6, 'bullet');
+      if (onScreen(s.x, s.y)) sfx('enemyshot');
+    }
+  } else if (s.kind === 'lancer') {
+    // Keep at range, charge, fire a heavy lance (no lead: fast ships slip it)
+    if (d > tune.lancer_range * 0.85) steer(s, t.x, t.y, t.wx, t.wy, tune.lancer_speed, 120, dt);
+    else if (d < tune.lancer_range * 0.6) steer(s, s.x - dx, s.y - dy, t.wx, t.wy, tune.lancer_speed, 120, dt);
+    else steer(s, s.x, s.y, t.wx, t.wy, 0, 120, dt);
+    const off = turnTo(s, ang, 1.0, dt);
+    if (s.charge > 0) {
+      s.charge -= dt;
+      if (s.charge <= 0) { fire(s, s.a, 680, tune.lancer_dmg, 1.0, 'lance'); s.cd = 3.5; if (onScreen(s.x, s.y)) sfx('lance'); }
+    } else if (s.cd <= 0 && off < 0.08 && d < tune.lancer_range) { s.charge = 0.9; }
+  } else if (s.kind === 'gunship') {
+    // Close in and throw flak: shreds small fast ships
+    steer(s, t.x, t.y, t.wx, t.wy, tune.gunship_speed, 90, dt, 170);
+    turnTo(s, ang, 1.5, dt);
+    if (d < 270 && s.cd <= 0) { s.cd = 1.1; fire(s, ang, 380, tune.gunship_dmg, 0.75, 'flak', 5, 0.5); if (onScreen(s.x, s.y)) sfx('enemyshot'); }
+  }
+}
+
+function updateAI(s, dt) {
+  if (s.kind === 'station' || s.kind === 'satellite' || s === state.exodus) return;
+  if (s.disabled) {
+    s.disabledT -= dt; s.vx *= 1 - 0.3 * dt; s.vy *= 1 - 0.3 * dt; s.a += 0.6 * dt;
+    if (rng() < 6 * dt) burst(s.x + rr(-6, 6), s.y + rr(-6, 6), 2, C.amber, 50, 0.4, 1.5);
+    if (s.disabledT <= 0) { s.disabled = false; s.hp = Math.max(s.hp, s.max * 0.35); }
+    return;
+  }
+  if (s.kind === 'exegesis') { updateExegesis(s, dt); return; }
+  if (s.side === 'them') {
+    const ex = state.exodus;
+    let t = null;
+    if (s.kind === 'fighter' && !ex.dead && Math.hypot(ex.x - s.x, ex.y - s.y) < 400) t = ex;
+    t = t || nearestFoe(s, s.x, s.y, 300) || (state.station.dead ? null : state.station);
+    if (t) fight(s, t, dt);
+    return;
+  }
+  // Our fleet: follow orders
+  const o = s.order || (s.order = { type: 'guard', target: state.exodus });
+  if (o.type === 'attack') {
+    if (!o.target || o.target.dead || o.target.side === 'us') { s.order = { type: 'guard', target: state.exodus }; return; }
+    fight(s, o.target, dt); return;
+  }
+  if (o.type === 'hold') {
+    const p = polar(o.r, o.th);
+    const foe = nearestFoe(s, p.x, p.y, 320);
+    if (foe) { fight(s, foe, dt); return; }
+    const f = flow(p.x, p.y);
+    steer(s, p.x, p.y, f.x, f.y, speedOf(s.kind), 200, dt);
+    turnTo(s, Math.atan2(s.wy, s.wx), 3, dt); return;
+  }
+  // guard
+  let lead = o.target && !o.target.dead ? o.target : (state.exodus.dead ? state.station : state.exodus);
+  const foe = nearestFoe(s, lead.x, lead.y, 360);
+  if (foe) { fight(s, foe, dt); return; }
+  const idx = state.ships.indexOf(s) % 6, ba = Math.atan2(-lead.wy, -lead.wx) + (idx - 2.5) * 0.35;
+  steer(s, lead.x + Math.cos(ba) * (60 + idx * 6), lead.y + Math.sin(ba) * (60 + idx * 6), lead.wx, lead.wy, speedOf(s.kind) * 1.2, 260, dt);
+  turnTo(s, Math.atan2(s.wy, s.wx), 3, dt);
+}
+
+function updateExegesis(s, dt) {
+  if (!state.descended && s.hp < s.max * tune.exegesis_anger) {
+    state.descended = true; banner('THE EXEGESIS IS ANGERED: IT DESCENDS', C.bad, 4); sfx('alert');
+  }
+  if (state.descended && !state.station.dead) {
+    const st = state.station;
+    steer(s, st.x, st.y, st.wx, st.wy, tune.exegesis_speed, 20, dt, 200);
+    s.launchT -= dt;
+    if (s.launchT <= 0) {
+      s.launchT = 25;
+      for (let i = 0; i < 2; i++) { const f = makeShip('fighter', 'them', s.x + rr(-30, 30), s.y + rr(-30, 30)); f.vx = s.vx; f.vy = s.vy; }
+    }
+  } else {
+    s.vx *= 1 - dt; s.vy *= 1 - dt;
+  }
+  turnTo(s, Math.atan2(s.wy, s.wx), 0.4, dt);
+  // Broadsides: salvos off whichever flank has a target
+  s.cd -= dt;
+  if (s.cd <= 0) {
+    const t = nearestFoe(s, s.x, s.y, 520);
+    if (t) {
+      s.cd = 3.2;
+      const side = Math.sign(Math.sin(Math.atan2(t.y - s.y, t.x - s.x) - s.a)) || 1;
+      const base = s.a + side * Math.PI / 2;
+      for (let i = 0; i < 7; i++) {
+        const along = (i - 3) * 16;
+        state.shots.push({ x: s.x + Math.cos(s.a) * along + Math.cos(base) * 26, y: s.y + Math.sin(s.a) * along + Math.sin(base) * 26,
+          vx: s.wx + Math.cos(base + rr(-0.12, 0.12)) * 300, vy: s.wy + Math.sin(base + rr(-0.12, 0.12)) * 300,
+          life: 1.9, dmg: tune.exegesis_broadside_dmg, side: 'them', kind: 'shell' });
+      }
+      if (onScreen(s.x, s.y)) { sfx('enemyshot'); noise(0.3, 0.2, 400); }
+    }
+  }
+}
+
+// ---- The player's Exodus --------------------------------------------------------------
+function updateExodus(dt, realDt) {
+  const ex = state.exodus;
+  if (ex.dead) {
+    state.respawnT -= dt;
+    if (state.respawnT <= 0) {
+      const st = state.station;
+      ex.dead = false; ex.hp = ex.max; ex.x = st.x + 40; ex.y = st.y; ex.vx = 0; ex.vy = 0;
+      state.fuel = Math.max(state.fuel, 40); state.invuln = 1.5;
+      msg('Exodus relaunched from the station', C.usAccent);
+    }
+    return;
+  }
+  // Steering: drift, thrust, brake to match the orbit
+  if (held('KeyA') || held('ArrowLeft')) ex.a -= tune.exodus_turn * dt;
+  if (held('KeyD') || held('ArrowRight')) ex.a += tune.exodus_turn * dt;
+  state.thrusting = held('KeyW') || held('ArrowUp');
+  if (state.thrusting) { ex.vx += Math.cos(ex.a) * tune.exodus_thrust * dt; ex.vy += Math.sin(ex.a) * tune.exodus_thrust * dt; }
+  if (held('KeyS') || held('ArrowDown')) {
+    const m = Math.hypot(ex.vx, ex.vy), b = Math.min(m, tune.exodus_brake * dt);
+    if (m > 0) { ex.vx -= ex.vx / m * b; ex.vy -= ex.vy / m * b; }
+  }
+  ex.vx *= 1 - tune.exodus_drag * dt * 0.5; ex.vy *= 1 - tune.exodus_drag * dt * 0.5;
+  const sp = Math.hypot(ex.vx, ex.vy);
+  if (sp > tune.exodus_max) { ex.vx *= tune.exodus_max / sp; ex.vy *= tune.exodus_max / sp; }
+  if (sp > 60) state.everMoved = true;
+  // Dodge boost
+  state.boostCd -= dt; state.invuln -= dt;
+  if (pressed('Space') && state.boostCd <= 0) {
+    state.boostCd = tune.boost_cooldown; state.invuln = tune.boost_invuln;
+    ex.vx += Math.cos(ex.a) * tune.boost_impulse; ex.vy += Math.sin(ex.a) * tune.boost_impulse;
+    burst(ex.x - Math.cos(ex.a) * 24, ex.y - Math.sin(ex.a) * 24, 18, C.engine, 120, 0.5, 2.5); sfx('boost');
+  }
+  // Reboost: burn fuel to climb
+  if (pressed('KeyR')) {
+    if (state.fuel >= tune.reboost_fuel) {
+      state.fuel -= tune.reboost_fuel;
+      const r = Math.hypot(ex.x, ex.y) || 1;
+      ex.vx += ex.x / r * tune.reboost_impulse; ex.vy += ex.y / r * tune.reboost_impulse;
+      burst(ex.x - ex.x / r * 22, ex.y - ex.y / r * 22, 24, C.engine, 150, 0.7, 2.5); sfx('reboost');
+      if (state.hint === 3) state.reboosted = true;
+    } else { msg('Not enough fuel: scoop debris for more', C.warn); sfx('deny'); }
+  }
+  // Guns aim at the mouse
+  const c = state.cam, mx = (mouse.x - W / 2) / c.z + c.x, my = (mouse.y - H / 2) / c.z + c.y;
+  state.aim = Math.atan2(my - ex.y, mx - ex.x);
+  state.gunCd -= dt;
+  if (!state.command && (mouse.down || held('KeyF')) && state.gunCd <= 0) {
+    state.gunCd = 1 / tune.gun_rate; state.gunSide *= -1;
+    const px = -Math.sin(ex.a) * 5 * state.gunSide, py = Math.cos(ex.a) * 5 * state.gunSide;
+    const a = state.aim + rr(-0.03, 0.03);
+    state.shots.push({ x: ex.x + px + Math.cos(a) * 12, y: ex.y + py + Math.sin(a) * 12, vx: ex.wx + Math.cos(a) * tune.bullet_speed, vy: ex.wy + Math.sin(a) * tune.bullet_speed,
+      life: tune.bullet_life, dmg: tune.gun_damage, side: 'us', kind: 'bolt' });
+    sfx('shot');
+  }
+  // Bank scrap and repair at the station
+  const st = state.station, ds = Math.hypot(st.x - ex.x, st.y - ex.y);
+  if (ds < tune.bank_range && !st.dead) {
+    if (state.carried >= 1) {
+      const n = Math.round(state.carried); state.banked += n; state.carried = 0;
+      msg(`+${n} scrap banked at the station`, C.usAccent); sfx('bank'); state.bankedOnce = true;
+    }
+    ex.hp = Math.min(ex.max, ex.hp + tune.station_repair * dt);
+  }
+  // Boarding: hold E beside a disabled ship
+  let bt = null, bd = tune.board_range;
+  for (const s of state.ships) if (s.disabled && !s.dead && s.side === 'them') { const d = Math.hypot(s.x - ex.x, s.y - ex.y) - s.r; if (d < bd) { bd = d; bt = s; } }
+  state.boardTarget = bt;
+  if (bt && held('KeyE')) {
+    bt.boardT += dt;
+    if (rng() < 10 * dt) burst(bt.x, bt.y, 2, C.usAccent, 40, 0.4, 1.5);
+    if (bt.boardT >= tune.board_time) {
+      bt.side = 'us'; bt.disabled = false; bt.hp = bt.max * 0.5; bt.captured = true; bt.boardT = 0;
+      bt.order = { type: 'guard', target: ex }; state.stats.captures++;
+      banner(`${KIND[bt.kind].name} captured: it joins your fleet`, C.usAccent, 3); sfx('board');
+    }
+  } else if (bt) bt.boardT = Math.max(0, bt.boardT - dt);
+}
+
+// ---- Command view -----------------------------------------------------------------------
+const BUTTONS = [
+  { key: 'KeyZ', label: 'Z  Fighter', cost: () => tune.cost_fighter, act: () => build('fighter') },
+  { key: 'KeyX', label: 'X  Lancer', cost: () => tune.cost_lancer, act: () => build('lancer') },
+  { key: 'KeyC', label: 'C  Gunship', cost: () => tune.cost_gunship, act: () => build('gunship') },
+  { key: 'KeyV', label: 'V  Reboost station', cost: () => tune.station_reboost_cost, act: () => reboostStation() },
+];
+function buttonRect(i) { return { x: 24 + i * 214, y: H - 70, w: 200, h: 48 }; }
+function fleet() { return state.ships.filter(s => s.side === 'us' && !s.dead && (s.kind === 'fighter' || s.kind === 'lancer' || s.kind === 'gunship')); }
+function build(kind) {
+  const cost = tune['cost_' + kind];
+  if (state.station.dead) return;
+  if (fleet().length >= tune.fleet_cap) { msg('Fleet is at its cap', C.warn); sfx('deny'); return; }
+  if (state.banked < cost) { msg(`Need ${cost} banked scrap: bring salvage to the station`, C.warn); sfx('deny'); return; }
+  state.banked -= cost;
+  const st = state.station, s = makeShip(kind, 'us', st.x + rr(-20, 20), st.y + rr(-20, 20));
+  s.order = { type: 'guard', target: state.exodus };
+  state.stats.built++; msg(`${KIND[kind].name} launched`, C.usAccent); sfx('build');
+}
+function reboostStation() {
+  if (state.banked < tune.station_reboost_cost) { msg(`Need ${tune.station_reboost_cost} banked scrap to reboost the station`, C.warn); sfx('deny'); return; }
+  state.banked -= tune.station_reboost_cost;
+  const st = state.station, r = Math.hypot(st.x, st.y), k = (r + tune.station_reboost_alt) / r;
+  st.x *= k; st.y *= k;
+  burst(st.x, st.y, 30, C.engine, 120, 0.8, 2.5); msg('Station reboosted', C.usAccent); sfx('reboost');
+}
+function screenToWorld(x, y) { const c = state.cam; return { x: (x - W / 2) / c.z + c.x, y: (y - H / 2) / c.z + c.y }; }
+function selectKind(kind) {
+  state.selKind = kind;
+  state.selection = fleet().filter(s => kind === 'all' || s.kind === kind);
+  if (state.selection.length) { sfx('select'); msg(`${state.selection.length} ${kind === 'all' ? 'ships' : KIND[kind].name.toLowerCase() + 's'} selected: click a target, a ship, or an orbit`, C.hud); }
+  else { msg(`No ${kind === 'all' ? 'ships' : KIND[kind].name.toLowerCase() + 's'} yet: build one (Z X C)`, C.warn); sfx('deny'); }
+}
+function commandClick(cl) {
+  if (cl.b === 2) { state.selection = []; state.selKind = null; return; }
+  for (let i = 0; i < BUTTONS.length; i++) {
+    const b = buttonRect(i);
+    if (cl.x > b.x && cl.x < b.x + b.w && cl.y > b.y && cl.y < b.y + b.h) { BUTTONS[i].act(); return; }
+  }
+  const p = screenToWorld(cl.x, cl.y), pick = 16 / state.cam.z;
+  // Own fleet ship: select its whole wing
+  let mine = null, md = pick;
+  for (const s of fleet()) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < md) { md = d; mine = s; } }
+  if (mine) { selectKind(mine.kind); return; }
+  state.selection = state.selection.filter(s => !s.dead && s.side === 'us');
+  if (!state.selection.length) { msg('Click one of your ships first (or press 1 2 3 4)', C.warn); return; }
+  let foe = null, fd = pick;
+  for (const s of state.ships) { if (s.dead || s.side !== 'them') continue; const d = Math.hypot(s.x - p.x, s.y - p.y) - s.r; if (d < fd) { fd = d; foe = s; } }
+  let order, label;
+  if (foe) { order = { type: 'attack', target: foe }; label = `attack the ${KIND[foe.kind].name.toLowerCase()}`; }
+  else if (Math.hypot(state.station.x - p.x, state.station.y - p.y) < 60) { order = { type: 'guard', target: state.station }; label = 'guard the station'; }
+  else if (!state.exodus.dead && Math.hypot(state.exodus.x - p.x, state.exodus.y - p.y) < 50) { order = { type: 'guard', target: state.exodus }; label = 'guard the Exodus'; }
+  else { const r = Math.hypot(p.x, p.y); order = { type: 'hold', r, th: Math.atan2(p.y, p.x) }; label = `hold the ${tierName(r).toLowerCase()} orbit`; }
+  for (const s of state.selection) s.order = { ...order };
+  state.markers.push({ x: p.x, y: p.y, t: 0.8, color: foe ? C.bad : C.usAccent, follow: order.type === 'hold' ? order : null });
+  msg(`Orders: ${label}`, C.usAccent); sfx('order');
+}
+
+// ---- Raids -----------------------------------------------------------------------------
+function raidList() {
+  const off = tune.first_raid - 90;
+  return RAIDS.map(r => ({ ...r, t: r.t + off }));
+}
+function nextRaid() {
+  const list = raidList();
+  if (state.raidIdx < list.length) return list[state.raidIdx];
+  return { t: state.nextLate, f: 3 + state.lateRaids, g: 1 + Math.floor(state.lateRaids / 2), l: 1 + Math.floor(state.lateRaids / 2), late: true };
+}
+function raidText(r) {
+  const k = tune.raid_size, parts = [];
+  if (r.f) parts.push(`${Math.max(1, Math.round(r.f * k))} fighters`);
+  if (r.g) parts.push(`${Math.max(1, Math.round(r.g * k))} gunships`);
+  if (r.l) parts.push(`${Math.max(1, Math.round(r.l * k))} lancers`);
+  return parts.join(', ');
+}
+function spawnRaid(r) {
+  const k = tune.raid_size, x = state.exegesis.dead ? polar(760, Math.PI) : state.exegesis;
+  const add = (kind, n) => { for (let i = 0; i < Math.max(1, Math.round(n * k)); i++) { const a = rng() * 6.28, d = rr(70, 130); makeShip(kind, 'them', x.x + Math.cos(a) * d, x.y + Math.sin(a) * d); } };
+  if (r.f) add('fighter', r.f); if (r.g) add('gunship', r.g); if (r.l) add('lancer', r.l);
+  banner(`RAID LAUNCHED: ${raidText(r)}`, C.bad, 3); sfx('alert');
+  state.pings.push({ x: x.x, y: x.y, t: 3 });
+}
+function updateRaids() {
+  const list = raidList();
+  if (state.raidIdx >= list.length && state.nextLate === 0) state.nextLate = Math.max(tune.exegesis_descend, list[list.length - 1].t) + tune.late_raid_gap;
+  const r = nextRaid();
+  const key = state.raidIdx + state.lateRaids * 100;
+  if (state.t >= r.t - tune.raid_warning && state.warned !== key) {
+    state.warned = key; banner(`RAID INBOUND: ${raidText(r)}`, C.warn, 3.5); sfx('alert');
+    if (state.hint < 4) state.hint = 4;
+  }
+  if (state.t >= r.t) {
+    spawnRaid(r);
+    if (r.late) { state.lateRaids++; state.nextLate += tune.late_raid_gap; } else state.raidIdx++;
+  }
+  if (!state.descended && state.t >= tune.exegesis_descend) {
+    state.descended = true; banner('THE EXEGESIS IS DESCENDING', C.bad, 4.5); sfx('alert');
+  }
+}
+
+// ---- The step ----------------------------------------------------------------------------
+function updatePlay(realDt) {
+  if (state.ended) {
+    state.endT -= realDt;
+    if (state.endT <= 0) {
+      const st = state.stats, mm = Math.floor(state.t / 60), ss = String(Math.floor(state.t % 60)).padStart(2, '0');
+      state.summary = `${mm}:${ss}   kills ${st.kills}   captured ${st.captures}   cascades ${st.cascades}   salvaged ${Math.round(st.salvaged)}`;
+      state.gained = state.ended.won ? 'Victory: the Exegesis falls' : state.ended.why;
+      scene = state.ended.won ? 'results' : 'over';
+      return;
+    }
+  }
+  if (pressed('Tab')) {
+    state.command = !state.command;
+    if (state.command && state.hint === 4) state.hint = 5;
+    sfx('select');
+  }
+  for (const [code, kind] of [['Digit1', 'fighter'], ['Digit2', 'lancer'], ['Digit3', 'gunship'], ['Digit4', 'all']]) if (pressed(code)) selectKind(kind);
+  for (const b of BUTTONS) if (pressed(b.key)) b.act();
+  const clicks = mouse.clicks; mouse.clicks = [];
+  if (state.command) for (const cl of clicks) commandClick(cl);
+
+  const dt = realDt * (state.command ? tune.command_slow : 1);
+  state.t += dt;
+  if (!state.ended) updateRaids();
+  updateExodus(dt, realDt);
+
+  // Ships: AI, gravity, flow, atmosphere, edge
+  for (const s of state.ships) {
+    if (s.dead) continue;
+    updateAI(s, dt);
+    const r = Math.hypot(s.x, s.y) || 1;
+    if (s.kind !== 'station' && s.kind !== 'satellite') {
+      const g = tune.grav * Math.pow(400 / r, 2) * (s.kind === 'exegesis' ? 0 : 1);
+      s.vx -= s.x / r * g * dt; s.vy -= s.y / r * g * dt;
+    } else { s.vx = 0; s.vy = 0; }
+    if (s !== state.exodus && s.kind !== 'station') { s.vx *= 1 - 0.2 * dt; s.vy *= 1 - 0.2 * dt; }
+    if (r > tune.world_r) { s.vx -= s.x / r * 200 * dt; s.vy -= s.y / r * 200 * dt; }
+    const f = flow(s.x, s.y);
+    s.wx = s.vx + f.x; s.wy = s.vy + f.y;
+    s.x += s.wx * dt; s.y += s.wy * dt;
+    s.flash -= dt;
+    if (r < tune.atmo_r) {
+      if (s === state.station) { if (!state.ended) { kill(s, 'atmosphere'); state.ended.why = 'The home station burned up in the atmosphere'; state.banner.text = state.ended.why; } }
+      else { hurt(s, tune.burn_damage * dt * (s.kind === 'exodus' ? 1 : 2), 'atmosphere'); if (rng() < 20 * dt) burst(s.x, s.y, 2, C.atmo, 60, 0.5, 2); }
+    }
+  }
+  // Station turret
+  const st = state.station;
+  if (!st.dead) {
+    st.cd -= dt; st.a += 0.15 * dt;
+    if (st.cd <= 0 && tune.station_gun_rate > 0) {
+      const t = nearestFoe(st, st.x, st.y, 260);
+      if (t) { st.cd = 1 / tune.station_gun_rate; const a = Math.atan2(t.y - st.y, t.x - st.x);
+        state.shots.push({ x: st.x, y: st.y, vx: st.wx + Math.cos(a) * 480, vy: st.wy + Math.sin(a) * 480, life: 0.7, dmg: tune.station_gun_damage, side: 'us', kind: 'bolt' }); }
+    }
+  }
+  // Shots
+  for (const p of state.shots) {
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    if (p.life <= 0) continue;
+    for (const s of state.ships) {
+      if (s.dead || s.side === p.side) continue;
+      if (Math.abs(s.x - p.x) > s.r + 4 || Math.abs(s.y - p.y) > s.r + 4) continue;
+      if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + 2) {
+        hurt(s, p.dmg, p.side === 'us' ? 'player' : 'enemy'); p.life = 0;
+        burst(p.x, p.y, 3, p.side === 'us' ? C.usAccent : C.themGlow, 60, 0.25, 1.5);
+        if (onScreen(p.x, p.y)) sfx('hit');
+        break;
+      }
+    }
+  }
+  state.shots = state.shots.filter(p => p.life > 0);
+  // Debris: ride the orbit, scoop, hit, burn
+  const ex = state.exodus;
+  for (const d of state.debris) {
+    const r = Math.hypot(d.x, d.y) || 1, tx = -d.y / r, ty = d.x / r, nx = d.x / r, ny = d.y / r;
+    d.vr *= 1 - 0.8 * dt; d.vt *= 1 - 0.01 * dt;
+    const f = flow(d.x, d.y);
+    d.wx = f.x + tx * d.vt + nx * d.vr; d.wy = f.y + ty * d.vt + ny * d.vr;
+    d.x += d.wx * dt; d.y += d.wy * dt; d.rot += d.spin * dt; d.age += dt;
+    if (r < tune.atmo_r) { d.dead = true; if (rng() < 0.5) burst(d.x, d.y, 4, C.atmo, 50, 0.6, 2); continue; }
+    d.amber = false;
+    for (const s of state.ships) {
+      if (s.dead) continue;
+      const dx = s.x - d.x, dy = s.y - d.y;
+      if (Math.abs(dx) > s.r + 230 || Math.abs(dy) > s.r + 230) continue;
+      const dist = Math.hypot(dx, dy);
+      const rvx = d.wx - s.wx, rvy = d.wy - s.wy, rel = Math.hypot(rvx, rvy);
+      if (s === ex && dist < 220 && rel > tune.scoop_speed && (rvx * dx + rvy * dy) > 0) d.amber = true;
+      if (dist > s.r + d.size) continue;
+      if (s === ex && rel < tune.scoop_speed && !s.dead) {
+        const sc = tune.debris_scrap * d.size / 4, fu = tune.debris_fuel * d.size / 4;
+        state.carried += sc; state.stats.salvaged += sc; state.fuel = Math.min(tune.fuel_max, state.fuel + fu);
+        d.dead = true; burst(d.x, d.y, 4, C.usAccent, 40, 0.3, 1.5); sfx('scoop'); break;
+      }
+      if (rel >= tune.scoop_speed) {
+        hurt(s, tune.debris_damage_base + (rel - tune.scoop_speed) * tune.debris_damage_k * d.size / 4, 'debris');
+        d.dead = true; burst(d.x, d.y, 6, C.amber, 90, 0.4, 2); if (onScreen(d.x, d.y)) sfx('hit'); break;
+      }
+    }
+  }
+  state.debris = state.debris.filter(d => !d.dead);
+  state.ships = state.ships.filter(s => !s.dead || s === state.exodus || s === state.station || s === state.exegesis);
+  state.selection = state.selection.filter(s => !s.dead && s.side === 'us');
+  // Effects and timers
+  for (const p of state.parts) { p.life -= realDt; if (!p.ring) { p.x += p.vx * realDt; p.y += p.vy * realDt; p.vx *= 0.98; p.vy *= 0.98; } }
+  state.parts = state.parts.filter(p => p.life > 0);
+  if (state.parts.length > 1500) state.parts.splice(0, state.parts.length - 1500);
+  for (const m of state.msgs) m.t -= realDt; state.msgs = state.msgs.filter(m => m.t > 0);
+  for (const m of state.markers) m.t -= realDt; state.markers = state.markers.filter(m => m.t > 0);
+  for (const p of state.pings) p.t -= realDt; state.pings = state.pings.filter(p => p.t > 0);
+  if (state.banner) { state.banner.t -= realDt; if (state.banner.t <= 0) state.banner = null; }
+  // Tutorial hints, taught by doing
+  state.hintT += realDt;
+  if (state.hint === 0 && state.everMoved && state.hintT > 2) { state.hint = 1; state.hintT = 0; }
+  if (state.hint === 1 && state.tutorialSat.dead) { state.hint = 2; state.hintT = 0; }
+  if (state.hint === 2 && state.carried > 0) { state.hint = 3; state.hintT = 0; }
+  if (state.hint === 3 && (state.bankedOnce || state.hintT > 25)) { state.hint = 4; state.hintT = 0; }
+  if (state.hint === 5 && state.hintT > 12) state.hint = 6;
+  // Camera
+  const tgt = state.command ? { x: 0, y: 0, z: H / (2 * (tune.world_r + 40)) }
+    : (ex.dead ? { x: st.x, y: st.y, z: tune.pilot_zoom } : { x: ex.x + ex.wx * 0.25, y: ex.y + ex.wy * 0.25, z: tune.pilot_zoom - Math.min(0.3, Math.hypot(ex.vx, ex.vy) / 1000) });
+  const k = Math.min(1, realDt * 6);
+  state.cam.x += (tgt.x - state.cam.x) * k; state.cam.y += (tgt.y - state.cam.y) * k; state.cam.z += (tgt.z - state.cam.z) * k;
+}
+
+// ---- Drawing: figures ----------------------------------------------------------------------
+function poly(pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); }
+function cols(s) {
+  const us = s.side === 'us';
+  return { hull: us ? C.usHull : C.themHull, acc: us ? C.usAccent : C.themAccent, dark: us ? C.usDark : C.themDark, glow: us ? C.usAccent : C.themGlow };
+}
+function drawExodus(s, thrust, aim) {
+  const c = cols(s);
+  if (thrust) { ctx.fillStyle = C.engine; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(state.t * 60);
+    poly([[-27, -11], [-44 - rr(0, 8), -8], [-27, -5]]); ctx.fill(); poly([[-27, 5], [-44 - rr(0, 8), 8], [-27, 11]]); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.fillStyle = c.dark; ctx.fillRect(-28, -12, 9, 7); ctx.fillRect(-28, 5, 9, 7);
+  poly([[-22, -9], [-14, -13], [6, -11], [28, -7], [30, -2], [16, -2], [16, 2], [30, 2], [28, 7], [6, 11], [-14, 13], [-22, 9]]);
+  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.strokeStyle = c.acc; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(10, -6); ctx.moveTo(-16, 6); ctx.lineTo(10, 6); ctx.stroke();
+  ctx.fillStyle = c.acc; poly([[-20, -2], [-12, -2], [-12, 2], [-20, 2]]); ctx.fill();
+  // Turret, aimed independently
+  ctx.save(); ctx.translate(-2, 0); ctx.rotate(aim);
+  ctx.fillStyle = c.dark; poly([[-5, -5], [3, -6], [6, 0], [3, 6], [-5, 5], [-7, 0]]); ctx.fill();
+  ctx.fillStyle = c.acc; ctx.fillRect(4, -3.5, 12, 2); ctx.fillRect(4, 1.5, 12, 2);
+  ctx.restore();
+}
+function drawFighterUs(c) {
+  poly([[11, 0], [-6, -8], [-3, -2.5], [-8, 0], [-3, 2.5], [-6, 8]]); ctx.fillStyle = c.hull; ctx.fill();
+  ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = c.acc; poly([[6, 0], [-1, -1.5], [-1, 1.5]]); ctx.fill();
+  poly([[4, -3], [8, -6], [6, -2]]); ctx.fill(); poly([[4, 3], [8, 6], [6, 2]]); ctx.fill();
+}
+function drawLancerUs(c) {
+  ctx.fillStyle = c.hull; poly([[20, 0], [12, -2], [-14, -2], [-14, 2], [12, 2]]); ctx.fill();
+  ctx.fillStyle = c.dark; ctx.fillRect(-12, -8, 11, 4); ctx.fillRect(-12, 4, 11, 4);
+  ctx.strokeStyle = c.hull; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-6, -2); ctx.moveTo(-6, 4); ctx.lineTo(-6, 2); ctx.stroke();
+  ctx.fillStyle = c.acc; poly([[20, 0], [15, -1.5], [15, 1.5]]); ctx.fill();
+}
+function drawGunshipUs(c) {
+  ctx.fillStyle = c.dark; ctx.fillRect(-4, -14, 10, 4); ctx.fillRect(-4, 10, 10, 4);
+  poly([[12, -6], [12, 6], [5, 10], [-10, 10], [-13, 4], [-13, -4], [-10, -10], [5, -10]]); ctx.fillStyle = c.hull; ctx.fill();
+  ctx.strokeStyle = c.dark; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = c.acc; ctx.fillRect(12, -4, 6, 2); ctx.fillRect(12, 2, 6, 2); ctx.fillRect(-6, -2, 10, 4);
+}
+function drawFighterThem(c) {
+  ctx.beginPath(); ctx.moveTo(10, 0); ctx.quadraticCurveTo(4, -11, -9, -11); ctx.quadraticCurveTo(-1, -6, -3, 0);
+  ctx.quadraticCurveTo(-1, 6, -9, 11); ctx.quadraticCurveTo(4, 11, 10, 0); ctx.closePath();
+  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = c.acc; poly([[6, 0], [2, -2.5], [-1, 0], [2, 2.5]]); ctx.fill();
+}
+function drawLancerThem(c) {
+  poly([[22, 0], [0, -5], [-15, 0], [0, 5]]); ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
+  ctx.strokeStyle = c.glow; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, 0, 4, 12, 0, 0, 6.283); ctx.stroke();
+  ctx.fillStyle = c.acc; poly([[22, 0], [16, -1.8], [16, 1.8]]); ctx.fill();
+}
+function drawGunshipThem(c) {
+  ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(13, -13, -3, -14); ctx.lineTo(-13, -10); ctx.lineTo(-13, 10); ctx.lineTo(-3, 14);
+  ctx.quadraticCurveTo(13, 13, 15, 0); ctx.closePath();
+  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.strokeStyle = c.acc; ctx.lineWidth = 2.2; ctx.beginPath();
+  ctx.moveTo(-6, -7); ctx.lineTo(1, 0); ctx.lineTo(-6, 7); ctx.moveTo(1, -7); ctx.lineTo(8, 0); ctx.lineTo(1, 7); ctx.stroke();
+}
+function insignia(x, y, r, color) {
+  ctx.save(); ctx.translate(x, y); ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, rad = i % 2 ? r * 0.4 : r; ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawExegesis(c) {
+  // Engine bells
+  ctx.fillStyle = C.engine; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(state.t * 8);
+  for (const y of [-14, 0, 14]) { poly([[-78, y - 5], [-96, y], [-78, y + 5]]); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = c.dark; for (const y of [-14, 0, 14]) ctx.fillRect(-84, y - 5, 10, 10);
+  // Main hull: a cathedral of layered plates
+  poly([[78, 0], [44, -9], [24, -22], [-8, -27], [-44, -31], [-70, -20], [-78, -8], [-78, 8], [-70, 20], [-44, 31], [-8, 27], [24, 22], [44, 9]]);
+  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 2; ctx.stroke();
+  // Plate arcs
+  ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4;
+  for (const x of [-50, -26, -2, 22]) { ctx.beginPath(); ctx.moveTo(x, -26 + (x > 0 ? x * 0.15 : 0)); ctx.quadraticCurveTo(x + 14, 0, x, 26 - (x > 0 ? x * 0.15 : 0)); ctx.stroke(); }
+  // Broadside batteries
+  ctx.fillStyle = c.acc;
+  for (let i = 0; i < 7; i++) { const x = -48 + i * 14; ctx.fillRect(x, -31 + Math.max(0, x) * 0.12, 6, 4); ctx.fillRect(x, 27 - Math.max(0, x) * 0.12, 6, 4); }
+  // Spire bow and engraved trim
+  ctx.strokeStyle = c.glow; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(78, 0); ctx.lineTo(30, 0); ctx.moveTo(44, -9); ctx.lineTo(60, -4); ctx.moveTo(44, 9); ctx.lineTo(60, 4); ctx.stroke();
+  ctx.shadowColor = c.glow; ctx.shadowBlur = CHEAP ? 0 : 14;
+  insignia(-14, 0, 13, c.acc); insignia(-14, 0, 6, c.glow);
+  ctx.shadowBlur = 0;
+}
+function drawSatellite(c) {
+  ctx.fillStyle = c.dark; ctx.fillRect(-3, -24, 6, 15); ctx.fillRect(-3, 9, 6, 15);
+  ctx.strokeStyle = c.hull; ctx.lineWidth = 0.8;
+  for (let y = -22; y < 24; y += 4) { if (Math.abs(y) < 9) continue; ctx.beginPath(); ctx.moveTo(-3, y); ctx.lineTo(3, y); ctx.stroke(); }
+  ctx.fillStyle = c.hull; ctx.fillRect(-5, -5, 10, 10);
+  ctx.strokeStyle = c.acc; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(9, 0, 5, -1.2, 1.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(9, 0); ctx.stroke();
+}
+function drawStation(s) {
+  const c = cols(s);
+  ctx.save(); ctx.rotate(s.a);
+  // Solar wings
+  for (const sgn of [-1, 1]) {
+    ctx.fillStyle = '#1d3e5c'; ctx.fillRect(sgn > 0 ? 36 : -66, -9, 30, 18);
+    ctx.strokeStyle = c.acc; ctx.lineWidth = 0.8; ctx.strokeRect(sgn > 0 ? 36 : -66, -9, 30, 18);
+    for (let i = 1; i < 5; i++) { const x = (sgn > 0 ? 36 : -66) + i * 6; ctx.beginPath(); ctx.moveTo(x, -9); ctx.lineTo(x, 9); ctx.stroke(); }
+    ctx.strokeStyle = c.hull; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sgn * 30, 0); ctx.lineTo(sgn * 36, 0); ctx.stroke();
+  }
+  // Ring
+  ctx.strokeStyle = c.hull; ctx.lineWidth = 6; ctx.beginPath();
+  for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.283 + 0.39; ctx.lineTo(Math.cos(a) * 28, Math.sin(a) * 28); } ctx.stroke();
+  ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
+  // Spokes and hub
+  ctx.strokeStyle = c.hull; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.39; ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10); ctx.lineTo(Math.cos(a) * 25, Math.sin(a) * 25); } ctx.stroke();
+  ctx.fillStyle = c.dark; poly([[12, 0], [6, -10], [-6, -10], [-12, 0], [-6, 10], [6, 10]]); ctx.fill();
+  ctx.fillStyle = c.acc; poly([[6, 0], [3, -5], [-3, -5], [-6, 0], [-3, 5], [3, 5]]); ctx.fill();
+  ctx.restore();
+  if (Math.floor(state.t * 2) % 2) { ctx.fillStyle = C.usAccent; ctx.fillRect(-2, -38, 4, 4); }
+}
+function drawShipBody(s) {
+  const c = cols(s);
+  if (s.kind === 'station') { drawStation(s); return; }
+  ctx.save(); ctx.rotate(s.a);
+  if (s.disabled) ctx.globalAlpha = 0.55 + 0.25 * Math.sin(state.t * 20);
+  const native = s.captured ? 'them' : s.side; // captured ships keep their hull shape
+  switch (s.kind) {
+    case 'exodus': ctx.restore(); ctx.save(); ctx.rotate(s.a); drawExodus(s, state.thrusting && s === state.exodus, (state.aim || 0) - s.a); break;
+    case 'fighter': native === 'us' ? drawFighterUs(c) : drawFighterThem(c); break;
+    case 'lancer': native === 'us' ? drawLancerUs(c) : drawLancerThem(c); break;
+    case 'gunship': native === 'us' ? drawGunshipUs(c) : drawGunshipThem(c); break;
+    case 'exegesis': drawExegesis(c); break;
+    case 'satellite': drawSatellite(c); break;
+  }
+  if (s.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 0, s.r, s.r * 0.7, 0, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.restore();
+}
+function drawDebris(d, z) {
+  ctx.save(); ctx.translate(d.x, d.y);
+  // Signature: the faint arc of where its orbit carries it
+  const r = Math.hypot(d.x, d.y), th = Math.atan2(d.y, d.x), angv = (omega(r) * r + d.vt) / r;
+  ctx.restore();
+  ctx.strokeStyle = d.amber ? 'rgba(255,176,46,0.35)' : 'rgba(150,165,185,0.12)'; ctx.lineWidth = 1 / z;
+  ctx.beginPath(); ctx.arc(0, 0, r, th, th + Math.max(-0.5, Math.min(0.5, angv * 4)), angv < 0); ctx.stroke();
+  ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
+  ctx.fillStyle = d.amber ? C.amber : C.debris; poly(d.verts); ctx.fill();
+  ctx.strokeStyle = d.amber ? '#fff1c9' : '#4d535c'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.restore();
+}
+
+// ---- Drawing: world ------------------------------------------------------------------------
+function drawBackdrop() {
+  clear(C.void);
+  const c = state.cam;
+  for (const s of state.stars) {
+    const x = ((s.x - c.x * s.d) % W + W) % W, y = ((s.y - c.y * s.d) % H + H) % H;
+    ctx.globalAlpha = s.b; ctx.fillStyle = C.star; ctx.fillRect(x, y, 1.6, 1.6);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawPlanet(z) {
+  const pr = tune.planet_r, ar = tune.atmo_r;
+  // Atmosphere glow
+  const g = ctx.createRadialGradient(0, 0, pr * 0.95, 0, 0, ar + 10);
+  g.addColorStop(0, 'rgba(255,138,61,0.55)'); g.addColorStop(0.6, 'rgba(255,138,61,0.15)'); g.addColorStop(1, 'rgba(255,138,61,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, ar + 10, 0, 6.283); ctx.fill();
+  // Planet body with a lit side
+  const pg = ctx.createRadialGradient(-pr * 0.4, -pr * 0.4, pr * 0.1, 0, 0, pr);
+  pg.addColorStop(0, '#2aa3a8'); pg.addColorStop(0.5, C.planetA); pg.addColorStop(1, C.planetB);
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.fill();
+  // Continents and storm bands, turning slowly
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.clip(); ctx.rotate(state.t * 0.01);
+  ctx.fillStyle = 'rgba(10,40,45,0.55)';
+  for (let i = 0; i < 6; i++) { const a = i * 1.1; ctx.beginPath(); ctx.ellipse(Math.cos(a) * pr * 0.5, Math.sin(a) * pr * 0.45, pr * 0.28, pr * 0.12, a, 0, 6.283); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(200,240,240,0.12)'; ctx.lineWidth = 6;
+  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(0, i * pr * 0.32, pr, pr * 0.05, 0, 0, 6.283); ctx.stroke(); }
+  ctx.restore();
+  // Night side
+  const ng = ctx.createLinearGradient(-pr, -pr, pr, pr);
+  ng.addColorStop(0.45, 'rgba(0,0,0,0)'); ng.addColorStop(1, 'rgba(2,6,16,0.75)');
+  ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.fill();
+  // Burn line
+  ctx.setLineDash([8 / z, 8 / z]); ctx.strokeStyle = 'rgba(255,138,61,0.6)'; ctx.lineWidth = 1.5 / z;
+  ctx.beginPath(); ctx.arc(0, 0, ar, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawRings(z) {
+  ctx.lineWidth = 1.2 / z;
+  for (const [r, name] of [[tune.low_top, 'LOW ORBIT'], [tune.mid_top, 'MID ORBIT'], [tune.world_r - 40, 'HIGH ORBIT']]) {
+    ctx.strokeStyle = C.ring; ctx.shadowColor = C.usAccent; ctx.shadowBlur = CHEAP ? 0 : 6;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  // Tier labels along the rings, drawn at a readable size at any zoom
+  const lab = [[(tune.atmo_r + tune.low_top) / 2, 'LOW'], [(tune.low_top + tune.mid_top) / 2, 'MID'], [(tune.mid_top + tune.world_r - 40) / 2, 'HIGH']];
+  for (const [r, name] of lab) {
+    for (const a of [-Math.PI / 2, Math.PI]) {
+      ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.scale(1 / z, 1 / z);
+      text(name, 0, 0, 14, 'rgba(120,200,230,0.45)'); ctx.restore();
+    }
+  }
+}
+function worldTransform() { const c = state.cam; ctx.translate(W / 2, H / 2); ctx.scale(c.z, c.z); ctx.translate(-c.x, -c.y); }
+function drawWorld() {
+  drawBackdrop();
+  const z = state.cam.z;
+  ctx.save(); worldTransform();
+  drawPlanet(z); drawRings(z);
+  // Hold markers for our wings
+  for (const s of fleet()) if (s.order && s.order.type === 'hold' && state.command) {
+    const p = polar(s.order.r, s.order.th); ctx.strokeStyle = 'rgba(63,224,255,0.4)'; ctx.lineWidth = 1 / z;
+    ctx.beginPath(); ctx.moveTo(p.x - 8 / z, p.y); ctx.lineTo(p.x + 8 / z, p.y); ctx.moveTo(p.x, p.y - 8 / z); ctx.lineTo(p.x, p.y + 8 / z); ctx.stroke();
+  }
+  for (const d of state.debris) drawDebris(d, z);
+  // Selection rings under selected ships
+  for (const s of state.selection) {
+    ctx.strokeStyle = C.usAccent; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r + 6 / z, (s.r + 6 / z) * 0.8, 0, 0, 6.283); ctx.stroke();
+  }
+  // Lancer charge telegraphs
+  for (const s of state.ships) if (!s.dead && s.charge > 0) {
+    ctx.strokeStyle = s.side === 'us' ? 'rgba(63,224,255,0.5)' : 'rgba(255,77,94,0.55)'; ctx.lineWidth = 1.5 / z;
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(s.a) * tune.lancer_range, s.y + Math.sin(s.a) * tune.lancer_range); ctx.stroke();
+  }
+  for (const s of state.ships) {
+    if (s.dead) continue;
+    ctx.save(); ctx.translate(s.x, s.y);
+    const minScale = state.command && s.kind !== 'exegesis' && s.kind !== 'station' ? Math.max(1, 0.7 / z) : 1;
+    ctx.scale(minScale, minScale);
+    if (s === state.exodus && state.invuln > 0 && Math.floor(state.t * 20) % 2) ctx.globalAlpha = 0.5;
+    drawShipBody(s); ctx.globalAlpha = 1;
+    ctx.restore();
+    // Health bars for damaged ships
+    if (s.hp < s.max && s.kind !== 'exodus') {
+      const w = Math.max(20, s.r * 2) / Math.min(1, z * 1.2), y = s.y - s.r - 10 / z;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(s.x - w / 2, y, w, 3 / z);
+      ctx.fillStyle = s.side === 'us' ? C.usAccent : C.themAccent; ctx.fillRect(s.x - w / 2, y, w * s.hp / s.max, 3 / z);
+    }
+    if (s.disabled) {
+      ctx.save(); ctx.translate(s.x, s.y - s.r - 22 / z); ctx.scale(1 / z, 1 / z);
+      const near = state.boardTarget === s;
+      text(near ? `HOLD E TO BOARD ${Math.round(s.boardT / tune.board_time * 100)}%` : 'DISABLED', 0, 0, 14, near ? C.usAccent : C.amber);
+      ctx.restore();
+    }
+  }
+  // Shots
+  for (const p of state.shots) {
+    const sp = Math.hypot(p.vx, p.vy) || 1;
+    const len = { bolt: 10, bullet: 7, lance: 26, flak: 4, shell: 7 }[p.kind];
+    ctx.strokeStyle = { bolt: C.usAccent, bullet: C.themGlow, lance: '#ff5a6e', flak: C.amber, shell: C.themGlow }[p.kind];
+    if (p.side === 'us' && p.kind !== 'bolt') ctx.strokeStyle = C.usAccent;
+    ctx.lineWidth = (p.kind === 'lance' ? 3.5 : p.kind === 'shell' ? 3 : 2) / Math.min(1, z * 1.3);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx / sp * len, p.y - p.vy / sp * len); ctx.stroke();
+  }
+  // Particles
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of state.parts) {
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    if (p.ring) {
+      const k = 1 - p.life / p.max; ctx.strokeStyle = p.color; ctx.lineWidth = 2 / z;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * k, 0, 6.283); ctx.stroke();
+    } else { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  // Order markers
+  for (const m of state.markers) {
+    const k = m.t / 0.8; ctx.strokeStyle = m.color; ctx.globalAlpha = k; ctx.lineWidth = 2 / z;
+    ctx.beginPath(); ctx.arc(m.x, m.y, (10 + (1 - k) * 20) / z, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // Off-screen pings (in command view they show where)
+  for (const p of state.pings) {
+    ctx.strokeStyle = C.bad; ctx.globalAlpha = Math.min(1, p.t); ctx.lineWidth = 2 / z;
+    ctx.beginPath(); ctx.arc(p.x, p.y, (14 + (1.2 - p.t % 1.2) * 30) / z, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // Raid incoming marker
+  const r = nextRaid();
+  if (!state.ended && state.t >= r.t - tune.raid_warning && state.t < r.t && !state.exegesis.dead) {
+    const x = state.exegesis; ctx.strokeStyle = C.bad; ctx.lineWidth = 2 / z; ctx.setLineDash([6 / z, 6 / z]);
+    ctx.beginPath(); ctx.arc(x.x, x.y, 140 + 10 * Math.sin(state.t * 6), 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+// ---- Drawing: HUD ----------------------------------------------------------------------------
+function bar(x, y, w, h, frac, color, label, value) {
+  ctx.fillStyle = 'rgba(8,20,36,0.85)'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
+  ctx.strokeStyle = 'rgba(120,200,230,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  text(label, x, y - 11, 14, C.hudDim, 'left'); text(value, x + w, y - 11, 14, C.hud, 'right');
+}
+function fmt(t) { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
+function drawHUD() {
+  const ex = state.exodus, st = state.station;
+  // Panel left: the Exodus
+  ctx.fillStyle = 'rgba(6,14,28,0.7)'; ctx.fillRect(12, 12, 250, 150);
+  text('EXODUS', 24, 30, 16, C.usAccent, 'left');
+  if (ex.dead) text(`RELAUNCH IN ${Math.ceil(state.respawnT)}`, 250, 30, 14, C.bad, 'right');
+  bar(24, 58, 226, 9, ex.hp / ex.max, ex.hp / ex.max < 0.3 ? C.bad : C.usAccent, 'HULL', `${Math.ceil(ex.hp)}`);
+  bar(24, 92, 226, 9, state.fuel / tune.fuel_max, C.engine, 'FUEL  (R climbs)', `${Math.floor(state.fuel)}`);
+  const er = Math.hypot(ex.x, ex.y), alt = er - tune.atmo_r, sinking = (ex.wx * ex.x + ex.wy * ex.y) / (er || 1);
+  bar(24, 126, 226, 9, alt / (tune.world_r - tune.atmo_r), alt < 60 ? C.bad : '#7fb4ff', `ALT  ${tierName(er)}`, `${Math.round(alt)} ${sinking < -1 ? 'v' : sinking > 1 ? '^' : '-'}`);
+  text(`CARGO ${Math.round(state.carried)} scrap`, 24, 150, 14, state.carried > 0 ? C.amber : C.hudDim, 'left');
+  // Panel right: the station
+  ctx.fillStyle = 'rgba(6,14,28,0.7)'; ctx.fillRect(W - 262, 12, 250, 122);
+  text('HOME STATION', W - 250, 30, 16, C.usAccent, 'left');
+  bar(W - 250, 58, 226, 9, st.hp / st.max, st.hp / st.max < 0.3 ? C.bad : C.usAccent, 'HULL', `${Math.ceil(st.hp)}`);
+  const sr = Math.hypot(st.x, st.y), salt = sr - tune.atmo_r;
+  bar(W - 250, 92, 226, 9, salt / (tune.station_start_r + 100 - tune.atmo_r), salt < 80 ? C.bad : '#7fb4ff', `ALT  sinking ${sink(sr).toFixed(1)}/s`, `${Math.round(salt)}`);
+  text(`BANKED ${Math.round(state.banked)} scrap`, W - 250, 118, 14, C.hud, 'left');
+  // Top centre: clock and next raid
+  const r = nextRaid();
+  text(`T ${fmt(state.t)}`, W / 2, 24, 16, C.hud);
+  const toRaid = r.t - state.t;
+  const lineTxt = state.exegesis.dead ? '' : (!state.descended ? `next raid ${fmt(toRaid)}   Exegesis descends ${fmt(tune.exegesis_descend - state.t)}` : `next raid ${fmt(toRaid)}   EXEGESIS DESCENDING`);
+  text(lineTxt, W / 2, 46, 14, toRaid < tune.raid_warning ? C.warn : C.hudDim);
+  // Messages
+  state.msgs.forEach((m, i) => { ctx.globalAlpha = Math.min(1, m.t); text(m.text, W / 2, 112 + i * 22, 15, m.color); ctx.globalAlpha = 1; });
+  if (state.banner) { ctx.globalAlpha = Math.min(1, state.banner.t * 2); text(state.banner.text, W / 2, 80, 26, state.banner.color); ctx.globalAlpha = 1; }
+  // Exegesis hull when it matters
+  const xg = state.exegesis;
+  if (!xg.dead && (state.descended || xg.hp < xg.max)) {
+    ctx.fillStyle = 'rgba(40,10,10,0.8)'; ctx.fillRect(W / 2 - 200, H - 132, 400, 10);
+    ctx.fillStyle = C.themHull; ctx.fillRect(W / 2 - 200, H - 132, 400 * xg.hp / xg.max, 10);
+    text(`EXEGESIS  ${Math.ceil(xg.hp)}`, W / 2, H - 146, 14, C.themHull);
+  }
+  // Hints
+  const hints = [
+    'W thrust   A / D turn   S brake: the Exodus keeps drifting',
+    'Aim with the mouse, click to fire: shoot down the Ascendancy satellite ahead',
+    'Its wreck stays in orbit. Fly through slow debris to scoop it: fast debris (amber) hurts',
+    'Altitude falls: R burns fuel to climb. Fly to your station to bank the scrap',
+    'Raid coming: press Tab for command view, click your fighters, then a target',
+    'Command view: Z X C build ships, V reboosts the station. Tab to fly again',
+  ];
+  if (state.hint < hints.length && !state.ended) {
+    ctx.fillStyle = 'rgba(6,14,28,0.75)'; ctx.fillRect(W / 2 - 400, H - 112, 800, 32);
+    text(hints[state.hint], W / 2, H - 96, 15, C.hud);
+  }
+  if (!state.command) drawMinimap();
+  else drawCommandPanel();
+  // Fleet count
+  const fl = fleet(), cnt = k => fl.filter(s => s.kind === k).length;
+  text(`FLEET  1 fighters ${cnt('fighter')}  2 lancers ${cnt('lancer')}  3 gunships ${cnt('gunship')}`, 24, 182, 14, C.hudDim, 'left');
+  if (state.command) text('COMMAND VIEW  time slowed', W - 24, 152, 14, C.usAccent, 'right');
+}
+function drawMinimap() {
+  const R = 74, cx = W - 24 - R, cy = H - 30 - R - 60, k = R / tune.world_r;
+  ctx.fillStyle = 'rgba(6,14,28,0.8)'; ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = C.ring; ctx.lineWidth = 1;
+  for (const r of [tune.low_top, tune.mid_top]) { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, 6.283); ctx.stroke(); }
+  ctx.fillStyle = C.planetA; ctx.beginPath(); ctx.arc(cx, cy, tune.planet_r * k, 0, 6.283); ctx.fill();
+  for (const s of state.ships) {
+    if (s.dead) continue;
+    const x = cx + s.x * k, y = cy + s.y * k;
+    ctx.fillStyle = s === state.exodus ? '#ffffff' : s.side === 'us' ? C.usAccent : C.themAccent;
+    const sz = s.kind === 'exegesis' || s.kind === 'station' ? 5 : s === state.exodus ? 4 : 2;
+    ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+  }
+  for (const p of state.pings) { ctx.strokeStyle = C.bad; ctx.globalAlpha = Math.min(1, p.t); ctx.beginPath(); ctx.arc(cx + p.x * k, cy + p.y * k, 4 + (1.2 - p.t % 1.2) * 6, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
+  text('TAB  COMMAND', cx, cy + R + 16, 14, C.hudDim);
+}
+function drawCommandPanel() {
+  BUTTONS.forEach((b, i) => {
+    const r = buttonRect(i), ok = state.banked >= b.cost();
+    ctx.fillStyle = ok ? 'rgba(12,40,60,0.9)' : 'rgba(20,24,32,0.9)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = ok ? C.usAccent : '#3a4655'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    text(b.label, r.x + 12, r.y + 16, 15, ok ? C.hud : C.hudDim, 'left');
+    text(`${b.cost()} scrap`, r.x + 12, r.y + 34, 14, ok ? C.amber : C.hudDim, 'left');
+  });
+}
+
+// ---- Scenes ---------------------------------------------------------------------------------
+const FIGS = [
+  ['exodus', 'us', 'Exodus (you)'], ['station', 'us', 'Home station'], ['fighter', 'us', 'Fighter'], ['lancer', 'us', 'Lancer'], ['gunship', 'us', 'Gunship'],
+  ['fighter', 'them', 'Asc. fighter'], ['lancer', 'them', 'Asc. lancer'], ['gunship', 'them', 'Asc. gunship'], ['satellite', 'them', 'Sensor satellite'], ['exegesis', 'them', 'Exegesis'],
+];
+const scenes = {
+  figures: {
+    update(dt) { state.t += dt; },
+    draw() {
+      clear(C.void);
+      text('ORBITAL DECAY: every ship', W / 2, 40, 24, C.hud);
+      FIGS.forEach(([kind, side, name], i) => {
+        const big = kind === 'exegesis';
+        const x = big ? W / 2 + 330 : 170 + (i % 5) * 220, y = big ? 520 : (i < 5 ? 160 : 350);
+        const s = { kind, side, a: 0, r: KIND[kind].r, flash: 0, hp: 1, max: 1, captured: false };
+        ctx.save(); ctx.translate(x, y); const sc = big ? 1.4 : kind === 'station' ? 1.3 : kind === 'exodus' ? 2.2 : 3; ctx.scale(sc, sc);
+        if (kind === 'exodus') drawExodus(s, true, -0.4); else drawShipBody(s);
+        ctx.restore();
+        text(name, x, y + (kind === 'satellite' ? 92 : 75), 16, side === 'us' ? C.usAccent : C.themHull);
+      });
+      // Debris pieces
+      const saveSeed = seed; seed = 7;
+      for (let i = 0; i < 5; i++) {
+        const verts = [], n = 5; for (let j = 0; j < n; j++) { const a = j / n * 6.283 + rr(-0.3, 0.3); verts.push([Math.cos(a) * 12 * rr(0.6, 1.1), Math.sin(a) * 12 * rr(0.6, 1.1)]); }
+        ctx.save(); ctx.translate(60 + i * 50, 520); ctx.fillStyle = i < 3 ? C.debris : C.amber; poly(verts); ctx.fill(); ctx.restore();
+      }
+      seed = saveSeed;
+      text('Debris: grey is scoopable, amber is on a collision course', 40, 575, 15, C.hudDim, 'left');
+    },
+  },
+  title: {
+    update() { mouse.clicks = []; if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } },
+    draw() {
+      state.cam = { x: 0, y: 40, z: 0.42 };
+      drawBackdrop();
+      ctx.save(); worldTransform(); drawPlanet(0.42); drawRings(0.42); ctx.restore();
+      ctx.fillStyle = 'rgba(4,8,18,0.72)'; ctx.fillRect(W / 2 - 430, 90, 860, 520);
+      text('ORBITAL DECAY', W / 2, 150, 56, C.hud);
+      text('Fly the Exodus. Break the Exegesis. Do not fall.', W / 2, 200, 18, C.usAccent);
+      CONTROLS.forEach((c, i) => text(c, W / 2, 268 + i * 34, 17, C.hud));
+      text('Win: destroy the Exegesis    Lose: your home station dies or burns up', W / 2, 490, 16, C.hudDim);
+      text('Press Enter to launch', W / 2, 560, 24, Math.floor(clock.now() * 2) % 2 ? C.hud : C.usAccent);
+    },
+  },
+  play: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+      updatePlay(dt);
+    },
+    draw() { drawWorld(); drawHUD(); },
+  },
+  pause: {
+    update() { mouse.clicks = []; if (pressed('KeyP') || pressed('Escape')) scene = 'play'; },
+    draw() { scenes.play.draw(); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H); text('PAUSED', W / 2, H / 2, 48, C.hud); text('P to resume', W / 2, H / 2 + 46, 18, C.hudDim); },
+  },
+  over: {
+    update() { mouse.clicks = []; if (pressed('KeyR') || pressed('Enter')) { reset(); scene = 'play'; } },
+    draw() {
+      drawWorld(); ctx.fillStyle = 'rgba(10,0,4,0.65)'; ctx.fillRect(0, 0, W, H);
+      text(state.gained || 'Game over', W / 2, H / 2 - 50, 36, C.bad);
+      text(state.summary || '', W / 2, H / 2 + 4, 18, C.hud);
+      text('R to restart the match', W / 2, H / 2 + 50, 20, C.hudDim);
+    },
+  },
+  results: {
+    update() { mouse.clicks = []; if (pressed('Enter')) { reset(); scene = 'play'; } },
+    draw() {
+      drawWorld(); ctx.fillStyle = 'rgba(0,8,16,0.65)'; ctx.fillRect(0, 0, W, H);
+      text(state.gained, W / 2, H / 2 - 60, 40, C.usAccent);
+      text(state.summary || '', W / 2, H / 2 - 6, 18, C.hud);
+      text(`Score ${state.score}   best cascade x${state.stats.bestCascade}   ships built ${state.stats.built}`, W / 2, H / 2 + 24, 18, C.hud);
+      text('Enter to fly again', W / 2, H / 2 + 70, 20, C.hudDim);
+    },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function drawFrame() { ctx.setTransform(VIEW_K, 0, 0, VIEW_K, 0, 0); scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+reset();
+scene = params.get('scene') || 'title';
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

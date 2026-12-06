@@ -1,0 +1,177 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-12-06 20:40:04"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Look: clean vector \"mission control\" *(provisional)*: dark navy void with faint far stars; a deep-teal planet in the centre with a glowing orange atmosphere rim; orbit tiers as thin glowing cyan rings; your ships white and cyan with sharp swept silhouettes; the Ascendancy gold and crimson, grand and ornate with glowing insignias (from your Ascendant description); debris dull grey, turning amber on a collision course; every class its own outline. Signature: every piece of debris trails a faint arc of where its orbit will carry it. Shadows cooler, engine glows warmer. Every figure drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "index.html:688"
+    item: "References: Star Control melee (drifting ships duelling around a gravity well), Homeworld (a fleet taking orders in open space) *(guessed)*."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2D · Camera: top-down, following the Exodus; command view zooms out to the whole system *(guessed)*."
+  - id: F1
+    result: pass
+    evidence: "index.html:477"
+    item: "Fly the Exodus: drift and thrust, mouse-aimed guns, a dodge boost, gravity pulling you down"
+  - id: F2
+    result: pass
+    evidence: "index.html:170"
+    item: "Three orbit tiers with decay: low has the most scrap and drags hardest; reboost costs fuel; the atmosphere burns"
+  - id: F3
+    result: pass
+    evidence: "index.html:746"
+    item: "Persistent debris: scoopable, deadly at speed, chains into Kessler cascades"
+  - id: F4
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Command view: slowed time, orders for escort wings (attack, guard, hold an orbit)"
+  - id: F5
+    result: not_run
+    mark: not assessed
+    why: "the triangle is built (fighter strafe and lead, lancer range with no lead, gunship armor 286 and flak), but whether each counter wins clearly needs play"
+    evidence: "index.html:366"
+    item: "Speed, armor and range triangle: fighters beat lancers, lancers beat gunships, gunships beat fighters"
+  - id: F6
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "4 enemy kinds, each fighting differently: darting fighters, long-range lancers, armored gunships, the Exegesis with broadsides"
+  - id: F7
+    result: pass
+    evidence: "index.html:643"
+    item: "Raids on a timer, with a warning before each, each bigger; an off-screen fight alert and a minimap ping"
+  - id: F8
+    result: pass
+    evidence: "index.html:574"
+    item: "Your home station decays too: spend scrap to reboost it or to build escorts (thin stand-in)"
+  - id: F9
+    result: pass
+    evidence: "index.html:548"
+    item: "Board a disabled ship to capture it (thin stand-in)"
+  - id: S1
+    result: pass
+    evidence: "index.html:477"
+    item: "inter-ship combat, player-controlled ships · in the slice"
+  - id: S2
+    result: pass
+    evidence: "index.html:604"
+    item: "fleet command, flanking and coordinated attacks · in the slice"
+  - id: S3
+    result: pass
+    evidence: "index.html:170"
+    item: "orbital decay and reboost · in the slice"
+  - id: S4
+    result: pass
+    evidence: "index.html:746"
+    item: "space debris, collisions and salvage · in the slice"
+  - id: S5
+    result: pass
+    evidence: "index.html:315"
+    item: "Kessler cascades · in the slice *(guessed)*"
+  - id: S6
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "factions, your side against the Ascendancy · thin stand-in"
+  - id: S7
+    result: pass
+    evidence: "index.html:533"
+    item: "orbital resource management between platforms · thin stand-in *(guessed)*"
+  - id: S8
+    result: pass
+    evidence: "index.html:548"
+    item: "ship-to-ship boarding captures · thin stand-in *(guessed)*"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "You start in mid orbit beside your home station."
+  - id: M2
+    result: pass
+    evidence: "index.html:237"
+    item: "You thrust, drift, turn to stop, and shoot down a stray Ascendancy satellite; its wreck breaks into debris that keeps circling."
+  - id: M3
+    result: pass
+    evidence: "index.html:746"
+    item: "You fly through some to scoop scrap."
+  - id: M4
+    result: pass
+    evidence: "index.html:510"
+    item: "Your altitude bar is falling: you press R and burn fuel to climb back."
+  - id: M5
+    result: pass
+    evidence: "index.html:643"
+    item: "A warning sounds: three fighters inbound."
+  - id: M6
+    result: pass
+    evidence: "evidence/play.png"
+    item: "You press Tab, time slows, you order your two escort fighters to intercept, Tab back and dive in yourself."
+  - id: M7
+    result: not_run
+    mark: not assessed
+    why: "the first cascade is emergent: built, but whether it happens in the first minute needs play"
+    evidence: "index.html:315"
+    item: "A fighter you hit bursts into debris that sweeps along the orbit and kills a second one: the first cascade."
+  - id: C1
+    result: pass
+    evidence: "config.js:113"
+    item: "The first raid, around 1:30, is 3 fighters."
+  - id: C2
+    result: pass
+    evidence: "config.js:115"
+    item: "Around 4:00 gunships arrive that your fighters cannot scratch, while your station sinks."
+  - id: C3
+    result: not_run
+    mark: not assessed
+    why: "lancers arrive at 420 s (7:00) from the high orbit; whether the low orbit is clogged by then depends on play"
+    evidence: "config.js:117"
+    item: "By 7:00 lancers shell you from the high orbit and the low orbit is clogged with debris."
+  - id: C4
+    result: pass
+    evidence: "index.html:651"
+    item: "Around 9:00 the Exegesis descends to finish you, or you strike it early."
+  - id: C5
+    result: pass
+    evidence: "index.html:319"
+    item: "The Exodus destroyed: it respawns at the station after 8 s and loses the scrap it carried."
+  - id: C6
+    result: pass
+    evidence: "index.html:698"
+    item: "The station destroyed or burned up in the atmosphere: the match is lost, and you restart *(provisional)*."
+measures:
+  - id: step-time
+    value: 2.600
+    unit: ms
+    by: browser
+    detail: "mean 0.128 ms, slowest 2.600 ms, 188 steps"

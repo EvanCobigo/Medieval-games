@@ -1,0 +1,80 @@
+time	2026-12-06 20:40:04
+keep	lines	0	pinned	0
+checklist	L1	unlisted	-	Look: clean vector "mission control" *(provisional)*: dark navy void with faint far stars; a deep-teal planet in the centre with a glowing orange atmosphere rim; orbit tiers as thin glowing cyan rings; your ships white and cyan with sharp swept silhouettes; the Ascendancy gold and crimson, grand and ornate with glowing insignias (from your Ascendant description); debris dull grey, turning amber on a collision course; every class its own outline. Signature: every piece of debris trails a faint arc of where its orbit will carry it. Shadows cooler, engine glows warmer. Every figure drawn, no emoji, no plain circles.	
+checklist	L2	unlisted	-	References: Star Control melee (drifting ships duelling around a gravity well), Homeworld (a fleet taking orders in open space) *(guessed)*.	
+checklist	L3	unlisted	-	View: 2D · Camera: top-down, following the Exodus; command view zooms out to the whole system *(guessed)*.	
+checklist	F1	unlisted	-	Fly the Exodus: drift and thrust, mouse-aimed guns, a dodge boost, gravity pulling you down	
+checklist	F2	unlisted	-	Three orbit tiers with decay: low has the most scrap and drags hardest; reboost costs fuel; the atmosphere burns	
+checklist	F3	unlisted	-	Persistent debris: scoopable, deadly at speed, chains into Kessler cascades	
+checklist	F4	unlisted	-	Command view: slowed time, orders for escort wings (attack, guard, hold an orbit)	
+checklist	F5	unlisted	-	Speed, armor and range triangle: fighters beat lancers, lancers beat gunships, gunships beat fighters	
+checklist	F6	unlisted	-	4 enemy kinds, each fighting differently: darting fighters, long-range lancers, armored gunships, the Exegesis with broadsides	
+checklist	F7	unlisted	-	Raids on a timer, with a warning before each, each bigger; an off-screen fight alert and a minimap ping	
+checklist	F8	unlisted	-	Your home station decays too: spend scrap to reboost it or to build escorts (thin stand-in)	
+checklist	F9	unlisted	-	Board a disabled ship to capture it (thin stand-in)	
+checklist	S1	unlisted	-	inter-ship combat, player-controlled ships · in the slice	
+checklist	S2	unlisted	-	fleet command, flanking and coordinated attacks · in the slice	
+checklist	S3	unlisted	-	orbital decay and reboost · in the slice	
+checklist	S4	unlisted	-	space debris, collisions and salvage · in the slice	
+checklist	S5	unlisted	-	Kessler cascades · in the slice *(guessed)*	
+checklist	S6	unlisted	-	factions, your side against the Ascendancy · thin stand-in	
+checklist	S7	unlisted	-	orbital resource management between platforms · thin stand-in *(guessed)*	
+checklist	S8	unlisted	-	ship-to-ship boarding captures · thin stand-in *(guessed)*	
+checklist	M1	unlisted	-	You start in mid orbit beside your home station.	
+checklist	M2	unlisted	-	You thrust, drift, turn to stop, and shoot down a stray Ascendancy satellite; its wreck breaks into debris that keeps circling.	
+checklist	M3	unlisted	-	You fly through some to scoop scrap.	
+checklist	M4	unlisted	-	Your altitude bar is falling: you press R and burn fuel to climb back.	
+checklist	M5	unlisted	-	A warning sounds: three fighters inbound.	
+checklist	M6	unlisted	-	You press Tab, time slows, you order your two escort fighters to intercept, Tab back and dive in yourself.	
+checklist	M7	unlisted	-	A fighter you hit bursts into debris that sweeps along the orbit and kills a second one: the first cascade.	
+checklist	C1	unlisted	-	The first raid, around 1:30, is 3 fighters.	
+checklist	C2	unlisted	-	Around 4:00 gunships arrive that your fighters cannot scratch, while your station sinks.	
+checklist	C3	unlisted	-	By 7:00 lancers shell you from the high orbit and the low orbit is clogged with debris.	
+checklist	C4	unlisted	-	Around 9:00 the Exegesis descends to finish you, or you strike it early.	
+checklist	C5	unlisted	-	The Exodus destroyed: it respawns at the station after 8 s and loses the scrap it carried.	
+checklist	C6	unlisted	-	The station destroyed or burned up in the atmosphere: the match is lost, and you restart *(provisional)*.	
+browser	HeadlessChrome/158.0.0.0
+scene	play	0	title
+scene	play	1	play
+digits	log	14px Consolas, Menlo, "DejaVu Sans Mono", monospace	tabular	0
+digits	log	16px Consolas, Menlo, "DejaVu Sans Mono", monospace	tabular	0
+measure	step-time	play	0.128	2.600	188
+lane	play	stop	3.1	105
+uncaught	play	0
+text	play	canvas	628,255,653,267	22.5	2.92	inside	LOW
+text	play	canvas	628,451,653,463	22.5	2.92	inside	LOW
+text	play	canvas	627,197,652,208	22.5	2.92	inside	MID
+text	play	canvas	627,508,652,519	22.5	2.92	inside	MID
+text	play	canvas	623,91,656,103	22.5	2.92	inside	HIGH
+text	play	canvas	623,614,656,626	22.5	2.92	inside	HIGH
+text	play	canvas	25,22,81,35	24.0	12.32	inside	EXODUS
+text	play	canvas	24,40,57,52	22.5	5.97	inside	HULL
+text	play	canvas	226,40,250,52	22.5	15.09	inside	220
+text	play	canvas	25,74,156,87	22.5	5.97	inside	FUEL  (R climbs)
+text	play	canvas	233,74,250,86	22.5	15.09	inside	60
+text	play	canvas	24,108,91,119	22.5	5.97	inside	ALT  MID
+text	play	canvas	209,108,250,120	22.5	15.09	inside	275 v
+text	play	canvas	24,143,133,157	22.5	5.97	inside	CARGO 0 scrap
+text	play	canvas	1031,22,1145,35	24.0	12.32	inside	HOME STATION
+text	play	canvas	1030,40,1063,52	22.5	5.97	inside	HULL
+text	play	canvas	1231,40,1256,52	22.5	15.09	inside	500
+text	play	canvas	1030,74,1181,89	22.5	5.97	inside	ALT  sinking 0.4/s
+text	play	canvas	1232,74,1256,86	22.5	15.09	inside	254
+text	play	canvas	1031,111,1156,125	22.5	15.09	inside	BANKED 60 scrap
+text	play	canvas	611,16,668,29	24.0	15.22	inside	T 0:01
+text	play	canvas	477,39,804,54	22.5	6.02	inside	next raid 1:28   Exegesis descends 8:58
+text	play	canvas	297,616,982,632	22.5	15.18	inside	Aim with the mouse, click to fire: shoot down the Ascendancy
+text	play	canvas	37,658,126,674	22.5	12.21	inside	Z  Fighter
+text	play	canvas	36,677,103,691	22.5	8.61	inside	35 scrap
+text	play	canvas	250,659,331,671	22.5	12.21	inside	X  Lancer
+text	play	canvas	250,677,317,691	22.5	8.61	inside	55 scrap
+text	play	canvas	465,658,554,674	22.5	5.52	inside	C  Gunship
+text	play	canvas	464,677,531,691	22.5	5.52	inside	75 scrap
+text	play	canvas	678,658,840,671	22.5	12.21	inside	V  Reboost station
+text	play	canvas	679,677,745,691	22.5	8.61	inside	25 scrap
+text	play	canvas	25,175,411,190	22.5	6.02	inside	FLEET  1 fighters 2  2 lancers 0  3 gunships 0
+text	play	canvas	1045,145,1256,157	22.5	12.43	inside	COMMAND VIEW  time slowed
+screen	play	drawn
+shot	play	prototypes/orbital-decay/evidence/play.png
+responds	changed	4
+overlap	play	HIGH	Aim with the mouse, click to fire: shoot down the Ascendancy

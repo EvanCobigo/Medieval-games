@@ -1,0 +1,33 @@
+L1	pass	evidence/figures.png	navy void, teal planet with orange rim, cyan rings, white/cyan ours, gold/crimson Ascendancy, grey and amber debris, debris orbit arcs (index.html:913), each class its own outline
+L2	pass	index.html:688	drift ships around a gravity well (grav + orbit flow) and a fleet taking orders in open space (index.html:604-607)
+L3	pass	evidence/play.png	2D top-down; pilot camera follows the Exodus, command view zooms out to the whole system (index.html:776)
+F1	pass	index.html:477	drift thrust/brake/turn, mouse-aimed turret guns, Space dodge boost (504), gravity pull (688)
+F2	pass	index.html:170	sink fastest near the atmosphere, tiers LOW/MID/HIGH (175), junk scrap ring in the low tier (239), R reboost costs fuel (510), atmosphere burns (699)
+F3	pass	index.html:746	slow debris scooped, fast debris damages (rel over scoop_speed), ship kills shatter into persistent debris (255), cascade counter (315)
+F4	pass	evidence/play.png	command view: time scaled by command_slow (index.html:677), orders attack/guard/hold (604-607), build panel shown in the shot
+F5	not_assessed	index.html:366	the triangle is built (fighter strafe and lead, lancer range with no lead, gunship armor 286 and flak), but whether each counter wins clearly needs play
+F6	pass	evidence/figures.png	fighters dart and strafe, lancers charge a lance at range, gunships close and throw flak (index.html:366), Exegesis broadsides and launches fighters (441)
+F7	pass	index.html:643	raid warning raid_warning seconds ahead, schedule grows (config.js RAIDS), off-screen alert and minimap ping (289, 1118)
+F8	pass	index.html:574	station sinks with the flow; V spends banked scrap to reboost (574), Z X C build escorts (564)
+F9	pass	index.html:548	lancers and gunships under disable_frac drift disabled; hold E beside one to capture it into your fleet
+S1	pass	index.html:477	the Exodus is flown directly; combat is shots against ship hulls (index.html:719)
+S2	pass	index.html:604	wing select by click or 1-4, attack, guard, hold an orbit; flanking emerges from hold orders, no formation system
+S3	pass	index.html:170	decay sink for every body, reboost for the Exodus (510) and the station (574)
+S4	pass	index.html:746	debris collisions hurt ships and the station, scooping gives scrap and fuel
+S5	pass	index.html:315	debris kills within cascade_window chain into a KESSLER CASCADE banner and count
+S6	pass	evidence/figures.png	two sides, each with its own hulls and colours
+S7	pass	index.html:533	scrap is carried in the Exodus and must be flown to the station to bank (lost if the Exodus dies, 319)
+S8	pass	index.html:548	boarding capture works at its simplest: hold E for board_time
+M1	pass	evidence/play.png	the Exodus starts beside the home station in the mid tier (index.html:221)
+M2	pass	index.html:237	the tutorial satellite sits just ahead; escorts leave satellites alone so the pilot shoots it; its wreck shatters into slow debris that keeps circling
+M3	pass	index.html:746	flying slowly through debris scoops it; hint 3 teaches it
+M4	pass	index.html:510	the ALT bar shows sinking (v) and R burns fuel to climb; hint 4 teaches it
+M5	pass	index.html:643	at 1:15 a RAID INBOUND banner and alert tone: 3 fighters
+M6	pass	evidence/play.png	Tab slows time and shows the command view; click fighters then a target
+M7	not_assessed	index.html:315	the first cascade is emergent: built, but whether it happens in the first minute needs play
+C1	pass	config.js:113	first raid at 90 s: 3 fighters
+C2	pass	config.js:115	gunships at 240 s (4:00); the station sinks meanwhile (index.html:170)
+C3	not_assessed	config.js:117	lancers arrive at 420 s (7:00) from the high orbit; whether the low orbit is clogged by then depends on play
+C4	pass	index.html:651	the Exegesis descends at 540 s (9:00), or earlier once hurt below exegesis_anger
+C5	pass	index.html:319	the Exodus relaunches at the station after respawn_time 8 s and its cargo is lost
+C6	pass	index.html:698	station destroyed or burned up ends the match; R restarts
