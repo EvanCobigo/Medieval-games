@@ -195,59 +195,53 @@ The Ascendant ship, based on its name, could be a powerful and prestigious vesse
 
 These characteristics would make the Ascendant ship a coveted asset, representing the pinnacle of technological advancement, versatility, and status within the game's universe. Its presence on the battlefield or in diplomatic negotiations would command respect and inspire awe among allies and adversaries alike.
 
-**Pitch:** You fly the battleship *Exodus* through a dying orbit, dogfighting the Ascendancy flagship *Exegesis* and its raiders, while every kill leaves debris that keeps circling and the orbit drags everything, your home station included, toward the planet.
+After play: Ok. Change everything. Game should be 3d. Generate very high-quality warship models based on the information I gave. Delete the whole gameplay loop. We're going to work together and build it up together.
 
-**Genre:** space combat (flight, drift variant) + real-time strategy
+**Pitch:** Two flagships in 3D over a dying world: the commander's battleship *Exodus* and the Ascendancy's golden *Exegesis*. The game is built up from here, together.
 
-**Controls:** W/S thrust and brake, A/D turn, the ship keeps drifting · mouse aims, left-click fires · Space dodge boost · R burns fuel to reboost altitude · Tab command view (time slows; click a wing, then a target or an orbit) · hold E beside a disabled ship to board it *(inferred (strong))*
+**Genre:** space combat + real-time strategy (the gameplay is to be rebuilt, step by step)
 
-**Question:** Is flying the Exodus in a decaying, debris-choked orbit, while ordering a small fleet, fun for one 12-minute match?
+**Controls:** drag to orbit the camera · scroll to zoom · right-drag to pan · 1 Exodus, 2 Exegesis, 3 both · S the Exegesis' shield · Space auto-orbit · M mute
 
-**Hooks:** Debris from every kill stays on orbit and can cascade (Kessler); you switch between piloting the flagship and commanding the fleet; everything is slowly falling.
+**Question:** Do the two flagships look and feel like the ships of this war, worth building a game around?
 
-**Intent:** staged failure *(provisional: the Exodus respawns, the station loss ends the match)*
+**Hooks:** the Exodus' forked bow and spinal lance; the Exegesis, a cathedral of engraved gold with halo rings and glowing insignias.
+
+**Intent:**
 
 ## Look and references
-- Look: clean vector "mission control" *(provisional)*: dark navy void with faint far stars; a deep-teal planet in the centre with a glowing orange atmosphere rim; orbit tiers as thin glowing cyan rings; your ships white and cyan with sharp swept silhouettes; the Ascendancy gold and crimson, grand and ornate with glowing insignias (from your Ascendant description); debris dull grey, turning amber on a collision course; every class its own outline. Signature: every piece of debris trails a faint arc of where its orbit will carry it. Shadows cooler, engine glows warmer. Every figure drawn, no emoji, no plain circles.
-- References: Star Control melee (drifting ships duelling around a gravity well), Homeworld (a fleet taking orders in open space) *(guessed)*.
-- View: 2D · Camera: top-down, following the Exodus; command view zooms out to the whole system *(guessed)*.
+- Look: 3D, grounded sci-fi. A teal world below with an orange-teal atmosphere rim and a ring of decaying debris; deep space with a warm sun. The Exodus: white ceramic armour plates with seams, rivets and hatches, gunmetal underworks, cyan flank stripes and windows, a forked bow with a cyan spinal lance, four engines with cyan plumes. The Exegesis: engraved gold (scrolling filigree), crimson enamel trim, layered armour petals, a central cathedral spire with flying buttresses, two turning halo rings of runes, glowing sunburst insignias, two tiers of broadside turrets, three flared engine bells with ember plumes (from your Ascendant description). Warm key light, cool bounce from below.
+- References: your Ascendant ship description (grand and majestic, sleek lines, elegant curves, intricate engravings, decorative patterns, glowing insignias, command and control).
+- View: 3D · Camera: free orbit around a chosen ship, gliding between ships.
 
 ## First minute
-You start in mid orbit beside your home station. You thrust, drift, turn to stop, and shoot down a stray Ascendancy satellite; its wreck breaks into debris that keeps circling. You fly through some to scoop scrap. Your altitude bar is falling: you press R and burn fuel to climb back. A warning sounds: three fighters inbound. You press Tab, time slows, you order your two escort fighters to intercept, Tab back and dive in yourself. A fighter you hit bursts into debris that sweeps along the orbit and kills a second one: the first cascade.
+The view opens on both flagships in orbit over the planet. You drag to turn around them, press 1 to glide to the Exodus and read its card, press 2 for the Exegesis, then S to raise its gold shield.
 
 ## Challenge
-The first raid, around 1:30, is 3 fighters. Around 4:00 gunships arrive that your fighters cannot scratch, while your station sinks. By 7:00 lancers shell you from the high orbit and the low orbit is clogged with debris. Around 9:00 the Exegesis descends to finish you, or you strike it early. The Exodus destroyed: it respawns at the station after 8 s and loses the scrap it carried. The station destroyed or burned up in the atmosphere: the match is lost, and you restart *(provisional)*.
+None yet: there is no gameplay in this build. The challenge comes back as the game is rebuilt together.
 
 ## Core loop
-- Fly and fight; kills drop debris; scoop debris for scrap and fuel.
-- Spend scrap at the station on escorts or on reboosting the station; spend fuel keeping the Exodus up.
-- Each raid is bigger; command the fleet to the right counter, avoid cascades near your own ships.
-- Destroy the Exegesis to win, or lose the station and restart.
-- Leads: flight leads handling, the camera and how speed is shown; the RTS leads fleet orders, the economy and the enemy raids; combat is the centre (you said).
+- None yet: look at the ships. The loop is rebuilt step by step.
 
 ## Goal & fail state
-- Win: destroy the Exegesis. Lose: your home station is destroyed or burns up in the atmosphere.
+- None yet: a viewer. *(the first build's goal, destroy the Exegesis, waits for the gameplay)*
 
 ## Features
-- [x] Fly the Exodus: drift and thrust, mouse-aimed guns, a dodge boost, gravity pulling you down
-- [x] Three orbit tiers with decay: low has the most scrap and drags hardest; reboost costs fuel; the atmosphere burns
-- [x] Persistent debris: scoopable, deadly at speed, chains into Kessler cascades
-- [x] Command view: slowed time, orders for escort wings (attack, guard, hold an orbit)
-- [ ] Speed, armor and range triangle: fighters beat lancers, lancers beat gunships, gunships beat fighters
-- [x] 4 enemy kinds, each fighting differently: darting fighters, long-range lancers, armored gunships, the Exegesis with broadsides
-- [x] Raids on a timer, with a warning before each, each bigger; an off-screen fight alert and a minimap ping
-- [x] Your home station decays too: spend scrap to reboost it or to build escorts (thin stand-in)
-- [x] Board a disabled ship to capture it (thin stand-in)
+- [x] 3D Exodus: lofted ceramic-armour hull, forked bow with spinal lance, bridge tower, 5 twin turrets, 8 point-defence domes, 4 engines with glow
+- [x] 3D Exegesis: engraved gold hull, crimson-edged armour petals, cathedral spires and flying buttresses, turning halo rings of runes, glowing insignias, 24 broadside turrets, 3 ornate engines, a shield bubble
+- [x] A planet with atmosphere, a debris ring and a starfield, lit by a warm sun
+- [x] Camera: orbit, zoom, pan, glide to each ship with its card
 
 ## Your systems
-- inter-ship combat, player-controlled ships · in the slice
-- fleet command, flanking and coordinated attacks · in the slice
-- orbital decay and reboost · in the slice
-- space debris, collisions and salvage · in the slice
-- Kessler cascades · in the slice *(guessed)*
-- factions, your side against the Ascendancy · thin stand-in
-- orbital resource management between platforms · thin stand-in *(guessed)*
-- ship-to-ship boarding captures · thin stand-in *(guessed)*
+- 3D warship models · in the slice
+- inter-ship combat, player-controlled ships · later
+- fleet command, flanking and coordinated attacks · later
+- orbital decay and reboost · later
+- space debris, collisions and salvage · later
+- Kessler cascades · later
+- factions, your side against the Ascendancy · later
+- orbital resource management between platforms · later
+- ship-to-ship boarding captures · later
 - satellite warfare · later
 - dynamic events (flares, meteor showers) · later
 - technology tree · later
@@ -267,22 +261,18 @@ The first raid, around 1:30, is 3 fighters. Around 4:00 gunships arrive that you
 - A strategy layer that leaves the ships flying themselves: you pilot *(from your words)*
 
 ## Out of scope
+- The first build's 2D gameplay loop (flying, debris, raids, command view): removed after play, to be rebuilt together; it stays at the tag one-shot/orbital-decay
 - Several star systems, gates and a campaign with a story: grow it
 - Sides with their own units and timing (the Accord, the Reclaimers): grow it
-- Technology tree and upgrades researched at buildings: change it after play
-- Fog of war and scouting: change it after play
-- Trading between stations, with cargo at risk: add it as a feature
-- Satellite warfare, dynamic events, ship customization, crew, terraforming, diplomacy, persistent universe, ground combat: later
-- Online: co-op and competitive matches with friends: needs a server, so not built; built instead: you against AI raids
+- Online: co-op and competitive matches with friends: needs a server, so not built
 
 ## Build order
-1. The slice: one match in one system. Fly the Exodus with decay, debris and cascades, command view, the raids and the Exegesis; win by destroying it, lose with the station.
-2. Tune decay speed and cascade odds after play.
-3. A second faction, or satellites, by what play shows.
+1. The two flagships in 3D, in orbit (this build).
+2. Next, chosen together: the first piece of gameplay.
 
 ---
-**Kill condition:** if switching to command view still feels like an interruption of the dogfight rather than part of it after two tuning rounds.
+**Kill condition:** if the ships do not feel like this war's ships after two rounds of changes.
 
-**Who it's for / what they feel:** RTS players who want their hands on the stick; a captain who is also the pilot, in a sky falling apart.
+**Who it's for / what they feel:** players who want their hands on a capital ship; awe at the Exegesis, attachment to the Exodus.
 
 **Games you love / don't:** *(none named)*

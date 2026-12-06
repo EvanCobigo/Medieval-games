@@ -8,39 +8,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbital Decay</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #04060f; overflow: hidden; }
-  body { font-variant-numeric: tabular-nums; }
-  canvas { display: block; margin: 0 auto; cursor: crosshair; }
+  html, body { margin: 0; height: 100%; background: #03050c; overflow: hidden; }
+  body { font-family: "Consolas", "Menlo", "DejaVu Sans Mono", monospace; color: #bfe9ff; font-variant-numeric: tabular-nums; }
+  canvas#game { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel { position: absolute; background: rgba(6, 14, 28, 0.72); border: 1px solid rgba(120, 200, 230, 0.28); padding: 14px 18px; }
+  #brand { top: 18px; left: 18px; }
+  #brand h1 { margin: 0; font-size: 24px; letter-spacing: 6px; font-weight: normal; color: #dff4ff; }
+  #brand div { font-size: 14px; color: #6f93ad; margin-top: 4px; letter-spacing: 2px; }
+  #card { top: 18px; right: 18px; width: 360px; }
+  #card .name { font-size: 26px; letter-spacing: 4px; }
+  #card .cls { font-size: 14px; color: #6f93ad; margin: 4px 0 10px; letter-spacing: 1px; }
+  #card .stats { font-size: 14px; line-height: 22px; }
+  #card .stats span { float: right; color: #dff4ff; }
+  #card .lore { font-size: 14px; line-height: 20px; color: #9fc3d8; margin-top: 10px; }
+  #keys { bottom: 18px; left: 18px; font-size: 14px; line-height: 22px; color: #9fc3d8; }
+  #keys b { color: #dff4ff; font-weight: normal; }
+  .us { color: #3fe0ff; } .them { color: #e0b04a; }
+  .tag { position: absolute; transform: translate(-50%, 0); font-size: 16px; letter-spacing: 3px; text-align: center; white-space: nowrap; }
+  .tag small { display: block; font-size: 14px; color: #6f93ad; letter-spacing: 1px; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="hud">
+  <div id="brand" class="panel"><h1>ORBITAL DECAY</h1><div>SHIPYARD VIEW</div></div>
+  <div id="card" class="panel"></div>
+  <div id="keys" class="panel">
+    <b>Drag</b> orbit the camera &nbsp; <b>Scroll</b> zoom &nbsp; <b>Right-drag</b> pan<br>
+    <b>1</b> Exodus &nbsp; <b>2</b> Exegesis &nbsp; <b>3</b> both &nbsp; <b>S</b> Exegesis shield &nbsp; <b>Space</b> auto-orbit &nbsp; <b>M</b> mute
+  </div>
+  <div id="tags"></div>
+</div>
+<script src="vendor/three.js"></script>
 <script src="config.js"></script>
 <script>
 'use strict';
-// Orbital Decay: pilot the Exodus in a decaying orbit, command a small fleet from a slowed-time
-// view, keep the home station up, and destroy the Ascendancy flagship Exegesis.
+// Orbital Decay, iteration 1: a 3D shipyard view of the two warships, the Exodus and the
+// Exegesis, in orbit over the dying world. No gameplay yet: it is built up from here together.
+// Every model is built in code: lofted hulls, lathed engines, procedural panel and engraving
+// textures, merged per material so each ship is a handful of draw calls.
 
 // ---- Built to be checked ----------------------------------------------------------------
 const params = new URLSearchParams(location.search);
-const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
-const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
-const W = 1280, H = 720;        // logical size
-const PIXEL = false;
-const FONT = '"Consolas", "Menlo", "DejaVu Sans Mono", monospace'; // mission-control type
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value });
+const STEP = 1 / 60;
 const TITLE = 'Orbital Decay';
-const CONTROLS = [
-  'W thrust   S brake (match the orbit)   A / D turn',
-  'Mouse aim   Left-click fire   Space dodge boost',
-  'R burn fuel to climb   E (hold) board a disabled ship',
-  'Tab command view: click a wing, then a target or an orbit',
-  'Z / X / C build fighter / lancer / gunship   V reboost the station',
-  'P pause   M mute',
-];
-const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
 const CHEAP = params.get('render') === 'cheap';
 let seed;
-function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+function rng() { // mulberry32; every random call reads this, never Math.random
   seed = (seed + 0x6D2B79F5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -48,1171 +65,744 @@ function rng() { // mulberry32; every gameplay random call reads this, never Mat
 }
 const rr = (a, b) => a + (b - a) * rng();
 const events = [];
+seed = Number(params.get('seed')) || CONFIG.seed;
 
-// ---- Palette (the brief's Look) ---------------------------------------------------------
-const C = {
-  void: '#070b1a', star: '#8fa3c8',
-  usHull: '#e8f4ff', usAccent: '#3fe0ff', usDark: '#24425e',
-  themHull: '#d9a63a', themAccent: '#c4223a', themGlow: '#ffd36b', themDark: '#5a3a12',
-  debris: '#7d8590', amber: '#ffb02e',
-  planetA: '#137080', planetB: '#06343b', atmo: '#ff8a3d',
-  ring: 'rgba(63,224,255,0.22)', hud: '#bfe9ff', hudDim: '#6f93ad', warn: '#ffb02e', bad: '#ff4d5e',
-  engine: '#ffb070',
-};
-
-// ---- Screen ---------------------------------------------------------------------------
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-let VIEW_K = 1;
-function fit() {
-  const k = Math.min(innerWidth / W, innerHeight / H);
-  const s = k;
-  const r = s * (devicePixelRatio || 1);
-  VIEW_K = r;
-  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
-  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
-  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
-  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = true;
-}
-addEventListener('resize', fit); fit();
-function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
-function text(s, x, y, size, c, align = 'center') {
-  ctx.fillStyle = c; ctx.font = `${size}px ${FONT}`; ctx.textAlign = align;
-  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
-}
-
-// ---- Input ---------------------------------------------------------------------------
+// ---- Input --------------------------------------------------------------------------------
 const down = new Set(), hit = new Set();
 const pressed = code => hit.has(code);
-const held = code => down.has(code);
 addEventListener('keydown', e => {
   startAudio();
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
-  if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => down.delete(e.code));
-addEventListener('blur', () => { down.clear(); mouse.down = false; });
-const mouse = { x: W / 2, y: H / 2, down: false, clicks: [] };
-function toLogical(e) {
-  const b = canvas.getBoundingClientRect();
-  return { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * H };
-}
-canvas.addEventListener('pointermove', e => { const p = toLogical(e); mouse.x = p.x; mouse.y = p.y; });
-canvas.addEventListener('pointerdown', e => {
-  startAudio();
-  const p = toLogical(e); mouse.x = p.x; mouse.y = p.y;
-  if (e.button === 0) { mouse.down = true; mouse.clicks.push({ x: p.x, y: p.y, b: 0 }); }
-  if (e.button === 2) mouse.clicks.push({ x: p.x, y: p.y, b: 2 });
-});
-addEventListener('pointerup', e => { if (e.button === 0) mouse.down = false; });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => down.clear());
+addEventListener('pointerdown', () => startAudio());
 
-// ---- Audio ---------------------------------------------------------------------------
+// ---- Audio: a low engine-room hum, started on first input, mute on M --------------------------
 let audio = null, muted = false;
 function startAudio() {
   if (!audio) {
     const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
-    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
-    out.connect(ac.destination); audio = { ac, out };
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume; out.connect(ac.destination);
+    audio = { ac, out };
+    const hum = ac.createGain(); hum.gain.value = 0.05; hum.connect(out);
+    for (const [f, type] of [[48, 'sine'], [72.3, 'sine'], [96.5, 'triangle']]) {
+      const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(hum); o.start();
+    }
   }
   if (audio.ac.state === 'suspended') audio.ac.resume();
 }
 function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
 addEventListener('tune', () => setMuted(muted));
-function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
+function tone(freq, dur, vol = 0.1) {
   if (!audio || muted) return;
   const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * slide), t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.type = 'sine'; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
 }
-function noise(dur, vol = 0.3, freq = 800) {
-  if (!audio || muted) return;
-  const ac = audio.ac, n = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, n, ac.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (((i * 2654435761) >>> 0) / 4294967296 * 2 - 1) * (1 - i / n);
-  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-  src.connect(f).connect(g).connect(audio.out); src.start();
-}
-let sfxGate = {};
-function sfx(name) {
-  const now = state ? state.t : 0;
-  const gap = { shot: 0.05, hit: 0.04, boom: 0.06, scoop: 0.05, alert: 1.2 }[name] || 0;
-  if (sfxGate[name] !== undefined && now - sfxGate[name] < gap && now >= sfxGate[name]) return;
-  sfxGate[name] = now;
-  switch (name) {
-    case 'shot': tone(920, 0.05, 'square', 0.04, 0.6); break;
-    case 'enemyshot': tone(420, 0.07, 'sawtooth', 0.03, 0.7); break;
-    case 'lance': tone(180, 0.5, 'sawtooth', 0.08, 3); break;
-    case 'hit': tone(200, 0.06, 'square', 0.05, 0.5); break;
-    case 'boom': noise(0.5, 0.35, 600); break;
-    case 'bigboom': noise(1.6, 0.6, 300); tone(60, 1.2, 'sine', 0.4, 0.5); break;
-    case 'scoop': tone(1300, 0.06, 'triangle', 0.08, 1.5); break;
-    case 'bank': tone(660, 0.1, 'triangle', 0.12); setTimeout(() => tone(990, 0.15, 'triangle', 0.12), 90); break;
-    case 'alert': tone(740, 0.18, 'square', 0.1); setTimeout(() => tone(554, 0.25, 'square', 0.1), 200); break;
-    case 'order': tone(1180, 0.05, 'sine', 0.1); setTimeout(() => tone(1480, 0.06, 'sine', 0.1), 60); break;
-    case 'select': tone(880, 0.05, 'sine', 0.08); break;
-    case 'build': tone(330, 0.12, 'triangle', 0.12, 2); break;
-    case 'boost': noise(0.25, 0.2, 1800); break;
-    case 'reboost': tone(140, 0.5, 'sawtooth', 0.08, 2.5); break;
-    case 'deny': tone(160, 0.12, 'square', 0.08); break;
-    case 'board': tone(520, 0.3, 'triangle', 0.12, 2); break;
-    case 'cascade': tone(300, 0.6, 'sawtooth', 0.1, 0.3); break;
-  }
-}
 
-// ---- Orbital model ------------------------------------------------------------------
-// Everything rides an orbit flow: a tangential speed that is faster lower down, and a sink
-// (decay) that is fastest near the atmosphere. A body's own velocity is relative to that flow.
-function omega(r) { return tune.orbit_speed * Math.pow(400 / Math.max(r, 50), tune.orbit_exp); }
-function sink(r) { return tune.decay_edge * Math.exp(-(r - tune.atmo_r) / tune.decay_scale) + tune.decay_floor; }
-function flow(x, y) {
-  const r = Math.hypot(x, y) || 1, om = omega(r), s = sink(r);
-  return { x: -y * om - x / r * s, y: x * om - y / r * s };
+// ---- Renderer -----------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !CHEAP, powerPreference: 'high-performance' });
+renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = !CHEAP;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene3 = new THREE.Scene();
+scene3.background = new THREE.Color('#03050c');
+const camera = new THREE.PerspectiveCamera(tune.camera_fov, 16 / 9, 0.5, 30000);
+function fit() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
-function tierName(r) { return r < tune.atmo_r ? 'BURNING' : r < tune.low_top ? 'LOW' : r < tune.mid_top ? 'MID' : 'HIGH'; }
+addEventListener('resize', fit); fit();
+const controls = new THREE.OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.minDistance = 30; controls.maxDistance = 1600;
+controls.autoRotate = true;
 
-// ---- Ship kinds --------------------------------------------------------------------
-const KIND = {
-  exodus: { r: 18, name: 'Exodus' },
-  station: { r: 34, name: 'Home station' },
-  fighter: { r: 8, name: 'Fighter' },
-  lancer: { r: 10, name: 'Lancer' },
-  gunship: { r: 13, name: 'Gunship' },
-  exegesis: { r: 56, name: 'Exegesis' },
-  satellite: { r: 10, name: 'Sensor satellite' },
-};
-function maxHp(kind) {
-  return { exodus: tune.exodus_hull, station: tune.station_hull, fighter: tune.fighter_hp, lancer: tune.lancer_hp,
-    gunship: tune.gunship_hp, exegesis: tune.exegesis_hp, satellite: 10 }[kind];
+// ---- Procedural textures ----------------------------------------------------------------------
+function canvasTex(w, h, draw, color = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = CHEAP ? 1 : 8;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
-function speedOf(kind) { return { fighter: tune.fighter_speed, lancer: tune.lancer_speed, gunship: tune.gunship_speed, exegesis: tune.exegesis_speed }[kind] || 0; }
-
-let scene, state, nextId = 1;
-function makeShip(kind, side, x, y) {
-  const m = maxHp(kind);
-  const s = { id: nextId++, kind, side, x, y, vx: 0, vy: 0, wx: 0, wy: 0, a: 0, hp: m, max: m,
-    r: KIND[kind].r, cd: rr(0, 1), charge: 0, disabled: false, disabledT: 0, dead: false,
-    order: null, target: null, flash: 0, launchT: 20, boardT: 0, captured: false, lastHitBy: '' };
-  const f = flow(x, y); s.wx = f.x; s.wy = f.y;
-  s.a = Math.atan2(f.y, f.x);
-  state.ships.push(s);
-  return s;
-}
-function polar(r, th) { return { x: Math.cos(th) * r, y: Math.sin(th) * r }; }
-
-// ---- Reset ---------------------------------------------------------------------------
-function reset() {
-  seed = Number(params.get('seed')) || CONFIG.seed;
-  nextId = 1;
-  state = { t: 0, score: 0, gained: '', ships: [], shots: [], debris: [], parts: [], markers: [],
-    msgs: [], banner: null, pings: [], selection: [], selKind: null, command: false,
-    cam: { x: 0, y: 0, z: tune.pilot_zoom }, carried: 0, banked: tune.start_scrap, fuel: tune.fuel_start,
-    boostCd: 0, invuln: 0, thrusting: false, aim: 0, gunCd: 0, gunSide: 1, respawnT: 0,
-    raidIdx: 0, lateRaids: 0, nextLate: 0, warned: -1, descended: false, cascade: { n: 0, t: -99 },
-    stats: { kills: 0, captures: 0, cascades: 0, bestCascade: 0, salvaged: 0, built: 0 },
-    hint: 0, hintT: 0, everMoved: false, ended: null, endT: 0, boardTarget: null, alertT: -99,
-    stars: [] };
-  for (let i = 0; i < 160; i++) state.stars.push({ x: rng() * W, y: rng() * H, b: rr(0.2, 0.9), d: rr(0.02, 0.08) });
-  // Home station, mid tier, angle 0
-  const sp = polar(tune.station_start_r, 0);
-  state.station = makeShip('station', 'us', sp.x, sp.y);
-  // The Exodus, just ahead along the orbit
-  const ep = polar(tune.station_start_r + 10, 0.16);
-  state.exodus = makeShip('exodus', 'us', ep.x, ep.y);
-  // Escort fighters
-  for (let i = 0; i < tune.start_fighters; i++) {
-    const p = polar(tune.station_start_r - 20 - i * 16, 0.1 + i * 0.04);
-    const f = makeShip('fighter', 'us', p.x, p.y);
-    f.order = { type: 'guard', target: state.exodus };
-  }
-  // The Exegesis, parked in the high tier on the far side
-  const xp = polar(760, Math.PI);
-  state.exegesis = makeShip('exegesis', 'them', xp.x, xp.y);
-  state.exegesis.order = { type: 'park' };
-  // Ascendancy sensor satellites: the tutorial target just ahead, and a few more
-  const tp = polar(tune.station_start_r + 50, 0.34);
-  state.tutorialSat = makeShip('satellite', 'them', tp.x, tp.y);
-  [[300, 1.6], [420, 2.6], [280, 4.0], [500, 4.9]].forEach(([r, th]) => { const p = polar(r, th); makeShip('satellite', 'them', p.x, p.y); });
-  // The old junk ring in the low tier: slow debris, safe to scoop
-  for (let i = 0; i < tune.junk_count; i++) {
-    const r = rr(tune.atmo_r + 25, tune.low_top - 10), th = rng() * Math.PI * 2;
-    const p = polar(r, th);
-    addDebris(p.x, p.y, rr(-25, 25), 0, rr(2.5, 5.5));
-  }
-  state.cam.x = state.exodus.x; state.cam.y = state.exodus.y;
-}
-
-// ---- Debris ----------------------------------------------------------------------------
-function addDebris(x, y, vt, vr, size) {
-  const verts = [], n = 4 + Math.floor(rng() * 3);
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rr(-0.3, 0.3); verts.push([Math.cos(a) * size * rr(0.55, 1.1), Math.sin(a) * size * rr(0.55, 1.1)]); }
-  state.debris.push({ x, y, vt, vr, size, verts, rot: rng() * 6.28, spin: rr(-3, 3), wx: 0, wy: 0, amber: false, age: 0 });
-  if (state.debris.length > tune.debris_cap) state.debris.shift();
-}
-function shatter(s) {
-  const counts = { fighter: 6, lancer: 9, gunship: 14, exegesis: 70, satellite: 8, exodus: 12 };
-  const n = counts[s.kind] || 6;
-  const r = Math.hypot(s.x, s.y) || 1, tx = -s.y / r, ty = s.x / r, nx = s.x / r, ny = s.y / r;
-  const rvt = s.vx * tx + s.vy * ty, rvr = s.vx * nx + s.vy * ny;
-  const spread = s.kind === 'satellite' ? Math.min(30, tune.debris_spread) : tune.debris_spread;
-  for (let i = 0; i < n; i++) {
-    const ang = rng() * 6.28, d = rr(0, s.r);
-    addDebris(s.x + Math.cos(ang) * d, s.y + Math.sin(ang) * d, rvt + rr(-spread, spread), rvr + rr(-40, 40), rr(2, s.kind === 'exegesis' ? 9 : 5));
-  }
-}
-
-// ---- Effects -------------------------------------------------------------------------
-function burst(x, y, n, color, speed, life, size = 2) {
-  for (let i = 0; i < n; i++) {
-    const a = rng() * 6.28, v = rr(0.2, 1) * speed;
-    state.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rr(0.5, 1) * life, max: life, color, size });
-  }
-}
-function boomRing(x, y, r, color) { state.parts.push({ ring: true, x, y, r0: r * 0.2, r1: r, life: 0.5, max: 0.5, color }); }
-function msg(text, color = C.hud) { state.msgs.push({ text, t: 3.5, color }); if (state.msgs.length > 3) state.msgs.shift(); }
-function banner(text, color = C.warn, t = 4) { state.banner = { text, t, color }; }
-
-// ---- Damage, death, capture -------------------------------------------------------------
-function onScreen(x, y) {
-  const c = state.cam, sx = (x - c.x) * c.z + W / 2, sy = (y - c.y) * c.z + H / 2;
-  return sx > 0 && sx < W && sy > 0 && sy < H;
-}
-function hurt(s, dmg, source) {
-  if (s.dead) return;
-  if (s === state.exodus && state.invuln > 0) return;
-  if (s.kind === 'gunship') dmg = Math.max(dmg * 0.1, dmg - tune.gunship_armor);
-  s.hp -= dmg; s.flash = 0.08; s.lastHitBy = source;
-  if (s.side === 'us' && s !== state.exodus && !state.command && !onScreen(s.x, s.y)) {
-    state.pings.push({ x: s.x, y: s.y, t: 1.2 });
-    if (state.t - state.alertT > 6) { state.alertT = state.t; sfx('alert'); msg(s === state.station ? 'Station under attack: Tab to see it' : 'Escorts in a fight off screen', C.warn); }
-  }
-  if (s.hp <= 0) { kill(s, source); return; }
-  if (s.side === 'them' && (s.kind === 'lancer' || s.kind === 'gunship') && !s.disabled &&
-      source !== 'debris' && s.hp <= s.max * tune.disable_frac) {
-    s.disabled = true; s.disabledT = tune.disabled_time;
-    msg(`${KIND[s.kind].name} disabled: hold E beside it to board`, C.usAccent);
-  }
-}
-function kill(s, source) {
-  s.dead = true; s.hp = 0;
-  shatter(s);
-  const big = s.kind === 'exegesis' || s.kind === 'station';
-  burst(s.x, s.y, big ? 120 : 26, s.side === 'us' ? C.usAccent : C.themGlow, big ? 260 : 140, big ? 2 : 0.9, big ? 3 : 2);
-  burst(s.x, s.y, big ? 60 : 12, C.engine, big ? 120 : 70, 1.2, 3);
-  boomRing(s.x, s.y, s.r * 3, s.side === 'us' ? C.usAccent : C.themGlow);
-  sfx(big ? 'bigboom' : 'boom');
-  if (s.side === 'them') { state.stats.kills++; state.score += { fighter: 10, lancer: 20, gunship: 30, satellite: 5, exegesis: 500 }[s.kind] || 0; }
-  if (source === 'debris') {
-    const cw = tune.cascade_window;
-    if (state.t - state.cascade.t < cw) state.cascade.n++; else state.cascade.n = 1;
-    state.cascade.t = state.t;
-    if (state.cascade.n >= 2) {
-      if (state.cascade.n === 2) state.stats.cascades++;
-      state.stats.bestCascade = Math.max(state.stats.bestCascade, state.cascade.n);
-      banner(`KESSLER CASCADE x${state.cascade.n}`, C.amber, 2.5); sfx('cascade');
-    }
-  }
-  if (s === state.exodus) {
-    state.respawnT = tune.respawn_time;
-    if (state.carried > 0) msg(`Exodus lost with ${Math.round(state.carried)} scrap aboard`, C.bad);
-    state.carried = 0;
-  }
-  if (s === state.station && !state.ended) endMatch(false, 'The home station was destroyed');
-  if (s === state.exegesis && !state.ended) endMatch(true, 'The Exegesis is destroyed');
-}
-function endMatch(won, why) {
-  state.ended = { won, why }; state.endT = 2.5;
-  banner(why, won ? C.usAccent : C.bad, 3);
-  events.push({ type: won ? 'win' : 'loss' });
-}
-
-// ---- Steering --------------------------------------------------------------------------
-function steer(s, tx, ty, tvx, tvy, speed, accel, dt, slowR = 120) {
-  const dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1;
-  const k = Math.min(1, d / slowR);
-  const f = flow(s.x, s.y);
-  const dvx = dx / d * speed * k + tvx - f.x - s.vx, dvy = dy / d * speed * k + tvy - f.y - s.vy;
-  const m = Math.hypot(dvx, dvy) || 1, a = Math.min(m, accel * dt);
-  s.vx += dvx / m * a; s.vy += dvy / m * a;
-}
-function turnTo(s, ang, rate, dt) {
-  let d = ang - s.a; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283;
-  s.a += Math.max(-rate * dt, Math.min(rate * dt, d));
-  return Math.abs(d);
-}
-function nearestFoe(s, x, y, range) {
-  let best = null, bd = range;
-  for (const o of state.ships) {
-    if (o.dead || o.side === s.side) continue;
-    if (s.side === 'them' && o.side !== 'us') continue;
-    if (o.kind === 'satellite' && s !== state.exodus) continue; // left for the pilot or a direct order
-    const d = Math.hypot(o.x - x, o.y - y) - o.r;
-    if (d < bd) { bd = d; best = o; }
-  }
-  return best;
-}
-function fire(s, ang, speed, dmg, life, kind, spreadN = 1, spreadA = 0) {
-  for (let i = 0; i < spreadN; i++) {
-    const a = ang + (spreadN > 1 ? (i / (spreadN - 1) - 0.5) * spreadA : 0);
-    const ox = s.x + Math.cos(s.a) * s.r * 0.8, oy = s.y + Math.sin(s.a) * s.r * 0.8;
-    state.shots.push({ x: ox, y: oy, vx: s.wx + Math.cos(a) * speed, vy: s.wy + Math.sin(a) * speed, life, dmg, side: s.side, kind });
-  }
-}
-
-// Fight a target with this kind's way of fighting.
-function fight(s, t, dt) {
-  const dx = t.x - s.x, dy = t.y - s.y, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-  s.cd -= dt;
-  if (s.kind === 'fighter') {
-    // Dart in, strafe around, lead the shot
-    if (d > 150) steer(s, t.x, t.y, t.wx, t.wy, tune.fighter_speed, 320, dt, 60);
-    else {
-      const oa = Math.atan2(s.y - t.y, s.x - t.x) + (s.id % 2 ? 0.9 : -0.9);
-      steer(s, t.x + Math.cos(oa) * 110, t.y + Math.sin(oa) * 110, t.wx, t.wy, tune.fighter_speed, 320, dt, 40);
-    }
-    const lead = d / 520;
-    const la = Math.atan2(t.y + (t.wy - s.wy) * lead - s.y, t.x + (t.wx - s.wx) * lead - s.x);
-    const off = turnTo(s, d < tune.fighter_range * 1.4 ? la : Math.atan2(s.vy + 1e-6, s.vx), 6, dt);
-    if (d < tune.fighter_range && off < 0.25 && s.cd <= 0) {
-      s.cd = 1 / 3; fire(s, s.a + rr(-0.05, 0.05), 520, tune.fighter_dmg, 0.6, 'bullet');
-      if (onScreen(s.x, s.y)) sfx('enemyshot');
-    }
-  } else if (s.kind === 'lancer') {
-    // Keep at range, charge, fire a heavy lance (no lead: fast ships slip it)
-    if (d > tune.lancer_range * 0.85) steer(s, t.x, t.y, t.wx, t.wy, tune.lancer_speed, 120, dt);
-    else if (d < tune.lancer_range * 0.6) steer(s, s.x - dx, s.y - dy, t.wx, t.wy, tune.lancer_speed, 120, dt);
-    else steer(s, s.x, s.y, t.wx, t.wy, 0, 120, dt);
-    const off = turnTo(s, ang, 1.0, dt);
-    if (s.charge > 0) {
-      s.charge -= dt;
-      if (s.charge <= 0) { fire(s, s.a, 680, tune.lancer_dmg, 1.0, 'lance'); s.cd = 3.5; if (onScreen(s.x, s.y)) sfx('lance'); }
-    } else if (s.cd <= 0 && off < 0.08 && d < tune.lancer_range) { s.charge = 0.9; }
-  } else if (s.kind === 'gunship') {
-    // Close in and throw flak: shreds small fast ships
-    steer(s, t.x, t.y, t.wx, t.wy, tune.gunship_speed, 90, dt, 170);
-    turnTo(s, ang, 1.5, dt);
-    if (d < 270 && s.cd <= 0) { s.cd = 1.1; fire(s, ang, 380, tune.gunship_dmg, 0.75, 'flak', 5, 0.5); if (onScreen(s.x, s.y)) sfx('enemyshot'); }
-  }
-}
-
-function updateAI(s, dt) {
-  if (s.kind === 'station' || s.kind === 'satellite' || s === state.exodus) return;
-  if (s.disabled) {
-    s.disabledT -= dt; s.vx *= 1 - 0.3 * dt; s.vy *= 1 - 0.3 * dt; s.a += 0.6 * dt;
-    if (rng() < 6 * dt) burst(s.x + rr(-6, 6), s.y + rr(-6, 6), 2, C.amber, 50, 0.4, 1.5);
-    if (s.disabledT <= 0) { s.disabled = false; s.hp = Math.max(s.hp, s.max * 0.35); }
-    return;
-  }
-  if (s.kind === 'exegesis') { updateExegesis(s, dt); return; }
-  if (s.side === 'them') {
-    const ex = state.exodus;
-    let t = null;
-    if (s.kind === 'fighter' && !ex.dead && Math.hypot(ex.x - s.x, ex.y - s.y) < 400) t = ex;
-    t = t || nearestFoe(s, s.x, s.y, 300) || (state.station.dead ? null : state.station);
-    if (t) fight(s, t, dt);
-    return;
-  }
-  // Our fleet: follow orders
-  const o = s.order || (s.order = { type: 'guard', target: state.exodus });
-  if (o.type === 'attack') {
-    if (!o.target || o.target.dead || o.target.side === 'us') { s.order = { type: 'guard', target: state.exodus }; return; }
-    fight(s, o.target, dt); return;
-  }
-  if (o.type === 'hold') {
-    const p = polar(o.r, o.th);
-    const foe = nearestFoe(s, p.x, p.y, 320);
-    if (foe) { fight(s, foe, dt); return; }
-    const f = flow(p.x, p.y);
-    steer(s, p.x, p.y, f.x, f.y, speedOf(s.kind), 200, dt);
-    turnTo(s, Math.atan2(s.wy, s.wx), 3, dt); return;
-  }
-  // guard
-  let lead = o.target && !o.target.dead ? o.target : (state.exodus.dead ? state.station : state.exodus);
-  const foe = nearestFoe(s, lead.x, lead.y, 360);
-  if (foe) { fight(s, foe, dt); return; }
-  const idx = state.ships.indexOf(s) % 6, ba = Math.atan2(-lead.wy, -lead.wx) + (idx - 2.5) * 0.35;
-  steer(s, lead.x + Math.cos(ba) * (60 + idx * 6), lead.y + Math.sin(ba) * (60 + idx * 6), lead.wx, lead.wy, speedOf(s.kind) * 1.2, 260, dt);
-  turnTo(s, Math.atan2(s.wy, s.wx), 3, dt);
-}
-
-function updateExegesis(s, dt) {
-  if (!state.descended && s.hp < s.max * tune.exegesis_anger) {
-    state.descended = true; banner('THE EXEGESIS IS ANGERED: IT DESCENDS', C.bad, 4); sfx('alert');
-  }
-  if (state.descended && !state.station.dead) {
-    const st = state.station;
-    steer(s, st.x, st.y, st.wx, st.wy, tune.exegesis_speed, 20, dt, 200);
-    s.launchT -= dt;
-    if (s.launchT <= 0) {
-      s.launchT = 25;
-      for (let i = 0; i < 2; i++) { const f = makeShip('fighter', 'them', s.x + rr(-30, 30), s.y + rr(-30, 30)); f.vx = s.vx; f.vy = s.vy; }
-    }
-  } else {
-    s.vx *= 1 - dt; s.vy *= 1 - dt;
-  }
-  turnTo(s, Math.atan2(s.wy, s.wx), 0.4, dt);
-  // Broadsides: salvos off whichever flank has a target
-  s.cd -= dt;
-  if (s.cd <= 0) {
-    const t = nearestFoe(s, s.x, s.y, 520);
-    if (t) {
-      s.cd = 3.2;
-      const side = Math.sign(Math.sin(Math.atan2(t.y - s.y, t.x - s.x) - s.a)) || 1;
-      const base = s.a + side * Math.PI / 2;
-      for (let i = 0; i < 7; i++) {
-        const along = (i - 3) * 16;
-        state.shots.push({ x: s.x + Math.cos(s.a) * along + Math.cos(base) * 26, y: s.y + Math.sin(s.a) * along + Math.sin(base) * 26,
-          vx: s.wx + Math.cos(base + rr(-0.12, 0.12)) * 300, vy: s.wy + Math.sin(base + rr(-0.12, 0.12)) * 300,
-          life: 1.9, dmg: tune.exegesis_broadside_dmg, side: 'them', kind: 'shell' });
+// Hull plating: plates of slightly varied tone, recessed seams, rivet rows, service hatches.
+function platePattern(g, w, h, base, spread, seam, opts = {}) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const rows = opts.rows || 8;
+  for (let r = 0; r < rows; r++) {
+    const y0 = r * h / rows, ph = h / rows;
+    let x = -rr(0, 60);
+    while (x < w) {
+      const pw = rr(50, 170);
+      const v = Math.floor(rr(-spread, spread));
+      g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 255})`;
+      g.fillRect(x, y0, pw, ph);
+      g.strokeStyle = seam; g.lineWidth = 2; g.strokeRect(x + 1, y0 + 1, pw - 2, ph - 2);
+      if (rng() < 0.25) { // service hatch
+        g.strokeStyle = seam; g.lineWidth = 1.2; const hw = rr(14, 30), hh = rr(10, ph * 0.5);
+        g.strokeRect(x + rr(6, pw - hw - 6), y0 + rr(6, ph - hh - 6), hw, hh);
       }
-      if (onScreen(s.x, s.y)) { sfx('enemyshot'); noise(0.3, 0.2, 400); }
-    }
-  }
-}
-
-// ---- The player's Exodus --------------------------------------------------------------
-function updateExodus(dt, realDt) {
-  const ex = state.exodus;
-  if (ex.dead) {
-    state.respawnT -= dt;
-    if (state.respawnT <= 0) {
-      const st = state.station;
-      ex.dead = false; ex.hp = ex.max; ex.x = st.x + 40; ex.y = st.y; ex.vx = 0; ex.vy = 0;
-      state.fuel = Math.max(state.fuel, 40); state.invuln = 1.5;
-      msg('Exodus relaunched from the station', C.usAccent);
-    }
-    return;
-  }
-  // Steering: drift, thrust, brake to match the orbit
-  if (held('KeyA') || held('ArrowLeft')) ex.a -= tune.exodus_turn * dt;
-  if (held('KeyD') || held('ArrowRight')) ex.a += tune.exodus_turn * dt;
-  state.thrusting = held('KeyW') || held('ArrowUp');
-  if (state.thrusting) { ex.vx += Math.cos(ex.a) * tune.exodus_thrust * dt; ex.vy += Math.sin(ex.a) * tune.exodus_thrust * dt; }
-  if (held('KeyS') || held('ArrowDown')) {
-    const m = Math.hypot(ex.vx, ex.vy), b = Math.min(m, tune.exodus_brake * dt);
-    if (m > 0) { ex.vx -= ex.vx / m * b; ex.vy -= ex.vy / m * b; }
-  }
-  ex.vx *= 1 - tune.exodus_drag * dt * 0.5; ex.vy *= 1 - tune.exodus_drag * dt * 0.5;
-  const sp = Math.hypot(ex.vx, ex.vy);
-  if (sp > tune.exodus_max) { ex.vx *= tune.exodus_max / sp; ex.vy *= tune.exodus_max / sp; }
-  if (sp > 60) state.everMoved = true;
-  // Dodge boost
-  state.boostCd -= dt; state.invuln -= dt;
-  if (pressed('Space') && state.boostCd <= 0) {
-    state.boostCd = tune.boost_cooldown; state.invuln = tune.boost_invuln;
-    ex.vx += Math.cos(ex.a) * tune.boost_impulse; ex.vy += Math.sin(ex.a) * tune.boost_impulse;
-    burst(ex.x - Math.cos(ex.a) * 24, ex.y - Math.sin(ex.a) * 24, 18, C.engine, 120, 0.5, 2.5); sfx('boost');
-  }
-  // Reboost: burn fuel to climb
-  if (pressed('KeyR')) {
-    if (state.fuel >= tune.reboost_fuel) {
-      state.fuel -= tune.reboost_fuel;
-      const r = Math.hypot(ex.x, ex.y) || 1;
-      ex.vx += ex.x / r * tune.reboost_impulse; ex.vy += ex.y / r * tune.reboost_impulse;
-      burst(ex.x - ex.x / r * 22, ex.y - ex.y / r * 22, 24, C.engine, 150, 0.7, 2.5); sfx('reboost');
-      if (state.hint === 3) state.reboosted = true;
-    } else { msg('Not enough fuel: scoop debris for more', C.warn); sfx('deny'); }
-  }
-  // Guns aim at the mouse
-  const c = state.cam, mx = (mouse.x - W / 2) / c.z + c.x, my = (mouse.y - H / 2) / c.z + c.y;
-  state.aim = Math.atan2(my - ex.y, mx - ex.x);
-  state.gunCd -= dt;
-  if (!state.command && (mouse.down || held('KeyF')) && state.gunCd <= 0) {
-    state.gunCd = 1 / tune.gun_rate; state.gunSide *= -1;
-    const px = -Math.sin(ex.a) * 5 * state.gunSide, py = Math.cos(ex.a) * 5 * state.gunSide;
-    const a = state.aim + rr(-0.03, 0.03);
-    state.shots.push({ x: ex.x + px + Math.cos(a) * 12, y: ex.y + py + Math.sin(a) * 12, vx: ex.wx + Math.cos(a) * tune.bullet_speed, vy: ex.wy + Math.sin(a) * tune.bullet_speed,
-      life: tune.bullet_life, dmg: tune.gun_damage, side: 'us', kind: 'bolt' });
-    sfx('shot');
-  }
-  // Bank scrap and repair at the station
-  const st = state.station, ds = Math.hypot(st.x - ex.x, st.y - ex.y);
-  if (ds < tune.bank_range && !st.dead) {
-    if (state.carried >= 1) {
-      const n = Math.round(state.carried); state.banked += n; state.carried = 0;
-      msg(`+${n} scrap banked at the station`, C.usAccent); sfx('bank'); state.bankedOnce = true;
-    }
-    ex.hp = Math.min(ex.max, ex.hp + tune.station_repair * dt);
-  }
-  // Boarding: hold E beside a disabled ship
-  let bt = null, bd = tune.board_range;
-  for (const s of state.ships) if (s.disabled && !s.dead && s.side === 'them') { const d = Math.hypot(s.x - ex.x, s.y - ex.y) - s.r; if (d < bd) { bd = d; bt = s; } }
-  state.boardTarget = bt;
-  if (bt && held('KeyE')) {
-    bt.boardT += dt;
-    if (rng() < 10 * dt) burst(bt.x, bt.y, 2, C.usAccent, 40, 0.4, 1.5);
-    if (bt.boardT >= tune.board_time) {
-      bt.side = 'us'; bt.disabled = false; bt.hp = bt.max * 0.5; bt.captured = true; bt.boardT = 0;
-      bt.order = { type: 'guard', target: ex }; state.stats.captures++;
-      banner(`${KIND[bt.kind].name} captured: it joins your fleet`, C.usAccent, 3); sfx('board');
-    }
-  } else if (bt) bt.boardT = Math.max(0, bt.boardT - dt);
-}
-
-// ---- Command view -----------------------------------------------------------------------
-const BUTTONS = [
-  { key: 'KeyZ', label: 'Z  Fighter', cost: () => tune.cost_fighter, act: () => build('fighter') },
-  { key: 'KeyX', label: 'X  Lancer', cost: () => tune.cost_lancer, act: () => build('lancer') },
-  { key: 'KeyC', label: 'C  Gunship', cost: () => tune.cost_gunship, act: () => build('gunship') },
-  { key: 'KeyV', label: 'V  Reboost station', cost: () => tune.station_reboost_cost, act: () => reboostStation() },
-];
-function buttonRect(i) { return { x: 24 + i * 214, y: H - 70, w: 200, h: 48 }; }
-function fleet() { return state.ships.filter(s => s.side === 'us' && !s.dead && (s.kind === 'fighter' || s.kind === 'lancer' || s.kind === 'gunship')); }
-function build(kind) {
-  const cost = tune['cost_' + kind];
-  if (state.station.dead) return;
-  if (fleet().length >= tune.fleet_cap) { msg('Fleet is at its cap', C.warn); sfx('deny'); return; }
-  if (state.banked < cost) { msg(`Need ${cost} banked scrap: bring salvage to the station`, C.warn); sfx('deny'); return; }
-  state.banked -= cost;
-  const st = state.station, s = makeShip(kind, 'us', st.x + rr(-20, 20), st.y + rr(-20, 20));
-  s.order = { type: 'guard', target: state.exodus };
-  state.stats.built++; msg(`${KIND[kind].name} launched`, C.usAccent); sfx('build');
-}
-function reboostStation() {
-  if (state.banked < tune.station_reboost_cost) { msg(`Need ${tune.station_reboost_cost} banked scrap to reboost the station`, C.warn); sfx('deny'); return; }
-  state.banked -= tune.station_reboost_cost;
-  const st = state.station, r = Math.hypot(st.x, st.y), k = (r + tune.station_reboost_alt) / r;
-  st.x *= k; st.y *= k;
-  burst(st.x, st.y, 30, C.engine, 120, 0.8, 2.5); msg('Station reboosted', C.usAccent); sfx('reboost');
-}
-function screenToWorld(x, y) { const c = state.cam; return { x: (x - W / 2) / c.z + c.x, y: (y - H / 2) / c.z + c.y }; }
-function selectKind(kind) {
-  state.selKind = kind;
-  state.selection = fleet().filter(s => kind === 'all' || s.kind === kind);
-  if (state.selection.length) { sfx('select'); msg(`${state.selection.length} ${kind === 'all' ? 'ships' : KIND[kind].name.toLowerCase() + 's'} selected: click a target, a ship, or an orbit`, C.hud); }
-  else { msg(`No ${kind === 'all' ? 'ships' : KIND[kind].name.toLowerCase() + 's'} yet: build one (Z X C)`, C.warn); sfx('deny'); }
-}
-function commandClick(cl) {
-  if (cl.b === 2) { state.selection = []; state.selKind = null; return; }
-  for (let i = 0; i < BUTTONS.length; i++) {
-    const b = buttonRect(i);
-    if (cl.x > b.x && cl.x < b.x + b.w && cl.y > b.y && cl.y < b.y + b.h) { BUTTONS[i].act(); return; }
-  }
-  const p = screenToWorld(cl.x, cl.y), pick = 16 / state.cam.z;
-  // Own fleet ship: select its whole wing
-  let mine = null, md = pick;
-  for (const s of fleet()) { const d = Math.hypot(s.x - p.x, s.y - p.y); if (d < md) { md = d; mine = s; } }
-  if (mine) { selectKind(mine.kind); return; }
-  state.selection = state.selection.filter(s => !s.dead && s.side === 'us');
-  if (!state.selection.length) { msg('Click one of your ships first (or press 1 2 3 4)', C.warn); return; }
-  let foe = null, fd = pick;
-  for (const s of state.ships) { if (s.dead || s.side !== 'them') continue; const d = Math.hypot(s.x - p.x, s.y - p.y) - s.r; if (d < fd) { fd = d; foe = s; } }
-  let order, label;
-  if (foe) { order = { type: 'attack', target: foe }; label = `attack the ${KIND[foe.kind].name.toLowerCase()}`; }
-  else if (Math.hypot(state.station.x - p.x, state.station.y - p.y) < 60) { order = { type: 'guard', target: state.station }; label = 'guard the station'; }
-  else if (!state.exodus.dead && Math.hypot(state.exodus.x - p.x, state.exodus.y - p.y) < 50) { order = { type: 'guard', target: state.exodus }; label = 'guard the Exodus'; }
-  else { const r = Math.hypot(p.x, p.y); order = { type: 'hold', r, th: Math.atan2(p.y, p.x) }; label = `hold the ${tierName(r).toLowerCase()} orbit`; }
-  for (const s of state.selection) s.order = { ...order };
-  state.markers.push({ x: p.x, y: p.y, t: 0.8, color: foe ? C.bad : C.usAccent, follow: order.type === 'hold' ? order : null });
-  msg(`Orders: ${label}`, C.usAccent); sfx('order');
-}
-
-// ---- Raids -----------------------------------------------------------------------------
-function raidList() {
-  const off = tune.first_raid - 90;
-  return RAIDS.map(r => ({ ...r, t: r.t + off }));
-}
-function nextRaid() {
-  const list = raidList();
-  if (state.raidIdx < list.length) return list[state.raidIdx];
-  return { t: state.nextLate, f: 3 + state.lateRaids, g: 1 + Math.floor(state.lateRaids / 2), l: 1 + Math.floor(state.lateRaids / 2), late: true };
-}
-function raidText(r) {
-  const k = tune.raid_size, parts = [];
-  if (r.f) parts.push(`${Math.max(1, Math.round(r.f * k))} fighters`);
-  if (r.g) parts.push(`${Math.max(1, Math.round(r.g * k))} gunships`);
-  if (r.l) parts.push(`${Math.max(1, Math.round(r.l * k))} lancers`);
-  return parts.join(', ');
-}
-function spawnRaid(r) {
-  const k = tune.raid_size, x = state.exegesis.dead ? polar(760, Math.PI) : state.exegesis;
-  const add = (kind, n) => { for (let i = 0; i < Math.max(1, Math.round(n * k)); i++) { const a = rng() * 6.28, d = rr(70, 130); makeShip(kind, 'them', x.x + Math.cos(a) * d, x.y + Math.sin(a) * d); } };
-  if (r.f) add('fighter', r.f); if (r.g) add('gunship', r.g); if (r.l) add('lancer', r.l);
-  banner(`RAID LAUNCHED: ${raidText(r)}`, C.bad, 3); sfx('alert');
-  state.pings.push({ x: x.x, y: x.y, t: 3 });
-}
-function updateRaids() {
-  const list = raidList();
-  if (state.raidIdx >= list.length && state.nextLate === 0) state.nextLate = Math.max(tune.exegesis_descend, list[list.length - 1].t) + tune.late_raid_gap;
-  const r = nextRaid();
-  const key = state.raidIdx + state.lateRaids * 100;
-  if (state.t >= r.t - tune.raid_warning && state.warned !== key) {
-    state.warned = key; banner(`RAID INBOUND: ${raidText(r)}`, C.warn, 3.5); sfx('alert');
-    if (state.hint < 4) state.hint = 4;
-  }
-  if (state.t >= r.t) {
-    spawnRaid(r);
-    if (r.late) { state.lateRaids++; state.nextLate += tune.late_raid_gap; } else state.raidIdx++;
-  }
-  if (!state.descended && state.t >= tune.exegesis_descend) {
-    state.descended = true; banner('THE EXEGESIS IS DESCENDING', C.bad, 4.5); sfx('alert');
-  }
-}
-
-// ---- The step ----------------------------------------------------------------------------
-function updatePlay(realDt) {
-  if (state.ended) {
-    state.endT -= realDt;
-    if (state.endT <= 0) {
-      const st = state.stats, mm = Math.floor(state.t / 60), ss = String(Math.floor(state.t % 60)).padStart(2, '0');
-      state.summary = `${mm}:${ss}   kills ${st.kills}   captured ${st.captures}   cascades ${st.cascades}   salvaged ${Math.round(st.salvaged)}`;
-      state.gained = state.ended.won ? 'Victory: the Exegesis falls' : state.ended.why;
-      scene = state.ended.won ? 'results' : 'over';
-      return;
-    }
-  }
-  if (pressed('Tab')) {
-    state.command = !state.command;
-    if (state.command && state.hint === 4) state.hint = 5;
-    sfx('select');
-  }
-  for (const [code, kind] of [['Digit1', 'fighter'], ['Digit2', 'lancer'], ['Digit3', 'gunship'], ['Digit4', 'all']]) if (pressed(code)) selectKind(kind);
-  for (const b of BUTTONS) if (pressed(b.key)) b.act();
-  const clicks = mouse.clicks; mouse.clicks = [];
-  if (state.command) for (const cl of clicks) commandClick(cl);
-
-  const dt = realDt * (state.command ? tune.command_slow : 1);
-  state.t += dt;
-  if (!state.ended) updateRaids();
-  updateExodus(dt, realDt);
-
-  // Ships: AI, gravity, flow, atmosphere, edge
-  for (const s of state.ships) {
-    if (s.dead) continue;
-    updateAI(s, dt);
-    const r = Math.hypot(s.x, s.y) || 1;
-    if (s.kind !== 'station' && s.kind !== 'satellite') {
-      const g = tune.grav * Math.pow(400 / r, 2) * (s.kind === 'exegesis' ? 0 : 1);
-      s.vx -= s.x / r * g * dt; s.vy -= s.y / r * g * dt;
-    } else { s.vx = 0; s.vy = 0; }
-    if (s !== state.exodus && s.kind !== 'station') { s.vx *= 1 - 0.2 * dt; s.vy *= 1 - 0.2 * dt; }
-    if (r > tune.world_r) { s.vx -= s.x / r * 200 * dt; s.vy -= s.y / r * 200 * dt; }
-    const f = flow(s.x, s.y);
-    s.wx = s.vx + f.x; s.wy = s.vy + f.y;
-    s.x += s.wx * dt; s.y += s.wy * dt;
-    s.flash -= dt;
-    if (r < tune.atmo_r) {
-      if (s === state.station) { if (!state.ended) { kill(s, 'atmosphere'); state.ended.why = 'The home station burned up in the atmosphere'; state.banner.text = state.ended.why; } }
-      else { hurt(s, tune.burn_damage * dt * (s.kind === 'exodus' ? 1 : 2), 'atmosphere'); if (rng() < 20 * dt) burst(s.x, s.y, 2, C.atmo, 60, 0.5, 2); }
-    }
-  }
-  // Station turret
-  const st = state.station;
-  if (!st.dead) {
-    st.cd -= dt; st.a += 0.15 * dt;
-    if (st.cd <= 0 && tune.station_gun_rate > 0) {
-      const t = nearestFoe(st, st.x, st.y, 260);
-      if (t) { st.cd = 1 / tune.station_gun_rate; const a = Math.atan2(t.y - st.y, t.x - st.x);
-        state.shots.push({ x: st.x, y: st.y, vx: st.wx + Math.cos(a) * 480, vy: st.wy + Math.sin(a) * 480, life: 0.7, dmg: tune.station_gun_damage, side: 'us', kind: 'bolt' }); }
-    }
-  }
-  // Shots
-  for (const p of state.shots) {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-    if (p.life <= 0) continue;
-    for (const s of state.ships) {
-      if (s.dead || s.side === p.side) continue;
-      if (Math.abs(s.x - p.x) > s.r + 4 || Math.abs(s.y - p.y) > s.r + 4) continue;
-      if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + 2) {
-        hurt(s, p.dmg, p.side === 'us' ? 'player' : 'enemy'); p.life = 0;
-        burst(p.x, p.y, 3, p.side === 'us' ? C.usAccent : C.themGlow, 60, 0.25, 1.5);
-        if (onScreen(p.x, p.y)) sfx('hit');
-        break;
+      if (rng() < 0.5) { // rivet row
+        g.fillStyle = seam; const ry = y0 + (rng() < 0.5 ? 5 : ph - 5);
+        for (let k = x + 6; k < x + pw - 6; k += 9) g.fillRect(k, ry, 1.6, 1.6);
       }
+      if (opts.stencil && rng() < 0.08) { g.fillStyle = opts.stencil; g.fillRect(x + 8, y0 + ph * 0.45, rr(20, 50), 3); }
+      x += pw;
     }
   }
-  state.shots = state.shots.filter(p => p.life > 0);
-  // Debris: ride the orbit, scoop, hit, burn
-  const ex = state.exodus;
-  for (const d of state.debris) {
-    const r = Math.hypot(d.x, d.y) || 1, tx = -d.y / r, ty = d.x / r, nx = d.x / r, ny = d.y / r;
-    d.vr *= 1 - 0.8 * dt; d.vt *= 1 - 0.01 * dt;
-    const f = flow(d.x, d.y);
-    d.wx = f.x + tx * d.vt + nx * d.vr; d.wy = f.y + ty * d.vt + ny * d.vr;
-    d.x += d.wx * dt; d.y += d.wy * dt; d.rot += d.spin * dt; d.age += dt;
-    if (r < tune.atmo_r) { d.dead = true; if (rng() < 0.5) burst(d.x, d.y, 4, C.atmo, 50, 0.6, 2); continue; }
-    d.amber = false;
-    for (const s of state.ships) {
-      if (s.dead) continue;
-      const dx = s.x - d.x, dy = s.y - d.y;
-      if (Math.abs(dx) > s.r + 230 || Math.abs(dy) > s.r + 230) continue;
-      const dist = Math.hypot(dx, dy);
-      const rvx = d.wx - s.wx, rvy = d.wy - s.wy, rel = Math.hypot(rvx, rvy);
-      if (s === ex && dist < 220 && rel > tune.scoop_speed && (rvx * dx + rvy * dy) > 0) d.amber = true;
-      if (dist > s.r + d.size) continue;
-      if (s === ex && rel < tune.scoop_speed && !s.dead) {
-        const sc = tune.debris_scrap * d.size / 4, fu = tune.debris_fuel * d.size / 4;
-        state.carried += sc; state.stats.salvaged += sc; state.fuel = Math.min(tune.fuel_max, state.fuel + fu);
-        d.dead = true; burst(d.x, d.y, 4, C.usAccent, 40, 0.3, 1.5); sfx('scoop'); break;
+  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(0,0,0,${rr(0.02, 0.07)})`; g.fillRect(rr(0, w), rr(0, h), rr(1, 3), rr(20, 90)); }
+}
+const TEX = {};
+function makeTextures() {
+  seed = 11;
+  TEX.exoHull = canvasTex(1024, 512, (g, w, h) => platePattern(g, w, h, '#d3d9e0', 26, 'rgba(40,52,64,0.85)', { stencil: 'rgba(30,120,150,0.6)' }));
+  seed = 11;
+  TEX.exoHullBump = canvasTex(1024, 512, (g, w, h) => platePattern(g, w, h, '#909090', 18, '#202020', { stencil: '#707070' }), false);
+  TEX.exoDark = canvasTex(512, 512, (g, w, h) => platePattern(g, w, h, '#2b333d', 16, 'rgba(8,10,14,0.9)', { rows: 6 }));
+  // Emissive: a cyan stripe down each flank, the window rows of a crewed ship
+  TEX.exoEmit = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#3fe0ff'; g.fillRect(0, 0, w, 4); g.fillRect(0, h / 2 - 2, w, 4); // v=0 and v=0.5: the flanks
+    for (let i = 0; i < 260; i++) {
+      const band = rng() < 0.5 ? h * 0.06 : h * 0.56;
+      g.fillStyle = rng() < 0.75 ? '#bdefff' : '#ffd9a0';
+      g.fillRect(rr(0, w), band + rr(0, h * 0.04), 4, 2.4);
+    }
+  });
+  // The Exegesis: gold engraved with scrolling filigree, crimson enamel bands
+  const engrave = (g, w, h, baseCol, lineCol, bandCol) => {
+    g.fillStyle = baseCol; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,240,200,${rr(0, 0.06)})`; g.fillRect(rr(0, w), 0, rr(10, 60), h); }
+    const cell = 64;
+    g.strokeStyle = lineCol; g.lineWidth = 1.6;
+    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
+      const cx = x + cell / 2, cy = y + cell / 2;
+      g.beginPath(); // a mirrored scroll in each cell
+      for (const s of [-1, 1]) {
+        g.moveTo(cx, cy + 22); g.bezierCurveTo(cx + s * 26, cy + 18, cx + s * 26, cy - 18, cx + s * 6, cy - 14);
+        g.bezierCurveTo(cx + s * 16, cy - 8, cx + s * 12, cy + 2, cx + s * 6, cy + 2);
       }
-      if (rel >= tune.scoop_speed) {
-        hurt(s, tune.debris_damage_base + (rel - tune.scoop_speed) * tune.debris_damage_k * d.size / 4, 'debris');
-        d.dead = true; burst(d.x, d.y, 6, C.amber, 90, 0.4, 2); if (onScreen(d.x, d.y)) sfx('hit'); break;
-      }
+      g.moveTo(cx, cy - 26); g.lineTo(cx + 6, cy - 20); g.lineTo(cx, cy - 14); g.lineTo(cx - 6, cy - 20); g.closePath();
+      g.stroke();
     }
-  }
-  state.debris = state.debris.filter(d => !d.dead);
-  state.ships = state.ships.filter(s => !s.dead || s === state.exodus || s === state.station || s === state.exegesis);
-  state.selection = state.selection.filter(s => !s.dead && s.side === 'us');
-  // Effects and timers
-  for (const p of state.parts) { p.life -= realDt; if (!p.ring) { p.x += p.vx * realDt; p.y += p.vy * realDt; p.vx *= 0.98; p.vy *= 0.98; } }
-  state.parts = state.parts.filter(p => p.life > 0);
-  if (state.parts.length > 1500) state.parts.splice(0, state.parts.length - 1500);
-  for (const m of state.msgs) m.t -= realDt; state.msgs = state.msgs.filter(m => m.t > 0);
-  for (const m of state.markers) m.t -= realDt; state.markers = state.markers.filter(m => m.t > 0);
-  for (const p of state.pings) p.t -= realDt; state.pings = state.pings.filter(p => p.t > 0);
-  if (state.banner) { state.banner.t -= realDt; if (state.banner.t <= 0) state.banner = null; }
-  // Tutorial hints, taught by doing
-  state.hintT += realDt;
-  if (state.hint === 0 && state.everMoved && state.hintT > 2) { state.hint = 1; state.hintT = 0; }
-  if (state.hint === 1 && state.tutorialSat.dead) { state.hint = 2; state.hintT = 0; }
-  if (state.hint === 2 && state.carried > 0) { state.hint = 3; state.hintT = 0; }
-  if (state.hint === 3 && (state.bankedOnce || state.hintT > 25)) { state.hint = 4; state.hintT = 0; }
-  if (state.hint === 5 && state.hintT > 12) state.hint = 6;
-  // Camera
-  const tgt = state.command ? { x: 0, y: 0, z: H / (2 * (tune.world_r + 40)) }
-    : (ex.dead ? { x: st.x, y: st.y, z: tune.pilot_zoom } : { x: ex.x + ex.wx * 0.25, y: ex.y + ex.wy * 0.25, z: tune.pilot_zoom - Math.min(0.3, Math.hypot(ex.vx, ex.vy) / 1000) });
-  const k = Math.min(1, realDt * 6);
-  state.cam.x += (tgt.x - state.cam.x) * k; state.cam.y += (tgt.y - state.cam.y) * k; state.cam.z += (tgt.z - state.cam.z) * k;
-}
-
-// ---- Drawing: figures ----------------------------------------------------------------------
-function poly(pts) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); }
-function cols(s) {
-  const us = s.side === 'us';
-  return { hull: us ? C.usHull : C.themHull, acc: us ? C.usAccent : C.themAccent, dark: us ? C.usDark : C.themDark, glow: us ? C.usAccent : C.themGlow };
-}
-function drawExodus(s, thrust, aim) {
-  const c = cols(s);
-  if (thrust) { ctx.fillStyle = C.engine; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(state.t * 60);
-    poly([[-27, -11], [-44 - rr(0, 8), -8], [-27, -5]]); ctx.fill(); poly([[-27, 5], [-44 - rr(0, 8), 8], [-27, 11]]); ctx.fill(); ctx.globalAlpha = 1; }
-  ctx.fillStyle = c.dark; ctx.fillRect(-28, -12, 9, 7); ctx.fillRect(-28, 5, 9, 7);
-  poly([[-22, -9], [-14, -13], [6, -11], [28, -7], [30, -2], [16, -2], [16, 2], [30, 2], [28, 7], [6, 11], [-14, 13], [-22, 9]]);
-  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.strokeStyle = c.acc; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(10, -6); ctx.moveTo(-16, 6); ctx.lineTo(10, 6); ctx.stroke();
-  ctx.fillStyle = c.acc; poly([[-20, -2], [-12, -2], [-12, 2], [-20, 2]]); ctx.fill();
-  // Turret, aimed independently
-  ctx.save(); ctx.translate(-2, 0); ctx.rotate(aim);
-  ctx.fillStyle = c.dark; poly([[-5, -5], [3, -6], [6, 0], [3, 6], [-5, 5], [-7, 0]]); ctx.fill();
-  ctx.fillStyle = c.acc; ctx.fillRect(4, -3.5, 12, 2); ctx.fillRect(4, 1.5, 12, 2);
-  ctx.restore();
-}
-function drawFighterUs(c) {
-  poly([[11, 0], [-6, -8], [-3, -2.5], [-8, 0], [-3, 2.5], [-6, 8]]); ctx.fillStyle = c.hull; ctx.fill();
-  ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = c.acc; poly([[6, 0], [-1, -1.5], [-1, 1.5]]); ctx.fill();
-  poly([[4, -3], [8, -6], [6, -2]]); ctx.fill(); poly([[4, 3], [8, 6], [6, 2]]); ctx.fill();
-}
-function drawLancerUs(c) {
-  ctx.fillStyle = c.hull; poly([[20, 0], [12, -2], [-14, -2], [-14, 2], [12, 2]]); ctx.fill();
-  ctx.fillStyle = c.dark; ctx.fillRect(-12, -8, 11, 4); ctx.fillRect(-12, 4, 11, 4);
-  ctx.strokeStyle = c.hull; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-6, -2); ctx.moveTo(-6, 4); ctx.lineTo(-6, 2); ctx.stroke();
-  ctx.fillStyle = c.acc; poly([[20, 0], [15, -1.5], [15, 1.5]]); ctx.fill();
-}
-function drawGunshipUs(c) {
-  ctx.fillStyle = c.dark; ctx.fillRect(-4, -14, 10, 4); ctx.fillRect(-4, 10, 10, 4);
-  poly([[12, -6], [12, 6], [5, 10], [-10, 10], [-13, 4], [-13, -4], [-10, -10], [5, -10]]); ctx.fillStyle = c.hull; ctx.fill();
-  ctx.strokeStyle = c.dark; ctx.lineWidth = 1.2; ctx.stroke();
-  ctx.fillStyle = c.acc; ctx.fillRect(12, -4, 6, 2); ctx.fillRect(12, 2, 6, 2); ctx.fillRect(-6, -2, 10, 4);
-}
-function drawFighterThem(c) {
-  ctx.beginPath(); ctx.moveTo(10, 0); ctx.quadraticCurveTo(4, -11, -9, -11); ctx.quadraticCurveTo(-1, -6, -3, 0);
-  ctx.quadraticCurveTo(-1, 6, -9, 11); ctx.quadraticCurveTo(4, 11, 10, 0); ctx.closePath();
-  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = c.acc; poly([[6, 0], [2, -2.5], [-1, 0], [2, 2.5]]); ctx.fill();
-}
-function drawLancerThem(c) {
-  poly([[22, 0], [0, -5], [-15, 0], [0, 5]]); ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
-  ctx.strokeStyle = c.glow; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(-1, 0, 4, 12, 0, 0, 6.283); ctx.stroke();
-  ctx.fillStyle = c.acc; poly([[22, 0], [16, -1.8], [16, 1.8]]); ctx.fill();
-}
-function drawGunshipThem(c) {
-  ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(13, -13, -3, -14); ctx.lineTo(-13, -10); ctx.lineTo(-13, 10); ctx.lineTo(-3, 14);
-  ctx.quadraticCurveTo(13, 13, 15, 0); ctx.closePath();
-  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.strokeStyle = c.acc; ctx.lineWidth = 2.2; ctx.beginPath();
-  ctx.moveTo(-6, -7); ctx.lineTo(1, 0); ctx.lineTo(-6, 7); ctx.moveTo(1, -7); ctx.lineTo(8, 0); ctx.lineTo(1, 7); ctx.stroke();
-}
-function insignia(x, y, r, color) {
-  ctx.save(); ctx.translate(x, y); ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, rad = i % 2 ? r * 0.4 : r; ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); }
-  ctx.closePath(); ctx.fill(); ctx.restore();
-}
-function drawExegesis(c) {
-  // Engine bells
-  ctx.fillStyle = C.engine; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(state.t * 8);
-  for (const y of [-14, 0, 14]) { poly([[-78, y - 5], [-96, y], [-78, y + 5]]); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = c.dark; for (const y of [-14, 0, 14]) ctx.fillRect(-84, y - 5, 10, 10);
-  // Main hull: a cathedral of layered plates
-  poly([[78, 0], [44, -9], [24, -22], [-8, -27], [-44, -31], [-70, -20], [-78, -8], [-78, 8], [-70, 20], [-44, 31], [-8, 27], [24, 22], [44, 9]]);
-  ctx.fillStyle = c.hull; ctx.fill(); ctx.strokeStyle = c.dark; ctx.lineWidth = 2; ctx.stroke();
-  // Plate arcs
-  ctx.strokeStyle = c.dark; ctx.lineWidth = 1.4;
-  for (const x of [-50, -26, -2, 22]) { ctx.beginPath(); ctx.moveTo(x, -26 + (x > 0 ? x * 0.15 : 0)); ctx.quadraticCurveTo(x + 14, 0, x, 26 - (x > 0 ? x * 0.15 : 0)); ctx.stroke(); }
-  // Broadside batteries
-  ctx.fillStyle = c.acc;
-  for (let i = 0; i < 7; i++) { const x = -48 + i * 14; ctx.fillRect(x, -31 + Math.max(0, x) * 0.12, 6, 4); ctx.fillRect(x, 27 - Math.max(0, x) * 0.12, 6, 4); }
-  // Spire bow and engraved trim
-  ctx.strokeStyle = c.glow; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(78, 0); ctx.lineTo(30, 0); ctx.moveTo(44, -9); ctx.lineTo(60, -4); ctx.moveTo(44, 9); ctx.lineTo(60, 4); ctx.stroke();
-  ctx.shadowColor = c.glow; ctx.shadowBlur = CHEAP ? 0 : 14;
-  insignia(-14, 0, 13, c.acc); insignia(-14, 0, 6, c.glow);
-  ctx.shadowBlur = 0;
-}
-function drawSatellite(c) {
-  ctx.fillStyle = c.dark; ctx.fillRect(-3, -24, 6, 15); ctx.fillRect(-3, 9, 6, 15);
-  ctx.strokeStyle = c.hull; ctx.lineWidth = 0.8;
-  for (let y = -22; y < 24; y += 4) { if (Math.abs(y) < 9) continue; ctx.beginPath(); ctx.moveTo(-3, y); ctx.lineTo(3, y); ctx.stroke(); }
-  ctx.fillStyle = c.hull; ctx.fillRect(-5, -5, 10, 10);
-  ctx.strokeStyle = c.acc; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(9, 0, 5, -1.2, 1.2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(9, 0); ctx.stroke();
-}
-function drawStation(s) {
-  const c = cols(s);
-  ctx.save(); ctx.rotate(s.a);
-  // Solar wings
-  for (const sgn of [-1, 1]) {
-    ctx.fillStyle = '#1d3e5c'; ctx.fillRect(sgn > 0 ? 36 : -66, -9, 30, 18);
-    ctx.strokeStyle = c.acc; ctx.lineWidth = 0.8; ctx.strokeRect(sgn > 0 ? 36 : -66, -9, 30, 18);
-    for (let i = 1; i < 5; i++) { const x = (sgn > 0 ? 36 : -66) + i * 6; ctx.beginPath(); ctx.moveTo(x, -9); ctx.lineTo(x, 9); ctx.stroke(); }
-    ctx.strokeStyle = c.hull; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sgn * 30, 0); ctx.lineTo(sgn * 36, 0); ctx.stroke();
-  }
-  // Ring
-  ctx.strokeStyle = c.hull; ctx.lineWidth = 6; ctx.beginPath();
-  for (let i = 0; i <= 8; i++) { const a = i / 8 * 6.283 + 0.39; ctx.lineTo(Math.cos(a) * 28, Math.sin(a) * 28); } ctx.stroke();
-  ctx.strokeStyle = c.dark; ctx.lineWidth = 1; ctx.stroke();
-  // Spokes and hub
-  ctx.strokeStyle = c.hull; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.39; ctx.moveTo(Math.cos(a) * 10, Math.sin(a) * 10); ctx.lineTo(Math.cos(a) * 25, Math.sin(a) * 25); } ctx.stroke();
-  ctx.fillStyle = c.dark; poly([[12, 0], [6, -10], [-6, -10], [-12, 0], [-6, 10], [6, 10]]); ctx.fill();
-  ctx.fillStyle = c.acc; poly([[6, 0], [3, -5], [-3, -5], [-6, 0], [-3, 5], [3, 5]]); ctx.fill();
-  ctx.restore();
-  if (Math.floor(state.t * 2) % 2) { ctx.fillStyle = C.usAccent; ctx.fillRect(-2, -38, 4, 4); }
-}
-function drawShipBody(s) {
-  const c = cols(s);
-  if (s.kind === 'station') { drawStation(s); return; }
-  ctx.save(); ctx.rotate(s.a);
-  if (s.disabled) ctx.globalAlpha = 0.55 + 0.25 * Math.sin(state.t * 20);
-  const native = s.captured ? 'them' : s.side; // captured ships keep their hull shape
-  switch (s.kind) {
-    case 'exodus': ctx.restore(); ctx.save(); ctx.rotate(s.a); drawExodus(s, state.thrusting && s === state.exodus, (state.aim || 0) - s.a); break;
-    case 'fighter': native === 'us' ? drawFighterUs(c) : drawFighterThem(c); break;
-    case 'lancer': native === 'us' ? drawLancerUs(c) : drawLancerThem(c); break;
-    case 'gunship': native === 'us' ? drawGunshipUs(c) : drawGunshipThem(c); break;
-    case 'exegesis': drawExegesis(c); break;
-    case 'satellite': drawSatellite(c); break;
-  }
-  if (s.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(0, 0, s.r, s.r * 0.7, 0, 0, 6.283); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
-  ctx.restore();
-}
-function drawDebris(d, z) {
-  ctx.save(); ctx.translate(d.x, d.y);
-  // Signature: the faint arc of where its orbit carries it
-  const r = Math.hypot(d.x, d.y), th = Math.atan2(d.y, d.x), angv = (omega(r) * r + d.vt) / r;
-  ctx.restore();
-  ctx.strokeStyle = d.amber ? 'rgba(255,176,46,0.35)' : 'rgba(150,165,185,0.12)'; ctx.lineWidth = 1 / z;
-  ctx.beginPath(); ctx.arc(0, 0, r, th, th + Math.max(-0.5, Math.min(0.5, angv * 4)), angv < 0); ctx.stroke();
-  ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
-  ctx.fillStyle = d.amber ? C.amber : C.debris; poly(d.verts); ctx.fill();
-  ctx.strokeStyle = d.amber ? '#fff1c9' : '#4d535c'; ctx.lineWidth = 0.8; ctx.stroke();
-  ctx.restore();
-}
-
-// ---- Drawing: world ------------------------------------------------------------------------
-function drawBackdrop() {
-  clear(C.void);
-  const c = state.cam;
-  for (const s of state.stars) {
-    const x = ((s.x - c.x * s.d) % W + W) % W, y = ((s.y - c.y * s.d) % H + H) % H;
-    ctx.globalAlpha = s.b; ctx.fillStyle = C.star; ctx.fillRect(x, y, 1.6, 1.6);
-  }
-  ctx.globalAlpha = 1;
-}
-function drawPlanet(z) {
-  const pr = tune.planet_r, ar = tune.atmo_r;
-  // Atmosphere glow
-  const g = ctx.createRadialGradient(0, 0, pr * 0.95, 0, 0, ar + 10);
-  g.addColorStop(0, 'rgba(255,138,61,0.55)'); g.addColorStop(0.6, 'rgba(255,138,61,0.15)'); g.addColorStop(1, 'rgba(255,138,61,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, ar + 10, 0, 6.283); ctx.fill();
-  // Planet body with a lit side
-  const pg = ctx.createRadialGradient(-pr * 0.4, -pr * 0.4, pr * 0.1, 0, 0, pr);
-  pg.addColorStop(0, '#2aa3a8'); pg.addColorStop(0.5, C.planetA); pg.addColorStop(1, C.planetB);
-  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.fill();
-  // Continents and storm bands, turning slowly
-  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.clip(); ctx.rotate(state.t * 0.01);
-  ctx.fillStyle = 'rgba(10,40,45,0.55)';
-  for (let i = 0; i < 6; i++) { const a = i * 1.1; ctx.beginPath(); ctx.ellipse(Math.cos(a) * pr * 0.5, Math.sin(a) * pr * 0.45, pr * 0.28, pr * 0.12, a, 0, 6.283); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(200,240,240,0.12)'; ctx.lineWidth = 6;
-  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(0, i * pr * 0.32, pr, pr * 0.05, 0, 0, 6.283); ctx.stroke(); }
-  ctx.restore();
-  // Night side
-  const ng = ctx.createLinearGradient(-pr, -pr, pr, pr);
-  ng.addColorStop(0.45, 'rgba(0,0,0,0)'); ng.addColorStop(1, 'rgba(2,6,16,0.75)');
-  ctx.fillStyle = ng; ctx.beginPath(); ctx.arc(0, 0, pr, 0, 6.283); ctx.fill();
-  // Burn line
-  ctx.setLineDash([8 / z, 8 / z]); ctx.strokeStyle = 'rgba(255,138,61,0.6)'; ctx.lineWidth = 1.5 / z;
-  ctx.beginPath(); ctx.arc(0, 0, ar, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
-}
-function drawRings(z) {
-  ctx.lineWidth = 1.2 / z;
-  for (const [r, name] of [[tune.low_top, 'LOW ORBIT'], [tune.mid_top, 'MID ORBIT'], [tune.world_r - 40, 'HIGH ORBIT']]) {
-    ctx.strokeStyle = C.ring; ctx.shadowColor = C.usAccent; ctx.shadowBlur = CHEAP ? 0 : 6;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); ctx.shadowBlur = 0;
-  }
-  // Tier labels along the rings, drawn at a readable size at any zoom
-  const lab = [[(tune.atmo_r + tune.low_top) / 2, 'LOW'], [(tune.low_top + tune.mid_top) / 2, 'MID'], [(tune.mid_top + tune.world_r - 40) / 2, 'HIGH']];
-  for (const [r, name] of lab) {
-    for (const a of [-Math.PI / 2, Math.PI]) {
-      ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r); ctx.scale(1 / z, 1 / z);
-      text(name, 0, 0, 14, 'rgba(120,200,230,0.45)'); ctx.restore();
+    g.fillStyle = bandCol; // enamel bands and the plate courses between them
+    for (const y of [0, h / 4, h / 2, 3 * h / 4]) g.fillRect(0, y, w, 6);
+    g.strokeStyle = lineCol; g.lineWidth = 3; for (let x = 0; x < w; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+  };
+  seed = 21;
+  TEX.exgHull = canvasTex(1024, 512, (g, w, h) => engrave(g, w, h, '#caa04a', 'rgba(70,40,10,0.65)', '#7d1022'));
+  seed = 21;
+  TEX.exgBump = canvasTex(1024, 512, (g, w, h) => engrave(g, w, h, '#9a9a9a', '#3a3a3a', '#555'), false);
+  TEX.exgEmit = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 340; i++) { // lancet windows: tall, arched, warm
+      const x = rr(0, w), y = (rng() < 0.5 ? h * 0.12 : h * 0.62) + rr(0, h * 0.1);
+      g.fillStyle = rng() < 0.85 ? '#ffcf70' : '#ff5a4a';
+      g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y + 3); g.quadraticCurveTo(x + 1.6, y, x + 3.2, y + 3); g.lineTo(x + 3.2, y + 9); g.fill();
     }
-  }
-}
-function worldTransform() { const c = state.cam; ctx.translate(W / 2, H / 2); ctx.scale(c.z, c.z); ctx.translate(-c.x, -c.y); }
-function drawWorld() {
-  drawBackdrop();
-  const z = state.cam.z;
-  ctx.save(); worldTransform();
-  drawPlanet(z); drawRings(z);
-  // Hold markers for our wings
-  for (const s of fleet()) if (s.order && s.order.type === 'hold' && state.command) {
-    const p = polar(s.order.r, s.order.th); ctx.strokeStyle = 'rgba(63,224,255,0.4)'; ctx.lineWidth = 1 / z;
-    ctx.beginPath(); ctx.moveTo(p.x - 8 / z, p.y); ctx.lineTo(p.x + 8 / z, p.y); ctx.moveTo(p.x, p.y - 8 / z); ctx.lineTo(p.x, p.y + 8 / z); ctx.stroke();
-  }
-  for (const d of state.debris) drawDebris(d, z);
-  // Selection rings under selected ships
-  for (const s of state.selection) {
-    ctx.strokeStyle = C.usAccent; ctx.lineWidth = 1.5 / z; ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r + 6 / z, (s.r + 6 / z) * 0.8, 0, 0, 6.283); ctx.stroke();
-  }
-  // Lancer charge telegraphs
-  for (const s of state.ships) if (!s.dead && s.charge > 0) {
-    ctx.strokeStyle = s.side === 'us' ? 'rgba(63,224,255,0.5)' : 'rgba(255,77,94,0.55)'; ctx.lineWidth = 1.5 / z;
-    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(s.a) * tune.lancer_range, s.y + Math.sin(s.a) * tune.lancer_range); ctx.stroke();
-  }
-  for (const s of state.ships) {
-    if (s.dead) continue;
-    ctx.save(); ctx.translate(s.x, s.y);
-    const minScale = state.command && s.kind !== 'exegesis' && s.kind !== 'station' ? Math.max(1, 0.7 / z) : 1;
-    ctx.scale(minScale, minScale);
-    if (s === state.exodus && state.invuln > 0 && Math.floor(state.t * 20) % 2) ctx.globalAlpha = 0.5;
-    drawShipBody(s); ctx.globalAlpha = 1;
-    ctx.restore();
-    // Health bars for damaged ships
-    if (s.hp < s.max && s.kind !== 'exodus') {
-      const w = Math.max(20, s.r * 2) / Math.min(1, z * 1.2), y = s.y - s.r - 10 / z;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(s.x - w / 2, y, w, 3 / z);
-      ctx.fillStyle = s.side === 'us' ? C.usAccent : C.themAccent; ctx.fillRect(s.x - w / 2, y, w * s.hp / s.max, 3 / z);
+  });
+  // The Ascendancy insignia: a sixteen-ray sunburst, rings, an eye of crimson
+  TEX.insignia = canvasTex(512, 512, (g, w, h) => {
+    g.translate(w / 2, h / 2);
+    const ray = (n, r0, r1, wd, col) => { g.fillStyle = col; for (let i = 0; i < n; i++) { g.save(); g.rotate(i / n * Math.PI * 2); g.beginPath(); g.moveTo(-wd, r0); g.lineTo(0, r1); g.lineTo(wd, r0); g.fill(); g.restore(); } };
+    ray(16, 60, 240, 18, '#ffd36b'); ray(16, 60, 170, 10, '#fff1c4');
+    g.save(); g.rotate(Math.PI / 16); ray(16, 60, 150, 8, '#e24a3a'); g.restore();
+    for (const [r, wdt, col] of [[110, 6, '#ffd36b'], [84, 3, '#ff6a4a'], [64, 8, '#ffe39a']]) { g.strokeStyle = col; g.lineWidth = wdt; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = '#ff3b3b'; g.beginPath(); g.moveTo(0, -44); g.quadraticCurveTo(40, 0, 0, 44); g.quadraticCurveTo(-40, 0, 0, -44); g.fill();
+    g.fillStyle = '#fff4d0'; g.beginPath(); g.moveTo(0, -18); g.lineTo(10, 0); g.lineTo(0, 18); g.lineTo(-10, 0); g.fill();
+  });
+  // Runes for the halo rings
+  TEX.runes = canvasTex(1024, 64, (g, w, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd36b'; g.lineWidth = 3;
+    for (let x = 10; x < w; x += 26) {
+      g.beginPath();
+      const k = Math.floor(rng() * 4);
+      g.moveTo(x, 14); g.lineTo(x, 50);
+      if (k === 0) { g.moveTo(x, 20); g.lineTo(x + 12, 32); g.lineTo(x, 44); }
+      if (k === 1) { g.moveTo(x - 6, 22); g.lineTo(x + 8, 22); g.moveTo(x - 6, 40); g.lineTo(x + 8, 40); }
+      if (k === 2) { g.moveTo(x + 12, 32); g.arc(x + 5, 32, 7, 0, 1.6); }
+      if (k === 3) { g.moveTo(x, 32); g.lineTo(x + 10, 18); g.moveTo(x, 32); g.lineTo(x + 10, 46); }
+      g.stroke();
     }
-    if (s.disabled) {
-      ctx.save(); ctx.translate(s.x, s.y - s.r - 22 / z); ctx.scale(1 / z, 1 / z);
-      const near = state.boardTarget === s;
-      text(near ? `HOLD E TO BOARD ${Math.round(s.boardT / tune.board_time * 100)}%` : 'DISABLED', 0, 0, 14, near ? C.usAccent : C.amber);
-      ctx.restore();
+  });
+  TEX.runes.repeat.set(6, 1);
+  // Name plate for the Exodus' flanks
+  TEX.exoName = canvasTex(1024, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(20,40,60,0.9)'; g.font = 'bold 84px "DejaVu Sans Mono", monospace';
+    g.textBaseline = 'middle'; g.fillText('EXODUS', 20, h / 2); g.fillStyle = '#1f8fb0'; g.fillText('OD-01', 520, h / 2);
+  });
+  TEX.glow = canvasTex(128, 128, (g, w, h) => {
+    const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  // Planet: teal seas, dark continents, cloud bands, ice caps
+  seed = 31;
+  TEX.planet = canvasTex(1024, 512, (g, w, h) => {
+    const img = g.createImageData(w, h), d = img.data;
+    const P = []; for (let i = 0; i < 1024; i++) P.push(rng());
+    const hsh = (a, b) => P[(((a * 73 + b * 151) % 1024) + 1024) % 1024];
+    const n2 = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const s = t => t * t * (3 - 2 * t); const u = s(xf), v = s(yf);
+      return (hsh(xi, yi) * (1 - u) + hsh(xi + 1, yi) * u) * (1 - v) + (hsh(xi, yi + 1) * (1 - u) + hsh(xi + 1, yi + 1) * u) * v; };
+    const fbm = (x, y) => { let a = 0, f = 1, amp = 0.5; for (let o = 0; o < 5; o++) { a += amp * n2(x * f, y * f); f *= 2; amp *= 0.5; } return a; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const lat = y / h, e = fbm(x / 90 + 3, y / 90 + 7) + 0.08 * Math.sin(lat * 9);
+      const cloud = fbm(x / 40 + 50, y / 14);
+      let r, gg, b;
+      if (e > 0.55) { r = 30 + e * 50; gg = 58 + e * 50; b = 46 + e * 24; } else { r = 8 + e * 20; gg = 70 + e * 110; b = 84 + e * 110; }
+      const c = Math.max(0, cloud - 0.5) * 2.8; r += (225 - r) * c; gg += (240 - gg) * c; b += (240 - b) * c;
+      const i = (y * w + x) * 4; d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
     }
-  }
-  // Shots
-  for (const p of state.shots) {
-    const sp = Math.hypot(p.vx, p.vy) || 1;
-    const len = { bolt: 10, bullet: 7, lance: 26, flak: 4, shell: 7 }[p.kind];
-    ctx.strokeStyle = { bolt: C.usAccent, bullet: C.themGlow, lance: '#ff5a6e', flak: C.amber, shell: C.themGlow }[p.kind];
-    if (p.side === 'us' && p.kind !== 'bolt') ctx.strokeStyle = C.usAccent;
-    ctx.lineWidth = (p.kind === 'lance' ? 3.5 : p.kind === 'shell' ? 3 : 2) / Math.min(1, z * 1.3);
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx / sp * len, p.y - p.vy / sp * len); ctx.stroke();
-  }
-  // Particles
-  ctx.globalCompositeOperation = 'lighter';
-  for (const p of state.parts) {
-    ctx.globalAlpha = Math.max(0, p.life / p.max);
-    if (p.ring) {
-      const k = 1 - p.life / p.max; ctx.strokeStyle = p.color; ctx.lineWidth = 2 / z;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r0 + (p.r1 - p.r0) * k, 0, 6.283); ctx.stroke();
-    } else { ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
-  }
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  // Order markers
-  for (const m of state.markers) {
-    const k = m.t / 0.8; ctx.strokeStyle = m.color; ctx.globalAlpha = k; ctx.lineWidth = 2 / z;
-    ctx.beginPath(); ctx.arc(m.x, m.y, (10 + (1 - k) * 20) / z, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
-  }
-  // Off-screen pings (in command view they show where)
-  for (const p of state.pings) {
-    ctx.strokeStyle = C.bad; ctx.globalAlpha = Math.min(1, p.t); ctx.lineWidth = 2 / z;
-    ctx.beginPath(); ctx.arc(p.x, p.y, (14 + (1.2 - p.t % 1.2) * 30) / z, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
-  }
-  // Raid incoming marker
-  const r = nextRaid();
-  if (!state.ended && state.t >= r.t - tune.raid_warning && state.t < r.t && !state.exegesis.dead) {
-    const x = state.exegesis; ctx.strokeStyle = C.bad; ctx.lineWidth = 2 / z; ctx.setLineDash([6 / z, 6 / z]);
-    ctx.beginPath(); ctx.arc(x.x, x.y, 140 + 10 * Math.sin(state.t * 6), 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
-  }
-  ctx.restore();
-}
-
-// ---- Drawing: HUD ----------------------------------------------------------------------------
-function bar(x, y, w, h, frac, color, label, value) {
-  ctx.fillStyle = 'rgba(8,20,36,0.85)'; ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = color; ctx.fillRect(x, y, w * Math.max(0, Math.min(1, frac)), h);
-  ctx.strokeStyle = 'rgba(120,200,230,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  text(label, x, y - 11, 14, C.hudDim, 'left'); text(value, x + w, y - 11, 14, C.hud, 'right');
-}
-function fmt(t) { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`; }
-function drawHUD() {
-  const ex = state.exodus, st = state.station;
-  // Panel left: the Exodus
-  ctx.fillStyle = 'rgba(6,14,28,0.7)'; ctx.fillRect(12, 12, 250, 150);
-  text('EXODUS', 24, 30, 16, C.usAccent, 'left');
-  if (ex.dead) text(`RELAUNCH IN ${Math.ceil(state.respawnT)}`, 250, 30, 14, C.bad, 'right');
-  bar(24, 58, 226, 9, ex.hp / ex.max, ex.hp / ex.max < 0.3 ? C.bad : C.usAccent, 'HULL', `${Math.ceil(ex.hp)}`);
-  bar(24, 92, 226, 9, state.fuel / tune.fuel_max, C.engine, 'FUEL  (R climbs)', `${Math.floor(state.fuel)}`);
-  const er = Math.hypot(ex.x, ex.y), alt = er - tune.atmo_r, sinking = (ex.wx * ex.x + ex.wy * ex.y) / (er || 1);
-  bar(24, 126, 226, 9, alt / (tune.world_r - tune.atmo_r), alt < 60 ? C.bad : '#7fb4ff', `ALT  ${tierName(er)}`, `${Math.round(alt)} ${sinking < -1 ? 'v' : sinking > 1 ? '^' : '-'}`);
-  text(`CARGO ${Math.round(state.carried)} scrap`, 24, 150, 14, state.carried > 0 ? C.amber : C.hudDim, 'left');
-  // Panel right: the station
-  ctx.fillStyle = 'rgba(6,14,28,0.7)'; ctx.fillRect(W - 262, 12, 250, 122);
-  text('HOME STATION', W - 250, 30, 16, C.usAccent, 'left');
-  bar(W - 250, 58, 226, 9, st.hp / st.max, st.hp / st.max < 0.3 ? C.bad : C.usAccent, 'HULL', `${Math.ceil(st.hp)}`);
-  const sr = Math.hypot(st.x, st.y), salt = sr - tune.atmo_r;
-  bar(W - 250, 92, 226, 9, salt / (tune.station_start_r + 100 - tune.atmo_r), salt < 80 ? C.bad : '#7fb4ff', `ALT  sinking ${sink(sr).toFixed(1)}/s`, `${Math.round(salt)}`);
-  text(`BANKED ${Math.round(state.banked)} scrap`, W - 250, 118, 14, C.hud, 'left');
-  // Top centre: clock and next raid
-  const r = nextRaid();
-  text(`T ${fmt(state.t)}`, W / 2, 24, 16, C.hud);
-  const toRaid = r.t - state.t;
-  const lineTxt = state.exegesis.dead ? '' : (!state.descended ? `next raid ${fmt(toRaid)}   Exegesis descends ${fmt(tune.exegesis_descend - state.t)}` : `next raid ${fmt(toRaid)}   EXEGESIS DESCENDING`);
-  text(lineTxt, W / 2, 46, 14, toRaid < tune.raid_warning ? C.warn : C.hudDim);
-  // Messages
-  state.msgs.forEach((m, i) => { ctx.globalAlpha = Math.min(1, m.t); text(m.text, W / 2, 112 + i * 22, 15, m.color); ctx.globalAlpha = 1; });
-  if (state.banner) { ctx.globalAlpha = Math.min(1, state.banner.t * 2); text(state.banner.text, W / 2, 80, 26, state.banner.color); ctx.globalAlpha = 1; }
-  // Exegesis hull when it matters
-  const xg = state.exegesis;
-  if (!xg.dead && (state.descended || xg.hp < xg.max)) {
-    ctx.fillStyle = 'rgba(40,10,10,0.8)'; ctx.fillRect(W / 2 - 200, H - 132, 400, 10);
-    ctx.fillStyle = C.themHull; ctx.fillRect(W / 2 - 200, H - 132, 400 * xg.hp / xg.max, 10);
-    text(`EXEGESIS  ${Math.ceil(xg.hp)}`, W / 2, H - 146, 14, C.themHull);
-  }
-  // Hints
-  const hints = [
-    'W thrust   A / D turn   S brake: the Exodus keeps drifting',
-    'Aim with the mouse, click to fire: shoot down the Ascendancy satellite ahead',
-    'Its wreck stays in orbit. Fly through slow debris to scoop it: fast debris (amber) hurts',
-    'Altitude falls: R burns fuel to climb. Fly to your station to bank the scrap',
-    'Raid coming: press Tab for command view, click your fighters, then a target',
-    'Command view: Z X C build ships, V reboosts the station. Tab to fly again',
-  ];
-  if (state.hint < hints.length && !state.ended) {
-    ctx.fillStyle = 'rgba(6,14,28,0.75)'; ctx.fillRect(W / 2 - 400, H - 112, 800, 32);
-    text(hints[state.hint], W / 2, H - 96, 15, C.hud);
-  }
-  if (!state.command) drawMinimap();
-  else drawCommandPanel();
-  // Fleet count
-  const fl = fleet(), cnt = k => fl.filter(s => s.kind === k).length;
-  text(`FLEET  1 fighters ${cnt('fighter')}  2 lancers ${cnt('lancer')}  3 gunships ${cnt('gunship')}`, 24, 182, 14, C.hudDim, 'left');
-  if (state.command) text('COMMAND VIEW  time slowed', W - 24, 152, 14, C.usAccent, 'right');
-}
-function drawMinimap() {
-  const R = 74, cx = W - 24 - R, cy = H - 30 - R - 60, k = R / tune.world_r;
-  ctx.fillStyle = 'rgba(6,14,28,0.8)'; ctx.beginPath(); ctx.arc(cx, cy, R + 4, 0, 6.283); ctx.fill();
-  ctx.strokeStyle = C.ring; ctx.lineWidth = 1;
-  for (const r of [tune.low_top, tune.mid_top]) { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, 6.283); ctx.stroke(); }
-  ctx.fillStyle = C.planetA; ctx.beginPath(); ctx.arc(cx, cy, tune.planet_r * k, 0, 6.283); ctx.fill();
-  for (const s of state.ships) {
-    if (s.dead) continue;
-    const x = cx + s.x * k, y = cy + s.y * k;
-    ctx.fillStyle = s === state.exodus ? '#ffffff' : s.side === 'us' ? C.usAccent : C.themAccent;
-    const sz = s.kind === 'exegesis' || s.kind === 'station' ? 5 : s === state.exodus ? 4 : 2;
-    ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
-  }
-  for (const p of state.pings) { ctx.strokeStyle = C.bad; ctx.globalAlpha = Math.min(1, p.t); ctx.beginPath(); ctx.arc(cx + p.x * k, cy + p.y * k, 4 + (1.2 - p.t % 1.2) * 6, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; }
-  text('TAB  COMMAND', cx, cy + R + 16, 14, C.hudDim);
-}
-function drawCommandPanel() {
-  BUTTONS.forEach((b, i) => {
-    const r = buttonRect(i), ok = state.banked >= b.cost();
-    ctx.fillStyle = ok ? 'rgba(12,40,60,0.9)' : 'rgba(20,24,32,0.9)'; ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = ok ? C.usAccent : '#3a4655'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-    text(b.label, r.x + 12, r.y + 16, 15, ok ? C.hud : C.hudDim, 'left');
-    text(`${b.cost()} scrap`, r.x + 12, r.y + 34, 14, ok ? C.amber : C.hudDim, 'left');
+    g.putImageData(img, 0, 0);
   });
 }
 
-// ---- Scenes ---------------------------------------------------------------------------------
-const FIGS = [
-  ['exodus', 'us', 'Exodus (you)'], ['station', 'us', 'Home station'], ['fighter', 'us', 'Fighter'], ['lancer', 'us', 'Lancer'], ['gunship', 'us', 'Gunship'],
-  ['fighter', 'them', 'Asc. fighter'], ['lancer', 'them', 'Asc. lancer'], ['gunship', 'them', 'Asc. gunship'], ['satellite', 'them', 'Sensor satellite'], ['exegesis', 'them', 'Exegesis'],
+// ---- Geometry helpers ------------------------------------------------------------------------
+// loft: rings of cross-sections along +x. A section is { x, w (half width, z), h (half height, y),
+// y, z, c (chamfer) }; p = 0 builds chamfered octagons (hard-surface armour), p > 0 superellipses
+// (smooth, elegant hulls). u runs along the length, v around the ring.
+function ringPoints(s, n, p, t0, t1) {
+  const pts = [];
+  if (!p) {
+    const w = s.w, h = s.h, c = Math.min(s.c ?? Math.min(w, h) * 0.3, w * 0.95, h * 0.95);
+    for (const [z, y] of [[w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c], [-w + c, -h], [w - c, -h]]) pts.push([z, y]);
+    return pts;
+  }
+  const open = t0 !== undefined;
+  if (!open) { t0 = 0; t1 = Math.PI * 2; }
+  for (let i = 0; i < n; i++) {
+    const t = t0 + (t1 - t0) * i / (open ? n - 1 : n);
+    const c = Math.cos(t), sn = Math.sin(t);
+    pts.push([s.w * Math.sign(c) * Math.pow(Math.abs(c), 2 / p), s.h * Math.sign(sn) * Math.pow(Math.abs(sn), 2 / p)]);
+  }
+  return pts;
+}
+function loft(sections, o = {}) {
+  const n = o.n || 8, p = o.p || 0, open = o.t0 !== undefined;
+  const rings = sections.map(s => ringPoints(s, n, p, o.t0, o.t1));
+  const m = rings[0].length, cols = open ? m : m + 1;
+  const pos = [], uv = [], idx = [];
+  const x0 = sections[0].x, L = sections[sections.length - 1].x - x0 || 1, us = o.uScale || L / 60;
+  sections.forEach((s, i) => {
+    for (let j = 0; j < cols; j++) {
+      const [z, y] = rings[i][j % m];
+      pos.push(s.x, (s.y || 0) + y, (s.z || 0) + z); uv.push((s.x - x0) / L * us, j / m);
+    }
+  });
+  for (let i = 0; i < sections.length - 1; i++) for (let j = 0; j < cols - 1; j++) {
+    const a = i * cols + j, b = (i + 1) * cols + j, c = (i + 1) * cols + j + 1, d = i * cols + j + 1;
+    idx.push(a, b, c, a, c, d);
+  }
+  if (!open && o.caps !== false) for (const [k, flip] of [[0, false], [sections.length - 1, true]]) {
+    const s = sections[k]; if (s.w < 0.06) continue;
+    const ci = pos.length / 3; pos.push(s.x, s.y || 0, s.z || 0); uv.push(0.5, 0.5);
+    for (let j = 0; j < m; j++) {
+      const a = k * cols + j, b = k * cols + (j + 1) % m;
+      flip ? idx.push(ci, b, a) : idx.push(ci, a, b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  if (o.smooth) { g.computeVertexNormals(); return g.toNonIndexed(); }
+  const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
+}
+// lathe around +x: profile [[radius, x], ...]
+function latheX(profile, segs = 32) {
+  const g = new THREE.LatheGeometry(profile.map(([r, x]) => new THREE.Vector2(r, x)), segs);
+  g.rotateZ(-Math.PI / 2); return g;
+}
+function box(w, h, d) { return new THREE.BoxGeometry(w, h, d); }
+function cyl(r0, r1, h, s = 16) { return new THREE.CylinderGeometry(r0, r1, h, s); }
+// A ship is built as parts per material, then merged: few draw calls, any number of details.
+class Builder {
+  constructor() { this.parts = new Map(); }
+  add(mat, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    g.applyMatrix4(m);
+    if (!this.parts.has(mat)) this.parts.set(mat, []);
+    this.parts.get(mat).push(g); return this;
+  }
+  build() {
+    const group = new THREE.Group();
+    for (const [mat, list] of this.parts) {
+      let count = 0; for (const g of list) count += g.attributes.position.count;
+      const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), uv = new Float32Array(count * 2);
+      let o = 0;
+      for (const g of list) {
+        pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+        o += g.attributes.position.count;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = mesh.receiveShadow = !mat.isMeshBasicMaterial && !mat.transparent;
+      group.add(mesh);
+    }
+    return group;
+  }
+}
+function glowSprite(color, size, opacity = 1) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.scale.set(size, size, 1); s.userData.base = opacity; return s;
+}
+
+// ---- Materials ---------------------------------------------------------------------------------
+const MAT = {};
+function makeMaterials() {
+  MAT.exoHull = new THREE.MeshStandardMaterial({ color: '#ffffff', map: TEX.exoHull, bumpMap: TEX.exoHullBump, bumpScale: 1.2,
+    metalness: 0.35, roughness: 0.48, emissive: '#ffffff', emissiveMap: TEX.exoEmit, emissiveIntensity: 1.4 });
+  MAT.exoDark = new THREE.MeshStandardMaterial({ color: '#ffffff', map: TEX.exoDark, bumpMap: TEX.exoDark, bumpScale: 0.8, metalness: 0.75, roughness: 0.42 });
+  MAT.exoTrim = new THREE.MeshStandardMaterial({ color: '#1d6f86', metalness: 0.6, roughness: 0.3 });
+  MAT.cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color('#5ff0ff').multiplyScalar(1.6), toneMapped: false });
+  MAT.engineCore = new THREE.MeshBasicMaterial({ color: new THREE.Color('#b8f6ff').multiplyScalar(2), toneMapped: false });
+  MAT.glass = new THREE.MeshStandardMaterial({ color: '#0a1a26', metalness: 0.9, roughness: 0.08, emissive: '#2fb6d8', emissiveIntensity: 0.9 });
+  MAT.redLight = new THREE.MeshBasicMaterial({ color: '#ff3040', toneMapped: false });
+  MAT.greenLight = new THREE.MeshBasicMaterial({ color: '#30ff80', toneMapped: false });
+
+  MAT.gold = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: TEX.exgHull, bumpMap: TEX.exgBump, bumpScale: 1.6,
+    metalness: 1, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.25, emissive: '#ffffff', emissiveMap: TEX.exgEmit, emissiveIntensity: 1.6 });
+  MAT.goldPlain = new THREE.MeshStandardMaterial({ color: '#d9ae55', metalness: 1, roughness: 0.22 });
+  MAT.goldDark = new THREE.MeshStandardMaterial({ color: '#6b4a1c', metalness: 0.9, roughness: 0.45 });
+  MAT.crimson = new THREE.MeshPhysicalMaterial({ color: '#7a0f1e', metalness: 0.2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08 });
+  MAT.goldGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc560').multiplyScalar(1.8), toneMapped: false });
+  MAT.emberCore = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(2.2), toneMapped: false });
+  MAT.runes = new THREE.MeshStandardMaterial({ color: '#c99a40', metalness: 1, roughness: 0.25, emissive: '#ffffff', emissiveMap: TEX.runes, emissiveIntensity: 2 });
+  MAT.insignia = new THREE.MeshBasicMaterial({ map: TEX.insignia, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
+  MAT.exoName = new THREE.MeshStandardMaterial({ map: TEX.exoName, transparent: true, depthWrite: false, metalness: 0.3, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -4 });
+}
+
+// ---- The Exodus ------------------------------------------------------------------------------
+// The commander's battleship: white ceramic armour, swept and angular, a forked bow with a spinal
+// lance between the prongs, a bridge tower aft, four engines.
+function buildExodus() {
+  seed = 101;
+  const B = new Builder(), H = MAT.exoHull, D = MAT.exoDark;
+  // Spine hull, chamfered octagon sections
+  B.add(H, loft([
+    { x: -64, w: 10, h: 8, c: 3 }, { x: -54, w: 13.5, h: 10, c: 4 }, { x: -24, w: 15, h: 10.5, c: 4.5 },
+    { x: 6, w: 13, h: 9, c: 4 }, { x: 28, w: 10.5, h: 7, c: 3.2 }, { x: 40, w: 8.5, h: 5.5, c: 2.6 },
+  ], { uScale: 2 }));
+  // Armoured belt over the midships, a second skin with a step
+  B.add(H, loft([
+    { x: -46, w: 15.4, h: 4, c: 1.5 }, { x: -40, w: 16.6, h: 4.6, c: 1.5 }, { x: 0, w: 15.6, h: 4.4, c: 1.5 }, { x: 18, w: 13.4, h: 3.6, c: 1.4 }, { x: 24, w: 12, h: 2.6, c: 1 },
+  ], { uScale: 1.2 }));
+  // The forked bow: two prongs
+  for (const z of [-6.2, 6.2]) {
+    B.add(H, loft([
+      { x: 34, w: 4.2, h: 5, c: 1.6, z }, { x: 52, w: 3.8, h: 4.4, c: 1.5, z: z * 1.02 }, { x: 70, w: 2.8, h: 3.2, c: 1.1, z: z * 0.98 },
+      { x: 84, w: 1.4, h: 1.8, c: 0.6, z: z * 0.92 }, { x: 92, w: 0.1, h: 0.2, c: 0.05, z: z * 0.85 },
+    ], { uScale: 1 }));
+    B.add(D, box(40, 1.2, 0.8), 58, 0, z * 0.62);
+  }
+  // Spinal lance: a cyan channel with accelerator collars
+  B.add(MAT.cyan, cyl(0.7, 0.7, 50, 12), 64, 0, 0, 0, 0, Math.PI / 2);
+  for (let x = 44; x <= 84; x += 5) B.add(D, new THREE.TorusGeometry(2.2, 0.55, 8, 20), x, 0, 0, 0, Math.PI / 2, 0);
+  // Ventral keel and dorsal spine ridge
+  B.add(D, loft([{ x: -50, w: 4, h: 1.5, c: 0.8, y: -10.5 }, { x: -40, w: 6, h: 3, c: 1.2, y: -11.5 }, { x: 10, w: 5, h: 2.6, c: 1, y: -10.5 }, { x: 30, w: 1.5, h: 1, c: 0.4, y: -7.5 }]));
+  B.add(H, loft([{ x: -16, w: 1.5, h: 0.5, c: 0.2, y: 10.5 }, { x: -6, w: 3.5, h: 1.4, c: 0.6, y: 11 }, { x: 26, w: 2.6, h: 1.2, c: 0.5, y: 8.4 }, { x: 34, w: 0.6, h: 0.3, c: 0.1, y: 6.8 }]));
+  // Swept wing-sponsons: angular armour wedges along each flank
+  for (const s of [-1, 1]) {
+    B.add(H, loft([
+      { x: -52, w: 1, h: 4, c: 0.4, z: s * 15.5 }, { x: -44, w: 4.5, h: 3.4, c: 1.2, z: s * 18.5 }, { x: -18, w: 4, h: 3, c: 1.1, z: s * 19 },
+      { x: -4, w: 2.5, h: 2.2, c: 0.8, z: s * 17.5 }, { x: 4, w: 0.4, h: 1, c: 0.2, z: s * 15.4 },
+    ], { uScale: 1 }));
+    for (const k of [0, 1, 2]) B.add(D, box(9, 0.35, 11), -48 + k * 7.5, s * 4, s * 25, s * 0.5, 0, 0);
+    B.add(MAT.exoTrim, box(28, 0.6, 0.6), -30, 3.4, s * 21.8);
+    B.add(MAT.exoName, new THREE.PlaneGeometry(26, 3.25), 8, 1.8, s * 13.15, 0, s > 0 ? 0 : Math.PI, 0);
+    B.add(s > 0 ? MAT.greenLight : MAT.redLight, new THREE.SphereGeometry(0.6, 10, 8), -44, 0, s * 23.2);
+  }
+  // Bridge tower: stacked chamfered decks, a window band, a sensor mast
+  B.add(H, loft([{ x: -44, w: 7, h: 2.4, c: 1, y: 12 }, { x: -40, w: 8, h: 2.6, c: 1, y: 12.2 }, { x: -22, w: 6.5, h: 2.4, c: 1, y: 12 }, { x: -18, w: 4.5, h: 1.8, c: 0.8, y: 11.6 }]));
+  B.add(H, loft([{ x: -40, w: 5, h: 2.2, c: 0.9, y: 16.4 }, { x: -37, w: 5.6, h: 2.4, c: 0.9, y: 16.5 }, { x: -27, w: 4.6, h: 2.2, c: 0.9, y: 16.3 }, { x: -24, w: 3, h: 1.6, c: 0.6, y: 16 }]));
+  B.add(D, loft([{ x: -36, w: 4.8, h: 1.5, c: 0.6, y: 20 }, { x: -34, w: 5.2, h: 1.6, c: 0.6, y: 20 }, { x: -27.5, w: 4.2, h: 1.4, c: 0.6, y: 20 }, { x: -26, w: 3, h: 1, c: 0.4, y: 19.9 }]));
+  B.add(MAT.glass, box(7, 0.9, 9.6), -30.6, 20.4, 0);
+  B.add(D, cyl(0.35, 0.5, 12), -34, 27, 0);
+  B.add(D, box(0.3, 0.3, 8), -34, 30, 0); B.add(D, box(0.3, 0.3, 5), -34, 32, 0);
+  B.add(D, new THREE.SphereGeometry(1.4, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), -38.5, 22.2, 3);
+  B.add(MAT.redLight, new THREE.SphereGeometry(0.4, 8, 6), -34, 33.2, 0);
+  // Main turrets: twin-barrel mounts, dorsal, ventral and on the shoulders
+  const turret = (x, y, z, flip) => {
+    const up = flip ? -1 : 1;
+    B.add(D, cyl(2.8, 3.1, 1.2, 20), x, y, z);
+    B.add(H, loft([{ x: -2.4, w: 2.4, h: 1, c: 0.5 }, { x: -2, w: 2.6, h: 1.1, c: 0.5 }, { x: 2.4, w: 2.2, h: 0.9, c: 0.5 }, { x: 3.2, w: 1.4, h: 0.6, c: 0.4 }]), x, y + up * 1.4, z);
+    for (const bz of [-0.9, 0.9]) {
+      B.add(D, cyl(0.32, 0.38, 8, 10), x + 6.4, y + up * 1.5, z + bz, 0, 0, Math.PI / 2);
+      B.add(D, cyl(0.55, 0.55, 1.2, 10), x + 3.4, y + up * 1.5, z + bz, 0, 0, Math.PI / 2);
+    }
+  };
+  turret(-6, 11.3, 0); turret(14, 9.8, 0); turret(-6, -12.4, 0, true);
+  turret(-14, 6, 11.5); turret(-14, 6, -11.5);
+  // Point-defence domes along the hull
+  for (const [x, y, z] of [[2, 6.5, 12], [2, 6.5, -12], [20, 5, 9], [20, 5, -9], [-30, -7, 13], [-30, -7, -13], [26, -5, 8], [26, -5, -8]]) {
+    B.add(D, new THREE.SphereGeometry(1.2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), x, y, z, y < 0 ? Math.PI : 0, 0, 0);
+    B.add(D, cyl(0.18, 0.18, 3.2, 6), x + 1.6, y + Math.sign(y) * 0.8, z, 0, 0, Math.PI / 2);
+  }
+  // Engine block: four bells in a square, with glowing cores
+  B.add(D, loft([{ x: -74, w: 11, h: 9.5, c: 3 }, { x: -64, w: 11.5, h: 10, c: 3.2 }, { x: -60, w: 10.4, h: 8.4, c: 2.8 }]));
+  const bell = latheX([[0.5, 0], [4.2, 0], [4.6, -1.5], [5.6, -6], [6.4, -9.5], [6.0, -9.8], [5.0, -6.2], [3.8, -1.2], [0.5, -0.8]], 28);
+  const engines = [];
+  for (const [y, z] of [[4.6, 5.6], [4.6, -5.6], [-4.6, 5.6], [-4.6, -5.6]]) {
+    B.add(D, bell, -72, y, z);
+    B.add(MAT.engineCore, cyl(4.8, 4.8, 0.3, 24), -79, y, z, 0, 0, Math.PI / 2);
+    engines.push([-82, y, z]);
+  }
+  // Greeble: vents, conduits and hatches over the dorsal hull and flanks
+  for (let i = 0; i < 46; i++) {
+    const x = rr(-50, 26), sideZ = rr(-9, 9), y = 10 + (x > 6 ? -(x - 6) * 0.08 : 0);
+    if (Math.abs(sideZ) < 3.5 && x > -16 && x < 20) continue;
+    if (x < -18 && x > -46 && Math.abs(sideZ) < 8) continue;
+    const kind = rng();
+    if (kind < 0.45) B.add(D, box(rr(1.5, 5), rr(0.3, 0.9), rr(1, 3)), x, y + 0.3, sideZ);
+    else if (kind < 0.75) B.add(H, box(rr(2, 4), rr(0.4, 1.2), rr(2, 4)), x, y + 0.4, sideZ);
+    else B.add(D, cyl(0.25, 0.25, rr(4, 12), 6), x, y + 0.4, sideZ, 0, 0, Math.PI / 2);
+  }
+  for (let i = 0; i < 24; i++) { const s = rng() < 0.5 ? -1 : 1; B.add(D, box(rr(2, 6), rr(0.6, 1.6), 0.6), rr(-54, 22), rr(-5, -1.5), s * (15 + rr(0, 0.6))); }
+  const g = B.build();
+  // Engine light: glows and plumes, and a point light washing the hull behind
+  g.userData.glows = [];
+  for (const [x, y, z] of engines) {
+    const a = glowSprite('#7fe9ff', 22, 0.9), b = glowSprite('#3fa8ff', 46, 0.35);
+    a.position.set(x, y, z); b.position.set(x - 6, y, z); g.add(a, b); g.userData.glows.push(a, b);
+  }
+  const lance = glowSprite('#5ff0ff', 18, 0.5); lance.position.set(90, 0, 0); g.add(lance); g.userData.glows.push(lance);
+  const pl = new THREE.PointLight('#7fe9ff', 300, 80, 2); pl.position.set(-86, 0, 0); g.add(pl); g.userData.engineLight = pl;
+  g.userData.info = {
+    name: 'EXODUS', cls: 'Battleship · hull OD-01 · the commander\'s flagship', side: 'us',
+    stats: [['Length', '178 m'], ['Main battery', '5 twin turrets'], ['Spinal weapon', 'forked-bow lance'], ['Point defence', '8 domes'], ['Drive', '4 fusion bells']],
+    lore: 'A survivor\'s ship, built to run and to bite: white ceramic armour, a lance between the prongs of its forked bow, and a bridge that can take the helm by hand.',
+  };
+  return g;
+}
+
+// ---- The Exegesis ---------------------------------------------------------------------------
+// The Ascendancy flagship: grand and majestic, a cathedral of gold under engraved plates, crimson
+// enamel trim, flying buttresses to a central spire, halo rings of runes, glowing insignias,
+// broadside batteries down both flanks, three ornate engines.
+const EXG_HULL = [
+  { x: -104, w: 13, h: 15 }, { x: -96, w: 21, h: 23 }, { x: -70, w: 28, h: 30 }, { x: -30, w: 31, h: 33 },
+  { x: 10, w: 28, h: 30 }, { x: 46, w: 19, h: 20 }, { x: 80, w: 9, h: 10 }, { x: 108, w: 3.2, h: 3.6 }, { x: 132, w: 0.8, h: 1 }, { x: 146, w: 0.05, h: 0.05 },
 ];
+function interpHull(x) {
+  const hull = EXG_HULL;
+  for (let i = 0; i < hull.length - 1; i++) if (x >= hull[i].x && x <= hull[i + 1].x) {
+    const k = (x - hull[i].x) / (hull[i + 1].x - hull[i].x); return { w: hull[i].w + (hull[i + 1].w - hull[i].w) * k, h: hull[i].h + (hull[i + 1].h - hull[i].h) * k };
+  }
+  return hull[x < hull[0].x ? 0 : hull.length - 1];
+}
+// the hull surface's half-width at height y (superellipse, power 2.7)
+function hullZ(x, y) { const s = interpHull(x); return s.w * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(y) / s.h), 2.7)), 1 / 2.7); }
+function hullY(x, z) { const s = interpHull(x); return s.h * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(z) / s.w), 2.7)), 1 / 2.7); }
+function buildExegesis() {
+  seed = 202;
+  const B = new Builder(), G = MAT.gold, GP = MAT.goldPlain, GD = MAT.goldDark, CR = MAT.crimson;
+  B.add(G, loft(EXG_HULL, { p: 2.7, n: 40, smooth: true, uScale: 4 }));
+  // Overlapping armour petals over the upper hull, each edged in crimson enamel
+  for (const [xa, xb] of [[-92, -58], [-64, -26], [-34, 6], [-4, 34], [26, 62]]) {
+    const secs = [];
+    for (let k = 0; k <= 6; k++) {
+      const x = xa + (xb - xa) * k / 6, base = interpHull(x), grow = 1.05 + 0.03 * k / 6;
+      secs.push({ x, w: base.w * grow + 0.3, h: base.h * grow + 0.3 });
+    }
+    B.add(G, loft(secs, { p: 2.7, n: 24, smooth: true, t0: -0.35, t1: Math.PI + 0.35, uScale: 1 }));
+    const edge = ringPoints(secs[secs.length - 1], 24, 2.7, -0.35, Math.PI + 0.35).map(([z, y]) => new THREE.Vector3(xb, y, z));
+    B.add(CR, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 48, 0.7, 6, false));
+  }
+  // Ventral keel blade and its crimson line
+  B.add(GD, loft([{ x: -86, w: 1, h: 2, y: -30 }, { x: -60, w: 2.6, h: 8, y: -35 }, { x: 10, w: 2.4, h: 7, y: -32 }, { x: 56, w: 0.6, h: 1.5, y: -20 }], { p: 3, n: 16, smooth: true }));
+  B.add(CR, loft([{ x: -84, w: 0.4, h: 0.6, y: -37.5 }, { x: -60, w: 0.6, h: 0.8, y: -43 }, { x: 10, w: 0.6, h: 0.8, y: -39 }, { x: 52, w: 0.3, h: 0.4, y: -22 }], { p: 2, n: 10, smooth: true }));
+  // Bow: a crown of sensor tines round the needle prow
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    B.add(GP, cyl(0.25, 0.6, 22, 6), 108, Math.sin(a) * 5.5, Math.cos(a) * 5.5, a, 0, -Math.PI / 2 + 0.12);
+  }
+  B.add(CR, new THREE.TorusGeometry(5.6, 0.8, 10, 32), 100, 0, 0, 0, Math.PI / 2, 0);
+  B.add(GP, new THREE.TorusGeometry(3.8, 0.5, 8, 28), 116, 0, 0, 0, Math.PI / 2, 0);
+  // The cathedral: a central command spire with flanking spires and a dorsal row
+  const spire = (x, y, z, hgt, r) => {
+    B.add(G, latheX([[0.01, hgt], [r * 0.18, hgt * 0.85], [r * 0.35, hgt * 0.6], [r * 0.55, hgt * 0.35], [r, hgt * 0.08], [r * 1.1, 0], [0.01, 0]], 20), x, y, z, 0, 0, Math.PI / 2);
+    B.add(CR, new THREE.TorusGeometry(r * 0.62, r * 0.09, 8, 24), x, y + hgt * 0.3, z, Math.PI / 2, 0, 0);
+    B.add(GP, new THREE.TorusGeometry(r * 0.45, r * 0.07, 8, 24), x, y + hgt * 0.5, z, Math.PI / 2, 0, 0);
+  };
+  spire(-38, hullY(-38, 0) * 1.05, 0, 58, 9);
+  for (const z of [-13, 13]) { spire(-56, hullY(-56, z) * 1.05, z, 30, 5); spire(-20, hullY(-20, z) * 1.05, z, 26, 4.5); }
+  for (let x = 2; x <= 50; x += 12) spire(x, hullY(x, 0) * 1.06, 0, 15 - x * 0.12, 3);
+  const spireTop = hullY(-38, 0) * 1.05 + 58;
+  B.add(MAT.goldGlow, new THREE.OctahedronGeometry(2.2), -38, spireTop + 2.4, 0);
+  // Flying buttresses from the hull's shoulders to the great spire
+  for (const z of [-1, 1]) for (const x0 of [-76, -2]) {
+    const y0 = hullY(x0, 24) + 1, toward = x0 < -38 ? 1 : -1;
+    const pts = [new THREE.Vector3(x0, y0, z * 24), new THREE.Vector3(x0 + toward * 10, y0 + 22, z * 22), new THREE.Vector3(-38 - toward * 12, spireTop - 24, z * 11), new THREE.Vector3(-38 - toward * 3.5, spireTop - 12, z * 2.2)];
+    B.add(GP, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 1.1, 8, false));
+    B.add(CR, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => p.clone().add(new THREE.Vector3(0, -1.7, 0)))), 40, 0.45, 6, false));
+  }
+  // Broadside batteries: gold turrets with crimson mantlets down both flanks, two tiers
+  const battery = (x, y, s) => {
+    const z = s * (hullZ(x, y) + 0.4);
+    B.add(GD, cyl(2.4, 2.6, 1.4, 16), x, y, z, Math.PI / 2, 0, 0);
+    B.add(GP, loft([{ x: -2, w: 2, h: 1.6 }, { x: 2, w: 1.8, h: 1.4 }, { x: 2.8, w: 1.2, h: 1 }], { p: 3, n: 14, smooth: true }), x, y, z + s * 1.6, 0, -s * Math.PI / 2, 0);
+    B.add(CR, box(2.6, 2.4, 0.6), x, y, z + s * 3.4);
+    for (const by of [-0.7, 0.7]) B.add(GD, cyl(0.3, 0.36, 7, 8), x, y + by, z + s * 6.6, Math.PI / 2, 0, 0);
+  };
+  for (const s of [-1, 1]) {
+    for (let x = -74; x <= 30; x += 13) if (Math.abs(x + 30) > 14) battery(x, 8, s);
+    for (let x = -67; x <= 23; x += 13) if (Math.abs(x + 30) > 14) battery(x, -12, s);
+  }
+  // Engines: three bells with flared golden rims and crimson collars
+  const bellBig = latheX([[0.5, 0], [8, 0], [8.6, -2], [10.5, -9], [12.4, -15], [13.6, -16.5], [12.4, -16.8], [11, -15], [9.2, -9], [7.4, -2.2], [0.5, -1.6]], 40);
+  const engines = [];
+  for (const [y, z, k] of [[0, 0, 1], [-5, 17, 0.62], [-5, -17, 0.62]]) {
+    B.add(GP, bellBig, -102, y, z, 0, 0, 0, k, k, k);
+    B.add(CR, new THREE.TorusGeometry(12.6 * k, 0.9 * k, 10, 40), -102 - 15.8 * k, y, z, 0, Math.PI / 2, 0);
+    B.add(MAT.emberCore, cyl(8.2 * k, 8.2 * k, 0.4, 32), -103.6 - 2 * k, y, z, 0, 0, Math.PI / 2);
+    engines.push([-104 - 16 * k, y, z, k]);
+  }
+  B.add(GD, loft([{ x: -110, w: 26, h: 12 }, { x: -100, w: 27, h: 14 }, { x: -94, w: 22, h: 16 }], { p: 3, n: 24, smooth: true }), 0, -3, 0);
+  // Gilded greebles: reliquary vents and finials along the dorsal ridge
+  for (let i = 0; i < 40; i++) {
+    const x = rr(-90, 60), z = rr(-14, 14), y = hullY(x, z) * 1.07 + 0.3;
+    if (Math.abs(z) < 9 && x > -48 && x < -28) continue;
+    if (rng() < 0.5) B.add(GD, box(rr(2, 6), rr(0.4, 1), rr(1, 3)), x, y, z);
+    else B.add(GP, cyl(0.2, 0.5, rr(2, 5), 6), x, y + 1.5, z);
+  }
+  const g = B.build();
+  // Halo rings round the midships, carved with runes (they turn)
+  const halos = new THREE.Group();
+  for (const [x, r] of [[-48, 44], [-12, 46]]) {
+    const ring = new THREE.Group();
+    ring.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.8, 16, 160), MAT.runes));
+    ring.add(new THREE.Mesh(new THREE.TorusGeometry(r - 3.2, 0.6, 8, 160), MAT.crimson));
+    for (let i = 0; i < 12; i++) { // filigree spokes holding the ring to the hull
+      const a = i / 12 * Math.PI * 2, inner = 33, m = new THREE.Mesh(cyl(0.35, 0.35, r - inner, 6), MAT.goldPlain);
+      m.position.set(Math.cos(a) * (r + inner) / 2, Math.sin(a) * (r + inner) / 2, 0); m.rotation.z = a - Math.PI / 2; ring.add(m);
+    }
+    ring.rotation.y = Math.PI / 2; ring.position.x = x; ring.userData.dir = x < -30 ? 1 : -1;
+    ring.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    halos.add(ring);
+  }
+  g.add(halos); g.userData.halos = halos;
+  // Insignias: one on each flank, one on the dorsal plate ahead of the spires
+  g.userData.glows = []; g.userData.insGlows = [];
+  const ins = (pos, rot, size, out) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), MAT.insignia); m.position.copy(pos); m.rotation.copy(rot); g.add(m);
+    const s = glowSprite('#ffb84a', size * 1.6, 0.35); s.position.copy(pos).add(out); g.add(s); g.userData.insGlows.push(s);
+  };
+  const fz = hullZ(-30, -4) + 1.6;
+  ins(new THREE.Vector3(-30, -4, fz), new THREE.Euler(0, 0, 0), 22, new THREE.Vector3(0, 0, 3));
+  ins(new THREE.Vector3(-30, -4, -fz), new THREE.Euler(0, Math.PI, 0), 22, new THREE.Vector3(0, 0, -3));
+  ins(new THREE.Vector3(30, hullY(30, 0) * 1.06 + 0.4, 0), new THREE.Euler(-Math.PI / 2, 0, Math.PI / 2), 16, new THREE.Vector3(0, 3, 0));
+  for (const [x, y, z, k] of engines) {
+    const a = glowSprite('#ffc46a', 46 * k, 0.9), b = glowSprite('#ff6a3a', 90 * k, 0.32);
+    a.position.set(x, y, z); b.position.set(x - 10 * k, y, z); g.add(a, b); g.userData.glows.push(a, b);
+  }
+  const pl = new THREE.PointLight('#ffb35a', 900, 160, 2); pl.position.set(-130, 0, 0); g.add(pl); g.userData.engineLight = pl;
+  // Shield bubble: a gold fresnel shell, off until S
+  const shieldMat = new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color('#ffcf6a') }, opacity: { value: 0 }, time: { value: 0 } },
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); vP = position*60.; gl_Position = projectionMatrix*mv; }',
+    fragmentShader: 'uniform vec3 color; uniform float opacity; uniform float time; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f = pow(1.-abs(dot(vN,vV)), 2.6); float hex = 0.5+0.5*sin(vP.x*0.25+time*2.)*sin(vP.y*0.25)*sin(vP.z*0.25+time); gl_FragColor = vec4(color*(f*1.6+hex*0.08)*opacity, 1.); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), shieldMat);
+  shield.scale.set(140, 72, 64); shield.position.set(10, 14, 0); shield.visible = false; g.add(shield); g.userData.shield = shield;
+  g.userData.info = {
+    name: 'EXEGESIS', cls: 'Ascendancy flagship · command dreadnought', side: 'them',
+    stats: [['Length', '250 m'], ['Broadsides', '24 gilded turrets'], ['Defence', 'shield bubble (S)'], ['Command', 'cathedral spire array'], ['Drive', '3 ornate fusion bells']],
+    lore: 'Grand and majestic: engraved gold plates, crimson enamel, glowing insignias and halo rings of runes. The Ascendancy\'s symbol of power, and the ship every captain wants to break.',
+  };
+  return g;
+}
+
+// ---- The world: planet, atmosphere, stars, debris ring, light ------------------------------------
+const PLANET_R = 2600, PLANET_POS = new THREE.Vector3(0, -3300, -1200);
+const SUN_DIR = new THREE.Vector3(0.6, 0.5, 0.4).normalize();
+let world;
+function buildWorld() {
+  seed = 303;
+  const w = new THREE.Group();
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R, 128, 64), new THREE.MeshStandardMaterial({ map: TEX.planet, roughness: 0.85, metalness: 0 }));
+  // the pole points sideways, away from the ships above, so the seas and clouds face them
+  const pivot = new THREE.Group(); pivot.position.copy(PLANET_POS); pivot.rotation.set(0.3, 0, Math.PI / 2); pivot.add(planet); w.add(pivot);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(PLANET_R * 1.035, 96, 48), new THREE.ShaderMaterial({
+    uniforms: { sunDir: { value: SUN_DIR } },
+    vertexShader: 'varying vec3 vN; varying vec3 vW; varying vec3 vV; void main(){ vec4 wp = modelMatrix*vec4(position,1.); vW = normalize(mat3(modelMatrix)*normal); vec4 mv = viewMatrix*wp; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }',
+    fragmentShader: 'uniform vec3 sunDir; varying vec3 vN; varying vec3 vW; varying vec3 vV; void main(){ float f = pow(1.-abs(dot(vN,vV)), 3.); float lit = clamp(dot(vW,sunDir)*0.6+0.5, 0.05, 1.); vec3 col = mix(vec3(0.15,0.75,0.8), vec3(1.0,0.55,0.25), pow(f,1.5)); gl_FragColor = vec4(col*f*2.2*lit, 1.); }',
+    transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+  }));
+  atmo.position.copy(PLANET_POS); w.add(atmo);
+  // Stars
+  const sp = [], sc = [];
+  for (let i = 0; i < 5000; i++) {
+    const u = rr(-1, 1), th = rr(0, Math.PI * 2), r = 14000, s = Math.sqrt(1 - u * u);
+    sp.push(Math.cos(th) * s * r, u * r, Math.sin(th) * s * r);
+    const b = rr(0.35, 1), warm = rng() < 0.2; sc.push(b * (warm ? 1 : 0.8), b * 0.88, b * (warm ? 0.7 : 1));
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  w.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true })));
+  // The decaying orbit's debris ring: tumbling wreckage round the planet
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#7d8590', roughness: 0.7, metalness: 0.5, flatShading: true }), 1400);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < 1400; i++) {
+    const a = rr(0, Math.PI * 2), r = PLANET_R + rr(420, 900), s = rr(0.8, 6);
+    q.setFromEuler(e.set(rr(0, 6), rr(0, 6), rr(0, 6)));
+    m.compose(new THREE.Vector3(Math.cos(a) * r, rr(-40, 40), Math.sin(a) * r), q, new THREE.Vector3(s, s * rr(0.4, 1), s * rr(0.5, 1.2)));
+    rocks.setMatrixAt(i, m);
+  }
+  const debris = new THREE.Group(); debris.add(rocks); debris.position.copy(PLANET_POS); debris.rotation.x = 0.22; w.add(debris);
+  w.userData = { planet, debris, atmo, pivot };
+  // Light: a warm sun key, a cool teal bounce from the planet below, soft space ambient
+  const sun = new THREE.DirectionalLight('#ffe2b8', tune.sun_intensity);
+  sun.position.copy(SUN_DIR).multiplyScalar(900); sun.castShadow = !CHEAP;
+  sun.shadow.mapSize.set(4096, 4096); const c = sun.shadow.camera; c.left = -340; c.right = 340; c.top = 340; c.bottom = -340; c.near = 10; c.far = 2400;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  w.add(sun); w.add(sun.target);
+  const fill = new THREE.DirectionalLight('#9fc0d0', tune.fill_intensity); fill.position.set(-200, -600, -100); w.add(fill);
+  w.add(new THREE.HemisphereLight('#2a3346', '#1a2226', 0.25));
+  w.userData.sun = sun; w.userData.fill = fill;
+  const sunGlow = glowSprite('#ffe9c8', 1400, 0.9); sunGlow.position.copy(SUN_DIR).multiplyScalar(12000); w.add(sunGlow);
+  return w;
+}
+// Reflections: an environment of the sun, the planet's teal glow and deep space, prefiltered
+function buildEnvironment() {
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec3 vP; void main(){ float up = vP.y; vec3 c = mix(vec3(0.07,0.11,0.12), vec3(0.03,0.035,0.06), smoothstep(-0.6,0.3,up)); c += vec3(0.35,0.3,0.25)*smoothstep(0.2,1.,dot(vP, normalize(vec3(0.6,0.5,0.4)))); c += vec3(1.0,0.82,0.6)*pow(max(dot(vP, normalize(vec3(0.6,0.5,0.4))),0.),24.)*8.; c += vec3(0.5,0.7,0.9)*smoothstep(0.92,1.,dot(vP, normalize(vec3(-0.5,0.3,-0.8))))*1.2; gl_FragColor = vec4(c,1.); }',
+  })));
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene3.environment = pm.fromScene(env, 0.02).texture;
+}
+
+// ---- Scenes ---------------------------------------------------------------------------------
+let scene, state, exodus, exegesis;
+const tagsEl = document.getElementById('tags'), cardEl = document.getElementById('card');
+function showCard(ship) {
+  if (!ship) {
+    cardEl.innerHTML = `<div class="name">TWO FLAGSHIPS</div><div class="cls">One orbit, falling</div><div class="lore">The <span class="us">Exodus</span> and the <span class="them">Exegesis</span>, high over a dying world. Press 1 or 2 to inspect a ship.</div>`;
+    return;
+  }
+  const i = ship.userData.info;
+  cardEl.innerHTML = `<div class="name ${i.side}">${i.name}</div><div class="cls">${i.cls}</div><div class="stats">${i.stats.map(([k, v]) => `${k}<span>${v}</span>`).join('<br>')}</div><div class="lore">${i.lore}</div>`;
+}
+const VIEWS = {
+  exodus: { target: () => exodus.position.clone().add(new THREE.Vector3(0, 2, 0)), dir: new THREE.Vector3(1.0, 0.45, 1.1), dist: 230 },
+  exegesis: { target: () => exegesis.position.clone().add(new THREE.Vector3(10, 14, 0)), dir: new THREE.Vector3(0.9, 0.42, 1.05), dist: 420 },
+  both: { target: () => exodus.position.clone().lerp(exegesis.position, 0.5), dir: new THREE.Vector3(0.25, 0.32, 1), dist: 640 },
+};
+function focus(name, snap = false) {
+  state.focus = name; const v = VIEWS[name];
+  state.goalTarget = v.target(); state.goalCam = state.goalTarget.clone().add(v.dir.clone().normalize().multiplyScalar(v.dist));
+  state.gliding = true;
+  if (snap) { controls.target.copy(state.goalTarget); camera.position.copy(state.goalCam); state.gliding = false; }
+  showCard(name === 'exodus' ? exodus : name === 'exegesis' ? exegesis : null);
+  tone(name === 'exegesis' ? 330 : 660, 0.25);
+}
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  state = { t: 0, focus: 'both', shield: false, gliding: false, goalTarget: null, goalCam: null };
+}
+let built = false;
+function buildAll() {
+  if (built) return; built = true;
+  makeTextures(); makeMaterials(); buildEnvironment();
+  world = buildWorld(); scene3.add(world);
+  exodus = buildExodus(); exegesis = buildExegesis();
+  exodus.position.set(70, 0, 90); exodus.rotation.y = 0.15;
+  exegesis.position.set(-150, 30, -150); exegesis.rotation.y = 0.2;
+  scene3.add(exodus, exegesis);
+  controls.addEventListener('start', () => { state.gliding = false; });
+}
+function placeTags(list) {
+  tagsEl.innerHTML = '';
+  for (const [obj, offset, html, cls] of list) {
+    const p = obj.position.clone().add(offset).project(camera);
+    if (p.z > 1) continue;
+    const d = document.createElement('div'); d.className = 'tag ' + cls; d.innerHTML = html;
+    d.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; d.style.top = ((1 - p.y) / 2 * innerHeight) + 'px';
+    tagsEl.appendChild(d);
+  }
+}
+const RED = new THREE.Color('#ff3040');
+function animate(dt) {
+  state.t += dt;
+  const t = state.t, bob = tune.ship_bob;
+  exodus.position.y = Math.sin(t * 0.4) * bob; exodus.rotation.z = Math.sin(t * 0.3) * 0.01 * bob;
+  exegesis.position.y = 30 + Math.sin(t * 0.25 + 1) * bob * 1.4; exegesis.rotation.z = Math.sin(t * 0.2) * 0.006 * bob;
+  for (const ring of exegesis.userData.halos.children) ring.rotation.x += tune.halo_spin * ring.userData.dir * dt;
+  world.userData.planet.rotation.y += tune.planet_spin * dt;
+  world.userData.debris.rotation.y += tune.debris_orbit * dt;
+  const flick = 0.92 + 0.08 * Math.sin(t * 31) * Math.sin(t * 17);
+  for (const ship of [exodus, exegesis]) {
+    for (const s of ship.userData.glows) s.material.opacity = s.userData.base * tune.engine_glow * flick;
+    ship.userData.engineLight.intensity = (ship === exodus ? 300 : 900) * tune.engine_glow * flick;
+  }
+  for (const s of exegesis.userData.insGlows) s.material.opacity = s.userData.base * tune.insignia_glow * (0.85 + 0.15 * Math.sin(t * 1.3));
+  MAT.insignia.color.setScalar(tune.insignia_glow);
+  const sh = exegesis.userData.shield, u = sh.material.uniforms;
+  u.opacity.value += ((state.shield ? tune.shield_opacity : 0) - u.opacity.value) * Math.min(1, dt * 3);
+  sh.visible = u.opacity.value > 0.005; u.time.value = t;
+  MAT.redLight.color.copy(RED).multiplyScalar(Math.floor(t * 1.2) % 2 ? 1 : 0.15);
+}
+function applyLook() {
+  renderer.toneMappingExposure = tune.exposure; scene3.environmentIntensity = tune.env_intensity;
+  world.userData.sun.intensity = tune.sun_intensity; world.userData.fill.intensity = tune.fill_intensity;
+  if (camera.fov !== tune.camera_fov) { camera.fov = tune.camera_fov; camera.updateProjectionMatrix(); }
+}
+let figuresSet = false;
 const scenes = {
+  // Every ship side by side, each named
   figures: {
     update(dt) { state.t += dt; },
     draw() {
-      clear(C.void);
-      text('ORBITAL DECAY: every ship', W / 2, 40, 24, C.hud);
-      FIGS.forEach(([kind, side, name], i) => {
-        const big = kind === 'exegesis';
-        const x = big ? W / 2 + 330 : 170 + (i % 5) * 220, y = big ? 520 : (i < 5 ? 160 : 350);
-        const s = { kind, side, a: 0, r: KIND[kind].r, flash: 0, hp: 1, max: 1, captured: false };
-        ctx.save(); ctx.translate(x, y); const sc = big ? 1.4 : kind === 'station' ? 1.3 : kind === 'exodus' ? 2.2 : 3; ctx.scale(sc, sc);
-        if (kind === 'exodus') drawExodus(s, true, -0.4); else drawShipBody(s);
-        ctx.restore();
-        text(name, x, y + (kind === 'satellite' ? 92 : 75), 16, side === 'us' ? C.usAccent : C.themHull);
-      });
-      // Debris pieces
-      const saveSeed = seed; seed = 7;
-      for (let i = 0; i < 5; i++) {
-        const verts = [], n = 5; for (let j = 0; j < n; j++) { const a = j / n * 6.283 + rr(-0.3, 0.3); verts.push([Math.cos(a) * 12 * rr(0.6, 1.1), Math.sin(a) * 12 * rr(0.6, 1.1)]); }
-        ctx.save(); ctx.translate(60 + i * 50, 520); ctx.fillStyle = i < 3 ? C.debris : C.amber; poly(verts); ctx.fill(); ctx.restore();
+      if (!figuresSet) {
+        figuresSet = true;
+        world.userData.debris.visible = false; world.userData.pivot.visible = false; world.userData.atmo.visible = false;
+        exodus.position.set(-190, 0, 0); exodus.rotation.set(0, 0, 0);
+        exegesis.position.set(150, 0, 0); exegesis.rotation.set(0, 0, 0);
+        controls.autoRotate = false; controls.target.set(-10, 10, 0);
+        camera.position.set(-80, 200, 600);
+        cardEl.style.display = 'none'; document.getElementById('keys').style.display = 'none';
       }
-      seed = saveSeed;
-      text('Debris: grey is scoopable, amber is on a collision course', 40, 575, 15, C.hudDim, 'left');
-    },
-  },
-  title: {
-    update() { mouse.clicks = []; if (pressed('Enter') || pressed('Space')) { reset(); scene = 'play'; } },
-    draw() {
-      state.cam = { x: 0, y: 40, z: 0.42 };
-      drawBackdrop();
-      ctx.save(); worldTransform(); drawPlanet(0.42); drawRings(0.42); ctx.restore();
-      ctx.fillStyle = 'rgba(4,8,18,0.72)'; ctx.fillRect(W / 2 - 430, 90, 860, 520);
-      text('ORBITAL DECAY', W / 2, 150, 56, C.hud);
-      text('Fly the Exodus. Break the Exegesis. Do not fall.', W / 2, 200, 18, C.usAccent);
-      CONTROLS.forEach((c, i) => text(c, W / 2, 268 + i * 34, 17, C.hud));
-      text('Win: destroy the Exegesis    Lose: your home station dies or burns up', W / 2, 490, 16, C.hudDim);
-      text('Press Enter to launch', W / 2, 560, 24, Math.floor(clock.now() * 2) % 2 ? C.hud : C.usAccent);
+      applyLook(); controls.update();
+      renderer.render(scene3, camera);
+      placeTags([[exodus, new THREE.Vector3(0, -45, 0), 'EXODUS<small>battleship · the commander</small>', 'us'], [exegesis, new THREE.Vector3(0, -62, 0), 'EXEGESIS<small>Ascendancy flagship</small>', 'them']]);
     },
   },
   play: {
     update(dt) {
-      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
-      updatePlay(dt);
+      if (pressed('Digit1')) focus('exodus');
+      if (pressed('Digit2')) focus('exegesis');
+      if (pressed('Digit3')) focus('both');
+      if (pressed('KeyS')) { state.shield = !state.shield; tone(state.shield ? 520 : 260, 0.4); }
+      if (pressed('Space')) controls.autoRotate = !controls.autoRotate;
+      animate(dt);
+      if (state.gliding) {
+        const k = Math.min(1, dt * tune.focus_speed);
+        state.goalTarget = VIEWS[state.focus].target();
+        controls.target.lerp(state.goalTarget, k); camera.position.lerp(state.goalCam, k);
+        if (camera.position.distanceTo(state.goalCam) < 0.5) state.gliding = false;
+      }
+      controls.autoRotateSpeed = tune.auto_rotate;
     },
-    draw() { drawWorld(); drawHUD(); },
-  },
-  pause: {
-    update() { mouse.clicks = []; if (pressed('KeyP') || pressed('Escape')) scene = 'play'; },
-    draw() { scenes.play.draw(); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H); text('PAUSED', W / 2, H / 2, 48, C.hud); text('P to resume', W / 2, H / 2 + 46, 18, C.hudDim); },
-  },
-  over: {
-    update() { mouse.clicks = []; if (pressed('KeyR') || pressed('Enter')) { reset(); scene = 'play'; } },
     draw() {
-      drawWorld(); ctx.fillStyle = 'rgba(10,0,4,0.65)'; ctx.fillRect(0, 0, W, H);
-      text(state.gained || 'Game over', W / 2, H / 2 - 50, 36, C.bad);
-      text(state.summary || '', W / 2, H / 2 + 4, 18, C.hud);
-      text('R to restart the match', W / 2, H / 2 + 50, 20, C.hudDim);
-    },
-  },
-  results: {
-    update() { mouse.clicks = []; if (pressed('Enter')) { reset(); scene = 'play'; } },
-    draw() {
-      drawWorld(); ctx.fillStyle = 'rgba(0,8,16,0.65)'; ctx.fillRect(0, 0, W, H);
-      text(state.gained, W / 2, H / 2 - 60, 40, C.usAccent);
-      text(state.summary || '', W / 2, H / 2 - 6, 18, C.hud);
-      text(`Score ${state.score}   best cascade x${state.stats.bestCascade}   ships built ${state.stats.built}`, W / 2, H / 2 + 24, 18, C.hud);
-      text('Enter to fly again', W / 2, H / 2 + 70, 20, C.hudDim);
+      applyLook(); controls.update();
+      renderer.render(scene3, camera);
+      placeTags(state.focus === 'both' ? [[exodus, new THREE.Vector3(0, 42, 0), 'EXODUS', 'us'], [exegesis, new THREE.Vector3(0, 115, 0), 'EXEGESIS', 'them']] : []);
     },
   },
 };
@@ -1230,7 +820,7 @@ function tick() {
   ALPHA = acc / STEP;
   drawFrame();
 }
-function drawFrame() { ctx.setTransform(VIEW_K, 0, 0, VIEW_K, 0, 0); scenes[scene].draw(); }
+function drawFrame() { scenes[scene].draw(); }
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 
@@ -1247,7 +837,10 @@ window.game = {
 };
 
 reset();
-scene = params.get('scene') || 'title';
+buildAll();
+scene = params.get('scene') || 'play';
+if (!scenes[scene]) scene = 'play';
+if (scene === 'play') focus(params.get('view') || 'both', true);
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();
 else { requestAnimationFrame(frame); setInterval(timer, 50); }
