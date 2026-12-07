@@ -41,7 +41,7 @@
   <div id="keys" class="panel">
     <b>Drag</b> orbit the camera &nbsp; <b>Scroll</b> zoom &nbsp; <b>Right-drag</b> pan<br>
     <b>1</b> Exodus &nbsp; <b>2</b> Exegesis &nbsp; <b>3</b> both &nbsp; <b>I</b> inspect details, <b>Q</b> / <b>E</b> previous / next<br>
-    <b>S</b> Exegesis shield &nbsp; <b>F</b> fire a test shot at it &nbsp; <b>Space</b> auto-orbit &nbsp; <b>M</b> mute
+    <b>S</b> Exegesis shield &nbsp; <b>F</b> test shot at it &nbsp; <b>G</b> Exegesis gun drums fire &nbsp; <b>Space</b> auto-orbit &nbsp; <b>M</b> mute
   </div>
   <div id="shieldbar" class="panel"><span class="them">EXEGESIS SHIELD</span> <span id="shieldpct"></span><div class="bar"><div class="fill" id="shieldfill"></div></div></div>
   <div id="tags"></div>
@@ -50,7 +50,7 @@
 <script src="config.js"></script>
 <script>
 'use strict';
-// Orbital Decay, iteration 2: a 3D shipyard view of the two warships, the Exodus and the
+// Orbital Decay, iteration 3: a 3D shipyard view of the two warships, the Exodus and the
 // Exegesis, in orbit over the dying world. No gameplay yet: it is built up from here together.
 // Every model is built in code: lofted hulls, lathed engines, procedural tile and engraving
 // textures, merged per material so each ship is a handful of draw calls. Turrets are kept apart
@@ -138,7 +138,8 @@ renderer.shadowMap.enabled = !CHEAP;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene3 = new THREE.Scene();
 scene3.background = new THREE.Color('#03050c');
-const camera = new THREE.PerspectiveCamera(tune.camera_fov, 16 / 9, 0.3, 30000);
+const W = tune.world_scale; // everything is modelled at 1/W and shown W times larger: the ships are kilometres long
+const camera = new THREE.PerspectiveCamera(tune.camera_fov, 16 / 9, 1, 30000 * W);
 function fit() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -146,7 +147,7 @@ function fit() {
 addEventListener('resize', fit); fit();
 const controls = new THREE.OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.minDistance = 6; controls.maxDistance = 1600;
+controls.minDistance = 20; controls.maxDistance = 1600 * W;
 controls.autoRotate = true;
 
 // ---- Procedural textures ----------------------------------------------------------------------
@@ -158,106 +159,27 @@ function canvasTex(w, h, draw, color = true) {
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-// Generic plating: plates of slightly varied tone, recessed seams, rivet rows, service hatches.
-function platePattern(g, w, h, base, spread, seam, opts = {}) {
-  g.fillStyle = base; g.fillRect(0, 0, w, h);
-  const rows = opts.rows || 8;
-  for (let r = 0; r < rows; r++) {
-    const y0 = r * h / rows, ph = h / rows;
-    let x = -rr(0, 60);
-    while (x < w) {
-      const pw = rr(50, 170);
-      const v = Math.floor(rr(-spread, spread));
-      g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 255})`;
-      g.fillRect(x, y0, pw, ph);
-      g.strokeStyle = seam; g.lineWidth = 2; g.strokeRect(x + 1, y0 + 1, pw - 2, ph - 2);
-      if (rng() < 0.25) { g.strokeStyle = seam; g.lineWidth = 1.2; const hw = rr(14, 30), hh = rr(10, ph * 0.5); g.strokeRect(x + rr(6, pw - hw - 6), y0 + rr(6, ph - hh - 6), hw, hh); }
-      if (rng() < 0.5) { g.fillStyle = seam; const ry = y0 + (rng() < 0.5 ? 5 : ph - 5); for (let k = x + 6; k < x + pw - 6; k += 9) g.fillRect(k, ry, 1.6, 1.6); }
-      x += pw;
-    }
+// Soft, large-scale variation for plain hulls: no tiles, no plate grid, just wear in the finish.
+function fbmCanvas(g, w, h, sc, f) {
+  const img = g.createImageData(w, h), d = img.data;
+  const P = []; for (let i = 0; i < 1024; i++) P.push(rng());
+  const hsh = (a, b) => P[((((a % 64) + 64) % 64) * 37 + (((b % 64) + 64) % 64) * 17) % 1024];
+  const n2 = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t), u = s(xf), v = s(yf);
+    return (hsh(xi, yi) * (1 - u) + hsh(xi + 1, yi) * u) * (1 - v) + (hsh(xi, yi + 1) * (1 - u) + hsh(xi + 1, yi + 1) * u) * v; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let a = 0, fr = 1, amp = 0.5; for (let o = 0; o < 5; o++) { a += amp * n2(x / sc * fr, y / sc * fr); fr *= 2; amp *= 0.5; }
+    const [r, gg, b] = f(a, x, y), i = (y * w + x) * 4; d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
   }
-  for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(0,0,0,${rr(0.02, 0.07)})`; g.fillRect(rr(0, w), rr(0, h), rr(1, 3), rr(20, 90)); }
-}
-// The Exodus' ceramic armour: dark gunmetal tiles with visible seams, a patchwork of lighter
-// tiles, some glazed (glossy) plates, replacement patches, chips, scorch and soot. One layout is
-// drawn three times: colour, roughness (glazed plates shine) and bump (seams sink, patches stand).
-function exoTileLayout(w, h) {
-  seed = 11;
-  const tiles = [], rowH = 64;
-  for (let y = 0; y < h; y += rowH) {
-    let x = -Math.floor(rr(0, 80));
-    while (x < w) {
-      const tw = [64, 96, 128, 128, 160, 192][Math.floor(rng() * 6)];
-      const r = rng();
-      tiles.push({ x, y, w: tw, h: rowH, kind: r < 0.1 ? 'glaze' : r < 0.22 ? 'light' : r < 0.28 ? 'patch' : 'base', tone: rr(-4, 4) });
-      x += tw;
-    }
-  }
-  const scorch = []; for (let i = 0; i < 7; i++) scorch.push({ x: rr(0, w), y: rr(0, h), r: rr(30, 110), a: rr(0.3, 0.65) });
-  const soot = []; for (let i = 0; i < 60; i++) soot.push({ x: rr(0, w), y: rr(0, h), l: rr(40, 260), t: rr(2, 7), a: rr(0.03, 0.1) });
-  const chips = []; for (let i = 0; i < 260; i++) { const t = tiles[Math.floor(rng() * tiles.length)]; chips.push({ x: t.x + (rng() < 0.5 ? 1 : t.w - 4), y: t.y + rr(0, t.h), s: rr(1.5, 4) }); }
-  return { tiles, scorch, soot, chips };
-}
-function drawExoTiles(g, w, h, L, mode) {
-  const C = { color: { base: [70, 76, 84], light: [88, 94, 102], glaze: [58, 65, 74], patch: [78, 82, 87] },
-    rough: { base: [222], light: [205], glaze: [58], patch: [176] }, bump: { base: [150], light: [150], glaze: [162], patch: [180] } }[mode];
-  const col = (c, t = 0) => c.length === 1 ? `rgb(${c[0]},${c[0]},${c[0]})` : `rgb(${c[0] + t},${c[1] + t},${c[2] + t})`;
-  for (const t of L.tiles) {
-    g.fillStyle = col(C[t.kind], mode === 'color' ? t.tone : 0); g.fillRect(t.x, t.y, t.w, t.h);
-    if (mode === 'color' && t.kind === 'glaze') { const gr = g.createLinearGradient(t.x, t.y, t.x, t.y + t.h); gr.addColorStop(0, 'rgba(255,255,255,0.07)'); gr.addColorStop(1, 'rgba(0,0,0,0.08)'); g.fillStyle = gr; g.fillRect(t.x, t.y, t.w, t.h); }
-    if (t.kind === 'patch') { g.fillStyle = mode === 'bump' ? '#5a5a5a' : mode === 'rough' ? '#ffffff' : 'rgba(20,22,24,0.9)'; for (let k = t.x + 6; k < t.x + t.w - 4; k += 8) { g.fillRect(k, t.y + 5, 2, 2); g.fillRect(k, t.y + t.h - 7, 2, 2); } }
-    // seams: a dark groove with a faint lit lip under it
-    g.fillStyle = mode === 'bump' ? '#202020' : mode === 'rough' ? '#ffffff' : 'rgba(12,14,17,0.95)';
-    g.fillRect(t.x, t.y, t.w, 2.5); g.fillRect(t.x, t.y, 2.5, t.h);
-    if (mode === 'color') { g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(t.x + 2.5, t.y + 2.5, t.w - 2.5, 1); }
-  }
-  if (mode === 'color') for (const c of L.chips) { g.fillStyle = 'rgba(150,156,164,0.4)'; g.fillRect(c.x, c.y, c.s, c.s * 0.7); }
-  for (const s of L.soot) { g.fillStyle = mode === 'color' ? `rgba(8,8,8,${s.a})` : mode === 'rough' ? `rgba(255,255,255,${s.a})` : `rgba(0,0,0,${s.a * 0.5})`; g.fillRect(s.x, s.y, s.l, s.t); }
-  for (const s of L.scorch) {
-    const gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-    const c0 = mode === 'color' ? `rgba(14,10,8,${s.a})` : mode === 'rough' ? `rgba(255,255,255,${s.a * 0.6})` : `rgba(40,40,40,${s.a * 0.5})`;
-    gr.addColorStop(0, c0); gr.addColorStop(0.55, mode === 'color' ? `rgba(30,22,16,${s.a * 0.45})` : 'rgba(128,128,128,0)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(s.x, s.y, s.r, 0, Math.PI * 2); g.fill();
-  }
+  g.putImageData(img, 0, 0);
 }
 const TEX = {};
 function makeTextures() {
-  const L = exoTileLayout(1024, 1024);
-  TEX.exoHull = canvasTex(1024, 1024, (g, w, h) => drawExoTiles(g, w, h, L, 'color'));
-  TEX.exoRough = canvasTex(1024, 1024, (g, w, h) => drawExoTiles(g, w, h, L, 'rough'), false);
-  TEX.exoBump = canvasTex(1024, 1024, (g, w, h) => drawExoTiles(g, w, h, L, 'bump'), false);
+  seed = 11; // tile size 64 so the noise wraps
+  TEX.wearC = canvasTex(512, 512, (g, w, h) => fbmCanvas(g, w, h, 64, a => { const v = 200 + (a - 0.5) * 70; return [v, v, v]; }));
+  seed = 11;
+  TEX.wearR = canvasTex(512, 512, (g, w, h) => fbmCanvas(g, w, h, 64, a => { const v = 100 + (a - 0.5) * 120; return [v, v, v]; }), false);
   seed = 12;
-  TEX.exoDark = canvasTex(512, 512, (g, w, h) => platePattern(g, w, h, '#2c3035', 14, 'rgba(6,7,9,0.9)', { rows: 6 }));
-  // The Exegesis: gold engraved with scrolling filigree, crimson enamel bands, grime in the seams
-  const engrave = (g, w, h, baseCol, lineCol, bandCol, grime) => {
-    g.fillStyle = baseCol; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,240,200,${rr(0, 0.06)})`; g.fillRect(rr(0, w), 0, rr(10, 60), h); }
-    const cell = 64;
-    g.strokeStyle = lineCol; g.lineWidth = 1.6;
-    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
-      const cx = x + cell / 2, cy = y + cell / 2;
-      g.beginPath();
-      for (const s of [-1, 1]) {
-        g.moveTo(cx, cy + 22); g.bezierCurveTo(cx + s * 26, cy + 18, cx + s * 26, cy - 18, cx + s * 6, cy - 14);
-        g.bezierCurveTo(cx + s * 16, cy - 8, cx + s * 12, cy + 2, cx + s * 6, cy + 2);
-      }
-      g.moveTo(cx, cy - 26); g.lineTo(cx + 6, cy - 20); g.lineTo(cx, cy - 14); g.lineTo(cx - 6, cy - 20); g.closePath();
-      g.stroke();
-    }
-    g.fillStyle = bandCol; for (const y of [0, h / 2]) g.fillRect(0, y, w, 6);
-    g.strokeStyle = lineCol; g.lineWidth = 3; for (let x = 0; x < w; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-    if (grime) { // grime settled into the seams and under the bands: lived-in, not pristine
-      for (let x = 0; x < w; x += 128) for (const [lw, a] of [[16, 0.12], [7, 0.2]]) { g.strokeStyle = `rgba(40,24,8,${a})`; g.lineWidth = lw; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-      for (const y of [0, h / 2]) { const gr = g.createLinearGradient(0, y + 6, 0, y + 46); gr.addColorStop(0, 'rgba(40,24,8,0.35)'); gr.addColorStop(1, 'rgba(40,24,8,0)'); g.fillStyle = gr; g.fillRect(0, y + 6, w, 40); }
-      for (let i = 0; i < 40; i++) { const x = rr(0, w), y = rr(0, h), r = rr(20, 70), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(50,30,10,0.16)'); gr.addColorStop(1, 'rgba(50,30,10,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    }
-  };
-  seed = 21;
-  TEX.exgHull = canvasTex(1024, 512, (g, w, h) => engrave(g, w, h, '#caa04a', 'rgba(70,40,10,0.65)', '#7d1022', true));
-  seed = 21;
-  TEX.exgBump = canvasTex(1024, 512, (g, w, h) => engrave(g, w, h, '#9a9a9a', '#3a3a3a', '#555', false), false);
-  seed = 22;
-  TEX.exgDark = canvasTex(512, 512, (g, w, h) => platePattern(g, w, h, '#4a3a20', 12, 'rgba(12,8,3,0.9)', { rows: 6 }));
+  TEX.goldR = canvasTex(512, 512, (g, w, h) => fbmCanvas(g, w, h, 64, a => { const v = 58 + (a - 0.5) * 60; return [v, v, v]; }), false);
   // The Ascendancy insignia: a sixteen-ray sunburst, rings, an eye of crimson
   TEX.insignia = canvasTex(512, 512, (g, w, h) => {
     g.translate(w / 2, h / 2);
@@ -268,21 +190,6 @@ function makeTextures() {
     g.fillStyle = '#ff3b3b'; g.beginPath(); g.moveTo(0, -44); g.quadraticCurveTo(40, 0, 0, 44); g.quadraticCurveTo(-40, 0, 0, -44); g.fill();
     g.fillStyle = '#fff4d0'; g.beginPath(); g.moveTo(0, -18); g.lineTo(10, 0); g.lineTo(0, 18); g.lineTo(-10, 0); g.fill();
   });
-  seed = 23;
-  TEX.runes = canvasTex(1024, 64, (g, w, h) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd36b'; g.lineWidth = 3;
-    for (let x = 10; x < w; x += 26) {
-      g.beginPath();
-      const k = Math.floor(rng() * 4);
-      g.moveTo(x, 14); g.lineTo(x, 50);
-      if (k === 0) { g.moveTo(x, 20); g.lineTo(x + 12, 32); g.lineTo(x, 44); }
-      if (k === 1) { g.moveTo(x - 6, 22); g.lineTo(x + 8, 22); g.moveTo(x - 6, 40); g.lineTo(x + 8, 40); }
-      if (k === 2) { g.moveTo(x + 12, 32); g.arc(x + 5, 32, 7, 0, 1.6); }
-      if (k === 3) { g.moveTo(x, 32); g.lineTo(x + 10, 18); g.moveTo(x, 32); g.lineTo(x + 10, 46); }
-      g.stroke();
-    }
-  });
-  TEX.runes.repeat.set(6, 1);
   TEX.glow = canvasTex(128, 128, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -333,7 +240,8 @@ function ringPoints(s, n, p, t0, t1) {
 }
 function loft(sections, o = {}) {
   const n = o.n || 8, p = o.p || 0, open = o.t0 !== undefined;
-  const rings = sections.map(s => o.pts ? o.pts.map(([z, y]) => [z * s.w, y * s.h]) : ringPoints(s, n, p, o.t0, o.t1));
+  const rings = sections.map(s => (o.pts ? o.pts.map(([z, y]) => [z * s.w, y * s.h]) : ringPoints(s, n, p, o.t0, o.t1))
+    .map(([z, y]) => [z < 0 && s.wn !== undefined ? z * s.wn / s.w : z, y])); // wn: a different half width to port (asymmetry)
   const m = rings[0].length, cols = open ? m : m + 1;
   const pos = [], uv = [], idx = [];
   const x0 = sections[0].x, L = sections[sections.length - 1].x - x0 || 1, us = o.uScale || L / 60;
@@ -440,38 +348,48 @@ function glowSprite(color, size, opacity = 1) {
 // A mount's local +y is the way it stands off the hull; the house turns about it (yaw) and the
 // guns lift (pitch). Each one follows the camera within its arc.
 const TURRET = {
-  heavy: { r: 4.8, ring: 1.5, back: 5.6, front: 4.6, hw: 4.0, hh: 1.6, barrels: [0], br: 0.9, len: 21, ears: true },
-  twin: { r: 3.5, ring: 1.1, back: 3.8, front: 3.3, hw: 3.0, hh: 1.2, barrels: [-1.1, 1.1], br: 0.46, len: 12.5, ears: true },
-  triple: { r: 3.1, ring: 0.9, back: 2.6, front: 2.9, hw: 3.1, hh: 0.85, barrels: [-1.25, 0, 1.25], br: 0.3, len: 7.5 },
-  battery: { r: 3.0, ring: 1.0, back: 3.2, front: 2.8, hw: 2.6, hh: 1.35, barrels: [-0.85, 0.85], br: 0.36, len: 9 },
+  // ultra-heavy: few guns, each the size of a warship's whole battery
+  ultra3: { r: 8, ring: 2.4, back: 9.5, front: 7.5, hw: 7.2, hh: 2.7, barrels: [-2.6, 0, 2.6], br: 1.2, len: 32 },
+  ultra2: { r: 6.4, ring: 2.0, back: 7.8, front: 6.2, hw: 5.6, hh: 2.3, barrels: [-1.9, 1.9], br: 1.05, len: 27 },
 };
+const UB = new THREE.BoxGeometry(1, 1, 1), UC = new THREE.CylinderGeometry(1, 1, 1, 10), UH = new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2);
 function makeTurret(kind, M, center = 0, arc = Math.PI, pmax = 0.8) {
   const S = TURRET[kind];
   const mount = new THREE.Group(), yaw = new THREE.Group(), pitch = new THREE.Group();
+  // the barbette: an armoured drum with a sloped skirt and a ring of bolts
   const Bm = new Builder();
-  Bm.add(M.dark, cyl(S.r, S.r * 1.1, S.ring, 28), 0, S.ring / 2, 0);
-  Bm.add(M.head, cyl(S.r * 1.14, S.r * 1.18, 0.3, 28), 0, 0.15, 0);
+  Bm.add(M.head, cyl(S.r * 1.02, S.r * 1.12, S.ring, 32), 0, S.ring / 2, 0);
+  Bm.add(M.head, cyl(S.r * 1.12, S.r * 1.38, S.ring * 0.55, 32), 0, S.ring * 0.27, 0);
+  Bm.add(M.dark, cyl(S.r * 1.04, S.r * 1.04, 0.3, 32), 0, S.ring - 0.1, 0);
+  for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; Bm.add(M.head, UB, Math.cos(a) * S.r * 1.16, S.ring * 0.62, Math.sin(a) * S.r * 1.16, 0, -a, 0, 0.6, S.ring * 0.5, 0.9); }
   mount.add(Bm.build());
+  // the house: a long chamfered armoured box, side slabs, a bustle behind, gear on the roof
   const Bh = new Builder(), y0 = S.ring + S.hh;
-  Bh.add(M.head, loft([{ x: -S.back, w: S.hw * 0.86, h: S.hh * 0.8, c: S.hh * 0.45 }, { x: -S.back + 0.7, w: S.hw, h: S.hh, c: S.hh * 0.5 },
-    { x: S.front - 1.2, w: S.hw * 0.92, h: S.hh * 0.95, c: S.hh * 0.5 }, { x: S.front, w: S.hw * 0.62, h: S.hh * 0.62, c: S.hh * 0.3 }], { unit: 8 }), 0, y0, 0);
-  Bh.add(M.dark, box(S.back * 0.9, 0.3, S.hw * 1.1), -S.back * 0.35, y0 + S.hh + 0.1, 0);           // roof plate
-  Bh.add(M.dark, box(0.5, 0.5, S.hw * 0.6), -S.back * 0.2, y0 + S.hh + 0.4, 0);                      // sight hood
-  for (let k = 0; k < 3; k++) Bh.add(M.dark, box(0.25, S.hh * 0.9, S.hw * 1.6), -S.back + 0.4 + k * 0.55, y0, 0); // rear vents
-  if (S.ears) for (const z of [-1, 1]) Bh.add(M.dark, cyl(0.38, 0.38, S.hw * 0.55, 10), -S.back * 0.25, y0 + S.hh * 0.6, z * S.hw * 1.2, Math.PI / 2, 0, 0); // rangefinder
-  if (M.accent) Bh.add(M.accent, box(0.5, S.hh * 1.4, S.hw * 1.5), S.front - 0.5, y0, 0); // mantlet
+  Bh.add(M.head, loft([{ x: -S.back, w: S.hw * 0.84, h: S.hh * 0.78, c: S.hh * 0.45 }, { x: -S.back + 1, w: S.hw, h: S.hh, c: S.hh * 0.5 },
+    { x: S.front - 1.6, w: S.hw * 0.94, h: S.hh * 0.96, c: S.hh * 0.5 }, { x: S.front, w: S.hw * 0.64, h: S.hh * 0.66, c: S.hh * 0.32 }], { unit: 30 }), 0, y0, 0);
+  for (const z of [-1, 1]) Bh.add(M.head, UB, -S.back * 0.15, y0 - S.hh * 0.15, z * (S.hw + 0.35), z * 0.12, 0, 0, S.back * 1.3, S.hh * 1.5, 0.7);
+  Bh.add(M.head, UB, -S.back - 1.4, y0 + S.hh * 0.1, 0, 0, 0, 0, 3, S.hh * 1.3, S.hw * 1.3);
+  for (let k = 0; k < 5; k++) Bh.add(M.dark, UB, -S.back - 2.95, y0 - S.hh * 0.3 + k * S.hh * 0.32, 0, 0, 0, 0, 0.2, S.hh * 0.18, S.hw * 1.1);
+  Bh.add(M.head, UB, -S.back * 0.35, y0 + S.hh + 0.2, 0, 0, 0, 0, S.back * 0.9, 0.4, S.hw * 1.2);
+  for (const z of [-1, 1]) { Bh.add(M.head, UC, -S.back * 0.3, y0 + S.hh * 0.7, z * S.hw * 1.32, Math.PI / 2, 0, 0, 0.7, S.hw * 0.7, 0.7); Bh.add(M.dark, UB, -S.back * 0.3, y0 + S.hh * 0.7, z * S.hw * 1.7, 0, 0, 0, 1.8, 1.6, 0.3); }
+  for (let k = 0; k < 14; k++) Bh.add(rng() < 0.7 ? M.head : M.dark, UB, rr(-S.back * 0.9, S.front * 0.3), y0 + S.hh + 0.4 + rr(0, 0.4), rr(-S.hw * 0.7, S.hw * 0.7), 0, 0, 0, rr(0.6, 2.2), rr(0.3, 1.1), rr(0.6, 2));
+  if (M.accent) Bh.add(M.accent, UB, -S.back * 0.15, y0 - S.hh * 0.15, 0, 0, 0, 0, S.back * 1.3, 0.5, S.hw * 2.12);
   yaw.add(Bh.build());
-  const Bp = new Builder();
+  // the guns: a mantlet plate, then long barrels with jacket bands, a fume extractor and a muzzle brake
+  const Bp = new Builder(), wide = Math.abs(S.barrels[0]) + S.br * 2.4;
+  Bp.add(M.head, UB, -0.2, 0, 0, 0, 0, 0, 1.6, S.hh * 1.6, wide * 2);
   for (const bz of S.barrels) {
-    Bp.add(M.dark, cyl(S.br * 1.7, S.br * 1.7, 2, 12), 0.6, 0, bz, 0, 0, Math.PI / 2);
-    Bp.add(M.dark, cyl(S.br * 0.85, S.br, S.len, 12), S.len / 2, 0, bz, 0, 0, Math.PI / 2);
-    Bp.add(M.dark, cyl(S.br * 1.35, S.br * 1.35, S.len * 0.08, 12), S.len * 0.97, 0, bz, 0, 0, Math.PI / 2);
-    Bp.add(M.dark, cyl(S.br * 1.2, S.br * 1.2, 0.4, 12), S.len * 0.45, 0, bz, 0, 0, Math.PI / 2);
+    Bp.add(M.dark, cyl(S.br * 1.8, S.br * 1.8, 3, 14), 1.4, 0, bz, 0, 0, Math.PI / 2);
+    Bp.add(M.dark, cyl(S.br * 0.82, S.br, S.len, 14), S.len / 2, 0, bz, 0, 0, Math.PI / 2);
+    for (const t of [0.18, 0.3, 0.75]) Bp.add(M.head, cyl(S.br * 1.18, S.br * 1.18, 0.6, 14), S.len * t, 0, bz, 0, 0, Math.PI / 2);
+    Bp.add(M.dark, cyl(S.br * 1.3, S.br * 1.3, S.len * 0.1, 14), S.len * 0.55, 0, bz, 0, 0, Math.PI / 2);
+    Bp.add(M.head, UB, S.len + 0.8, 0, bz, 0, 0, 0, 2.6, S.br * 2.4, S.br * 2.4);
+    for (const k of [-1, 1]) Bp.add(M.dark, UB, S.len + 0.8, 0, bz + k * S.br * 1.22, 0, 0, 0, 1.6, S.br * 1.6, 0.12);
   }
-  pitch.add(Bp.build()); pitch.position.set(S.front - 0.6, y0, 0);
+  pitch.add(Bp.build()); pitch.position.set(S.front - 0.4, y0, 0);
   yaw.add(pitch); mount.add(yaw);
   yaw.rotation.y = clamp(0, center - arc, center + arc);
-  mount.userData = { yaw, pitch, center, arc, pmin: -0.08, pmax, kind, len: S.len };
+  mount.userData = { yaw, pitch, center, arc, pmin: -0.06, pmax, kind, len: S.len + 2 };
   return mount;
 }
 function addTurret(ship, list, t, x, y, z, rx = 0) { t.position.set(x, y, z); t.rotation.x = rx; ship.add(t); list.push(t); return t; }
@@ -488,15 +406,76 @@ function trackTurrets(ship, dt) {
   }
 }
 
+// ---- Procedural greebling -------------------------------------------------------------------------
+// A hull surface is cut into cells, each cell split again and again at random into smaller panels,
+// and every panel gets a piece of machinery sized to it and set low into the hull: raised plates,
+// stepped housings, vents, pipe runs, radiator fins, tanks, clusters, lit slits. Gaps between the
+// panels read as seams. o.surf(x, f, s) gives the surface point at length x and fraction f across,
+// o.span(x, s) how many metres one unit of f is there.
+function greebleField(B, o) {
+  const pl = placer(B), pick = a => a[Math.floor(rng() * a.length)];
+  const M = o.mats, hk = o.hk ?? 1, gap = o.gap ?? 0.2;
+  const leaf = (x0, x1, fa, fb, s) => {
+    const xc = (x0 + x1) / 2, fc = (fa + fb) / 2, P = o.surf(xc, fc, s);
+    if (!P || (o.avoid && o.avoid(xc, P.z, P.y))) return;
+    const lx = x1 - x0 - gap, lz = (fb - fa) * o.span(xc, s) - gap;
+    if (lx < 0.3 || lz < 0.3) return;
+    const m = Math.min(lx, lz), h = clamp(m * rr(0.06, 0.2), 0.1, 1.5) * hk, base = pick(M.base), r = rng();
+    const bx = (mat, cx, cy, cz, sx, sy, sz) => pl(mat, UB, P, cx, cy, cz, 0, 0, sx, sy, sz);
+    if (r < 0.12) { bx(M.dark, 0, 0.03, 0, lx, 0.08, lz); return; }                                   // a recessed panel
+    if (r < 0.36) { bx(base, 0, h / 2, 0, lx, h, lz); return; }                                         // a raised plate
+    if (r < 0.5) {                                                                                       // a stepped housing
+      bx(base, 0, h * 0.3, 0, lx, h * 0.6, lz);
+      const ix = lx * rr(0.35, 0.8), iz = lz * rr(0.35, 0.8), ih = h * rr(1, 2.4);
+      bx(pick(M.base), rr(-1, 1) * (lx - ix) / 2, h * 0.6 + ih / 2, rr(-1, 1) * (lz - iz) / 2, ix, ih, iz); return;
+    }
+    if (r < 0.61) {                                                                                      // a vent
+      bx(M.dark, 0, h * 0.2, 0, lx, h * 0.4, lz);
+      const n = clamp(Math.floor(lx / 0.6), 2, 14);
+      for (let k = 0; k < n; k++) bx(base, -lx / 2 + (k + 0.5) * lx / n, h * 0.5, 0, Math.min(0.2, lx / n * 0.4), h * 0.6, lz * 0.9); return;
+    }
+    if (r < 0.7) {                                                                                       // a pipe run
+      bx(base, 0, 0.06, 0, lx, 0.12, lz);
+      const n = clamp(Math.floor(lz / 0.9), 1, 4), pr = Math.min(0.45, lz / n * 0.32);
+      for (let k = 0; k < n; k++) pl(pick(M.base), UC, P, 0, 0.12 + pr, -lz / 2 + (k + 0.5) * lz / n, 0, Math.PI / 2, pr, lx, pr);
+      return;
+    }
+    if (r < 0.78) {                                                                                      // radiator fins
+      bx(base, 0, 0.1, 0, lx, 0.2, lz);
+      const n = clamp(Math.floor(lx / 0.45), 2, 24);
+      for (let k = 0; k < n; k++) bx(pick(M.base), -lx / 2 + (k + 0.5) * lx / n, 0.2 + h * 0.8, 0, 0.1, h * 1.6, lz * 0.85); return;
+    }
+    if (r < 0.84 && lx > lz * 1.8) {                                                                     // a tank
+      const tr = lz * 0.36; bx(base, 0, 0.1, 0, lx, 0.2, lz);
+      pl(base, new THREE.CapsuleGeometry(tr, Math.max(0.1, lx - tr * 2.2), 4, 12), P, 0, 0.2 + tr, 0, 0, Math.PI / 2); return;
+    }
+    if (r < 0.92) {                                                                                      // a cluster
+      for (let k = 0; k < 2 + Math.floor(rng() * 3); k++) { const sx = lx * rr(0.2, 0.5), sz = lz * rr(0.2, 0.5), sh = h * rr(0.6, 2); bx(pick(M.base), rr(-1, 1) * (lx - sx) / 2, sh / 2, rr(-1, 1) * (lz - sz) / 2, sx, sh, sz); }
+      return;
+    }
+    if (M.dome && r < 0.96) { const dr = m * 0.38; pl(base, UH, P, 0, 0.1, 0, 0, 0, dr, dr * 0.7, dr); bx(M.accent || M.dark, 0, 0.08, 0, dr * 2.3, 0.16, dr * 2.3); return; }
+    bx(base, 0, h / 2, 0, lx, h, lz);                                                                    // a plate with lit slits
+    if (M.light) for (let k = 0; k < Math.min(6, Math.floor(lx / 1.2)); k++) bx(M.light, -lx / 2 + (k + 0.5) * lx / Math.floor(lx / 1.2), h + 0.02, lz * 0.3, lx / Math.floor(lx / 1.2) * 0.5, 0.06, 0.14);
+  };
+  const split = (x0, x1, fa, fb, s, d) => {
+    if (d < (o.depth ?? 3) && rng() < 0.75) {
+      if (rng() < 0.5) { const t = x0 + (x1 - x0) * rr(0.3, 0.7); split(x0, t, fa, fb, s, d + 1); split(t, x1, fa, fb, s, d + 1); }
+      else { const t = fa + (fb - fa) * rr(0.3, 0.7); split(x0, x1, fa, t, s, d + 1); split(x0, x1, t, fb, s, d + 1); }
+    } else leaf(x0, x1, fa, fb, s);
+  };
+  const fn = o.fn ?? 8, df = (o.f1 - o.f0) / fn;
+  for (const s of o.sides ?? [-1, 1]) for (let x = o.x0; x < o.x1 - 0.5; x += o.cell) for (let k = 0; k < fn; k++) split(x, Math.min(o.x1, x + o.cell), o.f0 + k * df, o.f0 + (k + 1) * df, s, 0);
+}
+
 // ---- Materials ---------------------------------------------------------------------------------
 const MAT = {};
 function makeMaterials() {
   const DS = THREE.DoubleSide;
-  // The Exodus: dark gunmetal ceramic tiles, matte with glazed plates (the roughness map)
-  MAT.exoHull = new THREE.MeshStandardMaterial({ color: '#ffffff', map: TEX.exoHull, roughnessMap: TEX.exoRough, bumpMap: TEX.exoBump, bumpScale: 1.4,
-    metalness: 0.42, roughness: 1, side: DS });
-  MAT.exoDark = new THREE.MeshStandardMaterial({ color: '#ffffff', map: TEX.exoDark, bumpMap: TEX.exoDark, bumpScale: 0.6, metalness: 0.7, roughness: 0.5, side: DS });
-  MAT.exoPatch = new THREE.MeshStandardMaterial({ color: '#6a7076', metalness: 0.5, roughness: 0.62 });
+  // The Exodus: plain dark gunmetal, no tiles; a soft wear in the finish breaks up the shine
+  MAT.exoHull = new THREE.MeshStandardMaterial({ color: '#8a929c', map: TEX.wearC, roughnessMap: TEX.wearR, metalness: 0.6, roughness: 1, side: DS });
+  MAT.exoHull2 = new THREE.MeshStandardMaterial({ color: '#838b95', map: TEX.wearC, roughnessMap: TEX.wearR, metalness: 0.6, roughness: 1, side: DS });
+  MAT.exoDark = new THREE.MeshStandardMaterial({ color: '#4a5058', metalness: 0.65, roughness: 0.5, side: DS });
+  MAT.exoPatch = new THREE.MeshStandardMaterial({ color: '#8f97a1', metalness: 0.6, roughness: 0.55 });
   MAT.burnt = new THREE.MeshStandardMaterial({ color: '#120e0b', metalness: 0.2, roughness: 1 });
   MAT.window = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe2b0').multiplyScalar(0.9), toneMapped: false });
   MAT.engineCore = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2f4ff').multiplyScalar(2), toneMapped: false });
@@ -504,28 +483,26 @@ function makeMaterials() {
   MAT.bay = new THREE.MeshStandardMaterial({ color: '#2a2d31', roughness: 0.8, emissive: '#2a1c0e', emissiveIntensity: 0.6, side: THREE.BackSide });
   MAT.redLight = new THREE.MeshBasicMaterial({ color: '#ff3040', toneMapped: false });
   MAT.greenLight = new THREE.MeshBasicMaterial({ color: '#30ff80', toneMapped: false });
-
-  MAT.gold = new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: TEX.exgHull, bumpMap: TEX.exgBump, bumpScale: 1.6,
-    metalness: 1, roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.3, side: DS });
-  MAT.goldPlain = new THREE.MeshStandardMaterial({ color: '#d9ae55', metalness: 1, roughness: 0.24, side: DS });
-  MAT.goldDark = new THREE.MeshStandardMaterial({ color: '#ffffff', map: TEX.exgDark, metalness: 0.9, roughness: 0.5, side: DS });
+  // The Exegesis: plain polished gold, no engraving
+  MAT.gold = new THREE.MeshPhysicalMaterial({ color: '#d8a94f', roughnessMap: TEX.goldR, metalness: 1, roughness: 1, clearcoat: 0.45, clearcoatRoughness: 0.2, side: DS });
+  MAT.goldPlain = new THREE.MeshStandardMaterial({ color: '#e6bd62', metalness: 1, roughness: 0.2, side: DS });
+  MAT.goldDark = new THREE.MeshStandardMaterial({ color: '#5c4422', metalness: 0.9, roughness: 0.5, side: DS });
   MAT.crimson = new THREE.MeshPhysicalMaterial({ color: '#7a0f1e', metalness: 0.2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, side: DS });
   MAT.figure = new THREE.MeshPhysicalMaterial({ color: '#ffd889', metalness: 1, roughness: 0.14, clearcoat: 0.7, clearcoatRoughness: 0.1, side: DS });
   MAT.goldGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc560').multiplyScalar(1.8), toneMapped: false });
   MAT.exgWin = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf70').multiplyScalar(1.3), toneMapped: false });
   MAT.emberCore = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(2.2), toneMapped: false });
   MAT.projector = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe7b0'), toneMapped: false });
-  MAT.runes = new THREE.MeshStandardMaterial({ color: '#c99a40', metalness: 1, roughness: 0.25, emissive: '#ffffff', emissiveMap: TEX.runes, emissiveIntensity: 2 });
   MAT.insignia = new THREE.MeshBasicMaterial({ map: TEX.insignia, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
 }
 
 // ---- The Exodus ------------------------------------------------------------------------------
 // The commander's battleship, built on a dagger wedge: a flat-topped, chamfered hull that narrows
 // to a point, a superstructure stepping up toward the stern to a low armoured command citadel,
-// a keel with guns and a small fighter bay on each side. Three kinds of gun, each with a job:
-// heavy single-barrel guns (ship-killers), a row of twin cannons along each flank edge (the
-// broadside), squat triple flak turrets on the decks and keel (fighters and missiles).
-// Dark gunmetal ceramic tiles, patched and scorched: a survivor's ship.
+// a keel, and a small fighter bay on each side. Built around a handful of ultra-heavy guns: two
+// triple turrets on the foredeck, one superfiring over the other, three twins on the flank edges
+// (a fourth was blown off) and one under the keel. Plain dark gunmetal; the greebling is the hull's
+// own tone, generated panel by panel and set low into it. Modelled at 1/W.
 const EXO_PTS = [[1, -0.05], [1, 0.12], [0.72, 0.32], [0.3, 0.55], [-0.3, 0.55], [-0.72, 0.32], [-1, 0.12], [-1, -0.05], [-0.6, -0.45], [-0.2, -0.6], [0.2, -0.6], [0.6, -0.45]];
 // half width and half height along the length; two armour steps at x = -9 and x = 41
 function exoW(x) { if (x < -66) return 40 + (x + 72) / 3; return Math.max(0.5, 42 - (x + 66) * 0.2075 - (x > -9 ? 1.4 : 0) - (x > 41 ? 1.4 : 0)); }
@@ -548,112 +525,100 @@ const EXO_EDGE = Math.atan(0.2075); // the flank edge's angle in plan
 function buildExodus() {
   seed = 101;
   const ship = new THREE.Group(), turrets = [], avoid = [], pois = [];
-  const B = new Builder(), H = MAT.exoHull, D = MAT.exoDark, PT = MAT.exoPatch, pl = placer(B);
+  const B = new Builder(), H = MAT.exoHull, H2 = MAT.exoHull2, D = MAT.exoDark, pl = placer(B);
   const MX = { dark: D, head: H };
-  const clear = (x, z, r) => avoid.every(a => (a.x - x) ** 2 + (a.z - z) ** 2 > (a.r + r) ** 2);
+  const blocked = (x, z, r = 0) => avoid.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < (a.r + r) ** 2);
   const poi = (name, desc, pos, cam) => pois.push({ name, desc, pos, cam });
+  const GM = { base: [H, H, H, H2, MAT.exoPatch], dark: D, light: MAT.window }; // greebles in the hull's own tone
 
   // The wedge hull: chamfered faces, flat deck, a stepped armour lip at two points
-  B.add(H, loft([-72, -66, -9.5, -8.5, 40.5, 41.5, 120].map(x => ({ x, w: exoW(x), h: exoH(x) })), { pts: EXO_PTS, unit: 20 }));
-  for (const xs of [-9, 41]) for (const s of [-1, 1]) B.add(D, box(1.2, 0.5, exoW(xs) * 0.62), xs, exoDeck(xs) * 0.82, s * exoW(xs) * 0.52, s * 0.5, 0, 0);
+  B.add(H, loft([-72, -66, -9.5, -8.5, 40.5, 41.5, 120].map(x => ({ x, w: exoW(x), h: exoH(x) })), { pts: EXO_PTS, unit: 40 }));
 
   // The superstructure: three tiers stepping up toward the stern
   const tierX = (a, b) => [a, ...[-9.5, -8.5, 40.5, 41.5].filter(x => x > a && x < b), b];
-  const TIERS = [[-68, 58, 0.27, 11], [-68, 18, 0.2, 8.5], [-68, -20, 0.17, 6.5]];
+  const TIERS = [[-68, 22, 0.27, 11], [-68, 2, 0.2, 8.5], [-68, -24, 0.17, 6.5]];
   const tierHW = (k, x) => Math.min(TIERS[k][3], TIERS[k][2] * exoW(x));
   const tierTop = (k, x) => exoDeck(x) + 3.4 * (k + 1);
   TIERS.forEach(([xa, xb], k) => {
     const secs = tierX(xa, xb - 5).map(x => ({ x, w: tierHW(k, x), h: 2.1, y: exoDeck(x) + 3.4 * k + 1.3, c: 1.0 }));
     const last = secs[secs.length - 1];
     secs.push({ x: xb, w: last.w * 0.72, h: 0.7, y: exoDeck(xb) + 3.4 * k + 0.5, c: 0.3 });
-    B.add(H, loft(secs, { unit: 20 }));
-    for (let x = xa + 2; x < xb - 6; x += 1.5) for (const s of [-1, 1]) if (rng() < 0.6) B.add(MAT.window, box(0.7, 0.4, 0.08), x, exoDeck(x) + 3.4 * k + 1.7, s * (tierHW(k, x) + 0.03));
-    for (const s of [-1, 1]) B.add(D, box(xb - xa - 8, 0.35, 0.35), (xa + xb) / 2 - 3, tierTop(k, (xa + xb) / 2) - 0.2, s * (tierHW(k, (xa + xb) / 2) - 0.3));
+    B.add(H, loft(secs, { unit: 40 }));
+    for (let x = xa + 2; x < xb - 6; x += 0.55) for (const s of [-1, 1]) if (rng() < 0.55) B.add(MAT.window, UB, x, exoDeck(x) + 3.4 * k + 1.7, s * (tierHW(k, x) + 0.02), 0, 0, 0, 0.26, 0.16, 0.04);
   });
 
   // The command citadel: low, wide and armoured, with sloped faces and a narrow glass slit
   const citBase = x => exoDeck(x) + 10.2;
   B.add(H, loft([{ x: -70, w: 8, h: 1.6, y: citBase(-70) + 1.2, c: 1.4 }, { x: -67, w: 10.5, h: 2.6, y: citBase(-67) + 2.2, c: 2.2 },
-    { x: -52, w: 10, h: 2.6, y: citBase(-52) + 2.2, c: 2.2 }, { x: -47, w: 6.5, h: 1.4, y: citBase(-47) + 1.4, c: 1.0 }], { unit: 20 }));
+    { x: -52, w: 10, h: 2.6, y: citBase(-52) + 2.2, c: 2.2 }, { x: -47, w: 6.5, h: 1.4, y: citBase(-47) + 1.4, c: 1.0 }], { unit: 40 }));
   const citTop = citBase(-60) + 4.8;
   B.add(MAT.glass, box(2.0, 0.12, 12.2), -49.6, citBase(-50) + 3.72, 0, 0, 0, -0.36);
-  for (let x = -66; x < -53; x += 1.2) for (const s of [-1, 1]) if (rng() < 0.7) B.add(MAT.window, box(0.6, 0.35, 0.08), x, citBase(x) + 2.2, s * 10.53);
-  B.add(D, new THREE.SphereGeometry(2.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), -60, citTop - 0.2, -5.5);   // sensor dome, port only
-  B.add(D, cyl(1.2, 1.2, 0.6, 14), -60, citTop - 0.1, -5.5);
+  for (let x = -66; x < -53; x += 0.5) for (const s of [-1, 1]) if (rng() < 0.7) B.add(MAT.window, UB, x, citBase(x) + 2.2, s * 10.52, 0, 0, 0, 0.24, 0.16, 0.04);
+  B.add(H, new THREE.SphereGeometry(2.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), -60, citTop - 0.2, -5.5);   // sensor dome, port only
   B.add(D, cyl(0.3, 0.3, 2.6, 8), -57, citTop + 1.1, 6.2);                                                   // tilted array, starboard
-  B.add(D, box(4.6, 3.2, 0.25), -57, citTop + 3.6, 6.2, -0.35, 0.45, 0);
+  B.add(H, box(4.6, 3.2, 0.25), -57, citTop + 3.6, 6.2, -0.35, 0.45, 0);
   for (let k = 0; k < 5; k++) B.add(D, box(4.4, 0.12, 0.35), -57, citTop + 2.3 + k * 0.62, 6.0, -0.35, 0.45, 0);
-  B.add(D, cyl(0.24, 0.42, 13, 8), -64, citTop + 6.3, 1.8);                                                   // mast, off centre
-  for (const [y, l] of [[9, 6], [11, 4], [12.4, 2.4]]) B.add(D, box(0.22, 0.22, l), -64, citTop + y, 1.8);
-  B.add(D, new THREE.SphereGeometry(1.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), -64.6, citTop + 7, 1.8, 0, 0, 1.3); // small dish
+  B.add(H, cyl(0.24, 0.42, 13, 8), -64, citTop + 6.3, 1.8);                                                   // mast, off centre
+  for (const [y, l] of [[9, 6], [11, 4], [12.4, 2.4]]) B.add(H, box(0.22, 0.22, l), -64, citTop + y, 1.8);
   B.add(MAT.redLight, new THREE.SphereGeometry(0.35, 8, 6), -64, citTop + 12.9, 1.8);
-  B.add(D, box(3.2, 1.6, 4.4), -66.5, citTop + 0.4, -1.5);
+  avoid.push({ x: -58, z: 0, r: 4 }, { x: -60, z: -5.5, r: 3 }, { x: -57, z: 6.2, r: 3 }, { x: -64, z: 1.8, r: 1.5 });
   poi('Command citadel', 'Low and armoured, not a tall tower: the bridge looks out through one narrow glass slit. A sensor dome on the port side, a tilted array on the starboard, a mast set off centre.', V3(-58, citTop, 0), V3(30, 14, 28));
 
-  // Heavy guns: four single-barrel ship-killers on raised barbettes, staggered port and starboard
-  for (const [x, s] of [[-24, 1], [6, 1], [-28, -1], [2, -1]]) {
-    const w = exoW(x), h = exoH(x), z = s * 0.5 * w, yP = h * exoTopF(0.36) + 0.6, yb = h * exoTopF(0.64) - 0.6;
-    B.add(H, loft([{ x: x - 6, w: 5.4, h: (yP - yb) / 2, y: (yP + yb) / 2, z, c: 1.4 }, { x: x + 6, w: 5.4, h: (yP - yb) / 2, y: (yP + yb) / 2, z, c: 1.4 }], { unit: 20 }));
-    B.add(D, box(10, 0.4, 0.5), x, yP - 0.5, z + s * 5.3);
-    addTurret(ship, turrets, makeTurret('heavy', MX, s > 0 ? -Math.PI / 2 : Math.PI / 2, 2.4, 0.6), x, yP, z);
-    avoid.push({ x, z, r: 7.5 });
-    if (x === -24) poi('Heavy gun', 'One of four single-barrel heavy guns: slow, armour-piercing, the guns that break other capital ships. Each sits on its own raised barbette and swings round to follow you.', V3(x, yP + 2, z), V3(20, 10, 24));
+  // Ultra-heavy guns. Foredeck: two triple turrets on tall barbettes, the after one firing over the other
+  for (const [x, lift] of [[30, 4.4], [56, 1.2]]) {
+    const y = exoDeck(x) + lift;
+    B.add(H, cyl(9, 10.5, lift + 5, 32), x, y - (lift + 5) / 2, 0);
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; B.add(H2, UB, x + Math.cos(a) * 10.3, y - 1.6, Math.sin(a) * 10.3, 0, -a, 0, 0.8, 2.4, 1.6); }
+    addTurret(ship, turrets, makeTurret('ultra3', MX, 0, 2.5, 0.55), x, y, 0);
+    avoid.push({ x, z: 0, r: 12 });
   }
-  // Flank batteries: twin cannons in a row along each flank edge, on pedestals that overhang it
-  for (const s of [-1, 1]) for (const x of [-46, -32, -18, -4, 10, 24, 38]) {
-    if (s < 0 && x === 10) continue; // lost in battle: see the crater
-    const w = exoW(x), h = exoH(x), z = s * (w - 2.4), yP = h * 0.32 + 0.6, yb = h * 0.12 - 1.6;
-    const ry = s * EXO_EDGE;
-    B.add(H, loft([{ x: -4, w: 3.9, h: (yP - yb) / 2, y: (yP + yb) / 2, c: 1.0 }, { x: 4, w: 3.9, h: (yP - yb) / 2, y: (yP + yb) / 2, c: 1.0 }], { unit: 20 }), x, 0, z, 0, ry, 0);
-    B.add(D, box(3, 2.4, 2.4), x - 1, yb - 0.8, z, 0, ry, 0);  // ammunition hoist under the pedestal
-    addTurret(ship, turrets, makeTurret('twin', MX, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.95, 0.8), x, yP, z);
-    avoid.push({ x, z, r: 5.5 });
-    if (s > 0 && x === 24) poi('Flank battery', 'Twin cannons in a row down each flank edge: the broadside. They hang out over the edge on their pedestals so they can fire down as well as across.', V3(x, yP + 1.5, z), V3(12, 8, 22));
+  poi('Foredeck guns', 'Two ultra-heavy triple turrets on the foredeck, each barrel thirty metres of gun. The after turret sits higher and fires over the forward one. They turn to follow you.', V3(30, exoDeck(30) + 9, 0), V3(30, 16, 34));
+  // Flank edges: three ultra-heavy twins on pedestals that hang out over the edge; the fourth was lost
+  for (const [x, s] of [[-34, 1], [4, 1], [-16, -1]]) {
+    const w = exoW(x), h = exoH(x), z = s * (w - 4), yP = h * 0.32 + 1.2, yb = h * 0.12 - 2.6, ry = s * EXO_EDGE;
+    B.add(H, loft([{ x: -7, w: 6.2, h: (yP - yb) / 2, y: (yP + yb) / 2, c: 1.6 }, { x: 7, w: 6.2, h: (yP - yb) / 2, y: (yP + yb) / 2, c: 1.6 }], { unit: 40 }), x, 0, z, 0, ry, 0);
+    B.add(H2, box(5, 3.4, 4), x - 1, yb - 1.4, z, 0, ry, 0);  // ammunition hoist under the pedestal
+    addTurret(ship, turrets, makeTurret('ultra2', MX, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.9, 0.7), x, yP, z);
+    avoid.push({ x, z, r: 9 });
+    if (x === 4) poi('Flank gun', 'An ultra-heavy twin on the flank edge, on a pedestal that hangs out over it so it can fire down as well as across. Three of them; the fourth was blown off.', V3(x, yP + 3, z), V3(18, 12, 30));
   }
-  // Flak: squat triple turrets on the tiers and under the keel
-  for (const [x, y, z] of [[2, tierTop(1, 2), 0], [46, tierTop(0, 46), 0], [-34, tierTop(2, -34), 3.2]]) {
-    addTurret(ship, turrets, makeTurret('triple', MX, 0, Math.PI, 1.3), x, y, z);
-    avoid.push({ x, z, r: 5 });
-  }
-  poi('Flak turret', 'Squat triple turrets with short, fast barrels, on the tiers and under the keel. They do not fight ships: they fill the sky around the Exodus against fighters and missiles.', V3(2, tierTop(1, 2) + 1.5, 0), V3(14, 9, 16));
+  // The keel: a blade down the underside carrying one more ultra-heavy twin
   const keelY = x => -0.6 * exoH(x);
-  B.add(D, loft([{ x: -62, w: 1.6, h: 1.2, y: keelY(-62) - 0.8, c: 0.5 }, { x: -50, w: 3, h: 2.4, y: keelY(-50) - 2.0, c: 1 }, { x: 40, w: 2.6, h: 2.4, y: keelY(40) - 2, c: 1 }, { x: 72, w: 0.5, h: 0.5, y: keelY(72) - 0.2, c: 0.2 }]));
-  for (const x of [-42, -8, 26]) {
-    B.add(D, box(7, 1.4, 6.6), x, keelY(x) - 4.0, 0);
-    addTurret(ship, turrets, makeTurret('triple', MX, 0, Math.PI, 1.3), x, keelY(x) - 4.6, 0, Math.PI);
-  }
-  poi('Keel guns', 'A keel down the underside with its own flak turrets, so nothing comes at the Exodus from below unanswered.', V3(-8, keelY(-8) - 6, 0), V3(16, -12, 24));
+  B.add(H, loft([{ x: -62, w: 1.6, h: 1.2, y: keelY(-62) - 0.8, c: 0.5 }, { x: -50, w: 3, h: 2.4, y: keelY(-50) - 2.0, c: 1 }, { x: 40, w: 2.6, h: 2.4, y: keelY(40) - 2, c: 1 }, { x: 72, w: 0.5, h: 0.5, y: keelY(72) - 0.2, c: 0.2 }], { unit: 40 }));
+  B.add(H, loft([{ x: -18, w: 6, h: 2, y: keelY(-10) - 3.8, c: 1 }, { x: -2, w: 6, h: 2, y: keelY(-10) - 3.8, c: 1 }], { unit: 40 }));
+  addTurret(ship, turrets, makeTurret('ultra2', MX, 0, Math.PI, 0.9), -10, keelY(-10) - 5.6, 0, Math.PI);
+  avoid.push({ x: -10, z: 0, r: 9 });
+  poi('Keel gun', 'One more ultra-heavy twin under the keel, so nothing comes at the Exodus from below unanswered.', V3(-10, keelY(-10) - 8, 0), V3(22, -16, 30));
 
-  // Fighter bays: one small hangar low on each side, lit inside, a fighter at the door
-  const fighter = (x, y, z, ry) => {
+  // Fighter bays: a hangar blister low on each side, lit inside, a fighter at the door
+  const fighter = (x, y, z, ry, k = 0.5) => {
     const c = Math.cos(ry), s = Math.sin(ry);
-    const F = (mat, geo, lx, ly, lz) => B.add(mat, geo, x + lx * c + lz * s, y + ly, z - lx * s + lz * c, 0, ry, 0);
+    const F = (mat, geo, lx, ly, lz) => B.add(mat, geo, x + (lx * c + lz * s) * k, y + ly * k, z + (-lx * s + lz * c) * k, 0, ry, 0, k, k, k);
     F(H, loft([{ x: -2.4, w: 0.75, h: 0.55, c: 0.25 }, { x: 0.6, w: 0.85, h: 0.6, c: 0.25 }, { x: 2.8, w: 0.12, h: 0.18, c: 0.05 }], { unit: 6 }), 0, 0, 0);
     F(D, box(2, 0.12, 4.6), -0.9, 0, 0);
-    for (const k of [-1, 1]) F(D, box(1.6, 1.1, 0.15), -1, 0.3, k * 2.3);
+    for (const q of [-1, 1]) F(D, box(1.6, 1.1, 0.15), -1, 0.3, q * 2.3);
     F(MAT.glass, box(0.9, 0.3, 0.6), 0.8, 0.6, 0);
     F(MAT.engineCore, box(0.12, 0.4, 0.6), -2.46, 0, 0);
   };
   for (const s of [-1, 1]) {
     const xc = -16, P = exoBot(xc, 0.84, s), zS = Math.abs(P.z), ry = s * EXO_EDGE * 0.84;
     const at = (lx, ly, lz) => [xc + lx * Math.cos(ry) + s * lz * Math.sin(ry), P.y + ly, s * zS + s * lz * Math.cos(ry) - lx * Math.sin(ry)];
-    // a hangar blister on the hull side, open to space: the inside is seen through its mouth
     B.add(MAT.bay, box(16, 4.4, 6), ...at(0, 0, 3.2), 0, ry, 0);
-    for (const ly of [2.65, -2.65]) B.add(D, box(17.6, 0.9, 7), ...at(0, ly, 3.0), 0, ry, 0);
-    for (const lx of [-8.5, 8.5]) B.add(D, box(0.9, 6.2, 7), ...at(lx, 0, 3.0), 0, ry, 0);
+    for (const ly of [2.65, -2.65]) B.add(H, box(17.6, 0.9, 7), ...at(0, ly, 3.0), 0, ry, 0);
+    for (const lx of [-8.5, 8.5]) B.add(H, box(0.9, 6.2, 7), ...at(lx, 0, 3.0), 0, ry, 0);
     B.add(H, loft([{ x: -9, w: 3.4, h: 0.6, c: 0.3 }, { x: 9, w: 3.4, h: 0.6, c: 0.3 }], { unit: 20 }), ...at(0, -3.4, 2.6), 0.5 * s, ry, 0);
-    for (let lx = -6; lx <= 6; lx += 3) B.add(D, box(0.5, 4.2, 0.6), ...at(lx, 0, 0.5), 0, ry, 0);      // ribs on the back wall
-    for (let lx = -7; lx <= 7; lx += 2) B.add(MAT.window, box(0.5, 0.12, 0.3), ...at(lx, 2.0, 3.4), 0, ry, 0);
-    for (let lx = -7; lx <= 7; lx += 3.5) B.add(MAT.window, box(0.3, 0.08, 0.3), ...at(lx, -2.12, 5.4), 0, ry, 0);
+    for (let lx = -6; lx <= 6; lx += 1.5) B.add(D, box(0.3, 4.2, 0.5), ...at(lx, 0, 0.5), 0, ry, 0);
+    for (let lx = -7; lx <= 7; lx += 1) B.add(MAT.window, box(0.3, 0.08, 0.2), ...at(lx, 2.05, 3.4), 0, ry, 0);
     B.add(MAT.redLight, box(0.3, 0.3, 0.3), ...at(-8.5, -3.2, 6.6), 0, ry, 0);
     B.add(MAT.greenLight, box(0.3, 0.3, 0.3), ...at(8.5, -3.2, 6.6), 0, ry, 0);
-    const [fx, fy, fz] = at(-3, -1.4, 3.6); fighter(fx, fy, fz, ry);
-    const [gx, gy, gz] = at(4, -2.5, 13); fighter(gx, gy, gz, ry + 0.15);
+    const [fx, fy, fz] = at(-3, -1.6, 3.6); fighter(fx, fy, fz, ry);
+    const [gx, gy, gz] = at(3, -2.5, 12); fighter(gx, gy, gz, ry + 0.15);
+    avoid.push({ x: xc, z: s * zS, r: 10 });
     if (s > 0) poi('Fighter bay', 'A small hangar low on each side for the Exodus\' fighters: one parked in the door, one coming home.', V3(xc, P.y, s * (zS + 4)), V3(6, -3, 26));
   }
 
   // Engines: three main bells and four smaller ones, white-hot
-  B.add(D, loft([{ x: -78, w: 33, h: 17 }, { x: -71, w: 36, h: 19.5 }], { pts: EXO_PTS, unit: 12 }));
+  B.add(H, loft([{ x: -78, w: 33, h: 17 }, { x: -71, w: 36, h: 19.5 }], { pts: EXO_PTS, unit: 40 }));
   const bell = latheX([[0.5, 0], [4.2, 0], [4.6, -1.5], [5.6, -6], [6.4, -9.5], [6.0, -9.8], [5.0, -6.2], [3.8, -1.2], [0.5, -0.8]], 28);
   const engines = [];
   for (const [y, z, k] of [[0, 0, 1.2], [-1, 17, 1.2], [-1, -17, 1.2], [0, 29, 0.56], [0, -29, 0.56], [9, 8.5, 0.56], [9, -8.5, 0.56]]) {
@@ -661,127 +626,77 @@ function buildExodus() {
     B.add(MAT.engineCore, cyl(4.8 * k, 4.8 * k, 0.3, 24), -77 - 7 * k, y, z, 0, 0, Math.PI / 2);
     engines.push([-80 - 10 * k, y, z, k]);
   }
-  for (let i = 0; i < 18; i++) B.add(D, box(rr(2, 5), rr(0.8, 2.5), rr(1, 3)), -79, rr(-12, 12), rr(-30, 30));
   poi('Engines', 'Three main drive bells and four smaller ones for manoeuvring, burning white-hot.', V3(-82, 0, 0), V3(-36, 12, 36));
 
-  // The flank edges: a band of pipes, windows and running lights down each side
-  for (const s of [-1, 1]) {
-    for (let x = -66; x < 112; x += 8) {
-      const xm = x + 4; if (!clear(xm, s * exoW(xm), 1)) continue;
-      const ry = s * EXO_EDGE, h = exoH(xm), w = exoW(xm);
-      for (const [yf, r] of [[0.09, 0.32], [-0.015, 0.22]]) B.add(D, cyl(r, r, 8.2, 8), xm, h * yf, s * (w + 0.3), 0, ry, Math.PI / 2);
-      for (let k = -3; k <= 3; k += 3) B.add(D, box(0.5, h * 0.17, 0.7), xm + k, h * 0.035, s * (exoW(xm + k) + 0.2), 0, ry, 0);
-    }
-    for (let x = -66; x < 104; x += 1.6) if (rng() < 0.55 && clear(x, s * exoW(x), 1)) B.add(MAT.window, box(0.6, 0.35, 0.1), x, exoH(x) * 0.035, s * (exoW(x) + 0.04), 0, s * EXO_EDGE, 0);
-    B.add(s > 0 ? MAT.greenLight : MAT.redLight, new THREE.SphereGeometry(0.6, 10, 8), -70, 0, s * (exoW(-70) + 0.6));
-  }
+  // Battle damage: where the fourth flank gun stood, a scorched crater with torn plating and bare ribs
+  const C = exoTop(22, 0.8, -1);
+  pl(MAT.burnt, cyl(6, 5, 0.5, 18), C, 0, 0.05, 0);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2 + rr(-0.2, 0.2); pl(H, box(rr(1.5, 3.5), 0.25, rr(1, 2.2)), C, Math.cos(a) * 6.3, 0.3 + rr(0, 0.8), Math.sin(a) * 6.3, a, rr(-0.6, 0.6)); }
+  for (let k = 0; k < 4; k++) pl(D, box(11, 0.35, 0.35), C, 0, 0.35, (k - 1.5) * 2.2, 0.25 * (k - 1.5));
+  avoid.push({ x: C.x, z: C.z, r: 8 });
+  poi('Battle damage', 'The fourth flank gun was blown off here and never replaced: a scorched crater with torn plating and bare ribs.', V3(C.x, C.y, C.z), V3(14, 16, -24));
 
-  // Greebles, all over and all with a job: pipes, vents, tanks, antennae, hatches, radiators
-  const G = {
-    vent(P, sc) { const l = rr(2.5, 6) * sc, d = rr(1.6, 3) * sc; pl(D, box(l, 0.5, d), P, 0, 0.25, 0); for (let k = 0; k < 4; k++) pl(D, box(l * 0.9, 0.22, 0.16), P, 0, 0.6, -d / 2 + 0.3 + k * (d - 0.6) / 3); },
-    tank(P, sc) {
-      const l = rr(3, 8) * sc, r = rr(0.6, 1.2) * sc, n = rng() < 0.5 ? 1 : 2;
-      for (let k = 0; k < n; k++) { const lz = (k - (n - 1) / 2) * r * 2.4; pl(D, new THREE.CapsuleGeometry(r, l, 4, 12), P, 0, r + 0.25, lz, 0, Math.PI / 2); }
-      for (const lx of [-l * 0.3, l * 0.3]) pl(H, box(0.5, r * 0.9, r * 2.6 * n), P, lx, r * 0.45, 0);
-    },
-    pipes(P, sc) {
-      const l = rr(6, 18) * sc, n = 1 + Math.floor(rng() * 3);
-      for (let k = 0; k < n; k++) { const r = rr(0.18, 0.4); pl(D, cyl(r, r, l, 8), P, 0, 0.55 + r, k * 0.9, 0, Math.PI / 2); }
-      for (let b = -l / 2 + 1; b < l / 2; b += 3) pl(H, box(0.4, 0.6, n * 0.9 + 0.3), P, b, 0.3, (n - 1) * 0.45);
-    },
-    hatch(P, sc) { const s = rr(1.6, 3) * sc; pl(PT, box(s, 0.18, s), P, 0, 0.09, 0); pl(D, box(s * 0.5, 0.22, 0.22), P, 0, 0.25, s * 0.25); },
-    radiator(P, sc) {
-      const n = 5 + Math.floor(rng() * 6), hgt = rr(1.2, 2.4) * sc, l = rr(2.5, 4.5) * sc;
-      pl(D, box(l, 0.4, n * 0.55), P, 0, 0.2, 0);
-      for (let k = 0; k < n; k++) pl(D, box(l * 0.95, hgt, 0.1), P, 0, 0.4 + hgt / 2, -n * 0.275 + 0.27 + k * 0.55);
-    },
-    block(P, sc) { let y = 0; for (let k = 0; k < 1 + Math.floor(rng() * 3); k++) { const hh = rr(0.4, 1.3) * sc; pl(rng() < 0.6 ? D : H, box(rr(1.5, 5) * sc, hh, rr(1.2, 4) * sc), P, rr(-0.5, 0.5), y + hh / 2, rr(-0.4, 0.4)); y += hh; } },
-    antenna(P, sc) {
-      const hgt = rr(4, 10) * sc; pl(D, cyl(0.12, 0.2, hgt, 6), P, 0, hgt / 2, 0);
-      for (let k = 0; k < 2; k++) pl(D, box(0.1, 0.1, rr(1.5, 3)), P, 0, hgt * rr(0.5, 0.95), 0);
-      if (rng() < 0.4) pl(D, new THREE.SphereGeometry(1.0, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), P, 0.7, hgt * 0.55, 0, 0, -1.2);
-    },
-  };
-  const deckKinds = ['vent', 'vent', 'tank', 'pipes', 'pipes', 'hatch', 'radiator', 'block', 'block'];
-  for (let i = 0; i < 520; i++) {
-    const x = rr(-64, 104), s = rng() < 0.5 ? -1 : 1, f = rr(0.32, 0.95), w = exoW(x);
-    if (w < 5 || !clear(x, s * f * w, 2.5)) continue;
-    if (f > 0.85 && w * (1 - f) < 2) continue;
-    G[deckKinds[Math.floor(rng() * deckKinds.length)]](exoTop(x, f, s), clamp(w / 28, 0.45, 1));
-  }
-  for (let i = 0; i < 200; i++) {
-    const x = rr(-66, 80), s = rng() < 0.5 ? -1 : 1, f = rr(0.22, 0.92), w = exoW(x);
-    if (w < 6 || (x > -27 && x < -5 && f > 0.62)) continue;
-    G[['radiator', 'tank', 'pipes', 'block', 'vent'][Math.floor(rng() * 5)]](exoBot(x, f, s), clamp(w / 28, 0.45, 1));
-  }
-  TIERS.forEach(([xa, xb], k) => {
-    for (let i = 0; i < 34; i++) {
-      const x = rr(xa + 3, xb - 7), hw = tierHW(k, x), z = rr(-hw + 1.2, hw - 1.2);
-      if (!clear(x, z, 2) || (x < -46)) continue;
-      G[['vent', 'antenna', 'radiator', 'block', 'block', 'tank'][Math.floor(rng() * 6)]]({ x, y: tierTop(k, x), z, th: 0 }, 0.8);
-    }
-  });
-  poi('Greebling', 'Every piece has a job: radiator fins shed heat, pipes and tanks carry coolant and fuel, vents and hatches let the crew work the hull.', V3(30, exoTop(30, 0.5, -1).y, -10), V3(-6, 13, -22));
-  // Replacement plates, bolted on where the old ones were lost
-  for (let i = 0; i < 36; i++) {
-    const x = rr(-60, 96), s = rng() < 0.5 ? -1 : 1, f = rr(0.33, 0.9), w = exoW(x);
-    if (w < 6 || !clear(x, s * f * w, 3)) continue;
-    pl(PT, box(rr(3, 7), 0.22, rr(2, 5)), exoTop(x, f, s), 0, 0.1, 0, rr(-0.06, 0.06));
-  }
-  // Battle damage: where a port turret used to be, a scorched crater with torn plating and bare ribs
-  const C = exoTop(10, 0.8, -1);
-  pl(MAT.burnt, cyl(4.6, 3.8, 0.5, 16), C, 0, 0.05, 0);
-  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2 + rr(-0.2, 0.2); pl(D, box(rr(1.5, 3), 0.22, rr(1, 2)), C, Math.cos(a) * 4.9, 0.3 + rr(0, 0.6), Math.sin(a) * 4.9, a, rr(-0.6, 0.6)); }
-  for (let k = 0; k < 3; k++) pl(D, box(8.5, 0.35, 0.35), C, 0, 0.35, (k - 1) * 2.2, 0.25 * (k - 1));
-  pl(PT, box(6, 0.3, 4), exoTop(19, 0.78, -1), 0, 0.15, 0, 0.1);
-  poi('Battle damage', 'A port turret was blown off here and never replaced: a scorched crater with torn plating and bare ribs. A newer plate has been bolted on beside it.', V3(C.x, C.y, C.z), V3(10, 12, -18));
+  // Procedural greebling, all over: the deck slopes, the underside, the flank edges and the tiers
+  const span = x => exoW(x);
+  greebleField(B, { surf: exoTop, span, x0: -70, x1: 112, f0: 0.3, f1: 0.985, cell: 5, fn: 9, depth: 3, mats: GM, avoid: (x, z) => blocked(x, z, 1) || exoW(x) < 3 });
+  greebleField(B, { surf: exoTop, span, x0: 18, x1: 108, f0: 0, f1: 0.3, cell: 5, fn: 3, depth: 3, mats: GM, avoid: (x, z) => blocked(x, z, 1) || exoW(x) < 3 });
+  greebleField(B, { surf: exoBot, span, x0: -70, x1: 104, f0: 0.06, f1: 0.985, cell: 5, fn: 10, depth: 3, mats: GM, avoid: (x, z) => blocked(x, z, 1) || exoW(x) < 3 || Math.abs(z) < 3.2 });
+  greebleField(B, { surf: (x, f, s) => ({ x, y: exoH(x) * (-0.05 + 0.17 * f), z: s * (exoW(x) + 0.02), th: s * Math.PI / 2 }), span: x => exoH(x) * 0.17,
+    x0: -70, x1: 108, f0: 0, f1: 1, cell: 3, fn: 2, depth: 2, hk: 0.5, mats: GM, avoid: (x, z) => blocked(x, z, 1) });
+  TIERS.forEach(([xa, xb], k) => greebleField(B, { surf: (x, f, s) => (x < -46 && k === 2) ? null : { x, y: tierTop(k, x), z: f * tierHW(k, x), th: 0 }, span: x => tierHW(k, x),
+    x0: xa + 1, x1: xb - 6, f0: -0.9, f1: 0.9, sides: [1], cell: 4, fn: 6, depth: 3, mats: GM, avoid: (x, z) => blocked(x, z, 0.5) || (k < 2 && x < TIERS[k + 1][1] + 1 && Math.abs(z) < tierHW(k + 1, x) + 0.5) }));
+  poi('Greebling', 'Generated panel by panel, all in the hull\'s own tone and set low into it: plates, housings, vents, pipe runs, radiator fins, tanks and lit slits.', V3(40, exoTop(40, 0.6, -1).y, exoTop(40, 0.6, -1).z), V3(-4, 16, -24));
 
   const hull = B.build(); ship.add(hull);
-  // Engine light: white-hot glows and plumes, and a point light washing the hull behind
   ship.userData.glows = [];
   for (const [x, y, z, k] of engines) {
     const a = glowSprite('#eef2ff', 22 * k, 0.85), b = glowSprite('#aab8e0', 46 * k, 0.28);
     a.position.set(x, y, z); b.position.set(x - 6 * k, y, z); ship.add(a, b); ship.userData.glows.push(a, b);
   }
-  const plt = new THREE.PointLight('#dde4ff', 300, 90, 2); plt.position.set(-92, 0, 0); ship.add(plt); ship.userData.engineLight = plt;
+  const plt = new THREE.PointLight('#dde4ff', 300, 90, 2); plt.position.set(-92, 0, 0); ship.add(plt); ship.userData.engineLight = plt; ship.userData.lightBase = 300;
   ship.userData.turrets = turrets; ship.userData.hull = hull;
   ship.userData.info = {
     name: 'EXODUS', cls: 'Battleship · the commander\'s flagship', side: 'us', pois,
-    stats: [['Length', '190 m'], ['Heavy guns', '4 single-barrel'], ['Flank batteries', '13 twin cannons'], ['Flak', '6 triple turrets'], ['Hangars', '2 fighter bays'], ['Drive', '3 main, 4 manoeuvring']],
-    lore: 'A survivor\'s ship: a dagger of dark gunmetal ceramic tiles, patched and scorched. Heavy guns for ships, a battery down each flank edge, flak on the decks and keel, and a bay on each side for its fighters.',
+    stats: [['Length', `${Math.round(190 * W).toLocaleString('en')} m`], ['Foredeck', '2 ultra-heavy triples'], ['Flank edges', '3 ultra-heavy twins'], ['Keel', '1 ultra-heavy twin'], ['Hangars', '2 fighter bays'], ['Drive', '3 main, 4 manoeuvring']],
+    lore: 'A survivor\'s ship: a dagger of plain dark gunmetal, scarred and patched, carrying a handful of ultra-heavy guns and nothing it does not need.',
   };
   return ship;
 }
-
 // ---- The Exegesis ---------------------------------------------------------------------------
-// The Ascendancy flagship: a heavy, angular warship with elegance. A faceted gold hull with hard
-// edges, layered armour plates and deep trenches, a blocky cathedral citadel joined to its towers
-// by flying buttresses, halo rings of runes, broadside batteries in the flank trenches and on the
-// shoulders, ornament all over, and an all-gold figurehead at the bow reaching for the horizon.
-// Its shield hugs the hull, sweeps on from the bow, and cracks where it is hit.
-const EG = [[-104, 24, 18], [-98, 30, 24], [-70, 35, 29], [-30, 36, 30], [10, 32, 27], [50, 23, 19], [90, 13, 11], [120, 6, 6], [140, 1.8, 2.4], [146, 0.4, 0.8]];
+// The Ascendancy flagship: grandiose, heavy and angular, with elegance. A broad, faceted hull of
+// polished gold, wider to port amidships and to starboard aft, in layered armour courses with deep
+// trenches; a blocky cathedral citadel set off centre; a hangar sponson on one flank and a long
+// gallery on the other. Built around ultra-heavy guns: two rotating gold gun drums, six cannons
+// each, on the flanks, two triple turrets on the bow and two twins on the shoulders. Generated
+// greebling all over, and an all-gold figurehead reaching for the horizon. Modelled at 1/W.
+// [x, half width to starboard, half width to port, half height]
+const EG = [[-104, 40, 44, 18], [-98, 52, 54, 24], [-80, 60, 58, 27], [-60, 66, 60, 29], [-30, 62, 70, 30], [0, 60, 64, 28], [20, 56, 52, 26],
+  [50, 42, 46, 20], [90, 24, 30, 11], [120, 12, 14, 6], [140, 3, 3.5, 2.4], [146, 0.6, 0.6, 0.8]];
 function egWH(x) {
   for (let i = 0; i < EG.length - 1; i++) if (x >= EG[i][0] && x <= EG[i + 1][0]) {
-    const k = (x - EG[i][0]) / (EG[i + 1][0] - EG[i][0]);
-    return { w: EG[i][1] + (EG[i + 1][1] - EG[i][1]) * k, h: EG[i][2] + (EG[i + 1][2] - EG[i][2]) * k };
+    const k = (x - EG[i][0]) / (EG[i + 1][0] - EG[i][0]), l = j => EG[i][j] + (EG[i + 1][j] - EG[i][j]) * k;
+    return { w: l(1), wn: l(2), h: l(3) };
   }
-  const e = EG[x < EG[0][0] ? 0 : EG.length - 1]; return { w: e[1], h: e[2] };
+  const e = EG[x < EG[0][0] ? 0 : EG.length - 1]; return { w: e[1], wn: e[2], h: e[3] };
 }
+const egW = (x, s) => { const e = egWH(x); return s > 0 ? e.w : e.wn; };
+const egSec = (x, k = 1) => { const e = egWH(x); return { x, w: e.w * k, wn: e.wn * k, h: e.h * k }; };
 const EG_PTS = [[1, -0.25], [1, 0.25], [0.78, 0.6], [0.4, 0.9], [-0.4, 0.9], [-0.78, 0.6], [-1, 0.25], [-1, -0.25], [-0.78, -0.6], [-0.4, -0.9], [0.4, -0.9], [0.78, -0.6]];
 const EG_UP = [[1, 0.27], [0.78, 0.6], [0.4, 0.9], [-0.4, 0.9], [-0.78, 0.6], [-1, 0.27]];
 const EG_DN = [[-1, -0.27], [-0.78, -0.6], [-0.4, -0.9], [0.4, -0.9], [0.78, -0.6], [1, -0.27]];
-const EG_SPINE = [[0.44, 0.88], [0.3, 0.98], [-0.3, 0.98], [-0.44, 0.88]];
+const EG_SPINE = [[0.26, 0.9], [0.18, 0.98], [-0.18, 0.98], [-0.26, 0.9]];
 const COURSES = [[-103, -76], [-74, -50], [-48, -22], [-20, 6], [8, 34], [36, 62], [64, 90], [92, 116], [118, 140]];
 const CORE = 0.86; // the trench floor, as a fraction of the plates
 function courseP(x) { for (const [a, b] of COURSES) if (x >= a && x <= b) return 1 + 0.06 * (x - a) / (b - a); return null; }
 const egTopF = f => f <= 0.4 ? 0.9 : f <= 0.78 ? 0.9 - (f - 0.4) / 0.38 * 0.3 : 0.6 - (f - 0.78) / 0.22 * 0.33;
 const egSpine = x => 1.08 * 0.98 * egWH(x).h;
 function egTop(x, f, s) {
-  const { w, h } = egWH(x), P = courseP(x) ?? 1.03;
+  const { h } = egWH(x), w = egW(x, s), P = courseP(x) ?? 1.03;
   const a = f <= 0.4 ? 0 : f <= 0.78 ? Math.atan(0.3 * h / (0.38 * w)) : Math.atan(0.33 * h / (0.22 * w));
   return { x, y: P * h * egTopF(f), z: s * P * f * w, th: s * a };
 }
 const egXs = (a, b) => [a, ...EG.map(e => e[0]).filter(x => x > a && x < b), b];
+const DRUMS = [[-30, -1], [-56, 1]]; // [x, side]: port amidships, starboard aft
 function buildFigurehead() {
   // She stands on the bow and leans out over it, one arm raised and reaching ahead along the line of
   // her body, the other swept back. Her body is built upright facing +x, then leaned forward; her
@@ -812,179 +727,190 @@ function buildFigurehead() {
   g.add(R.build());
   return g;
 }
+// A rotating gun drum: a faceted gold cylinder turning about its own axis, six ultra-heavy cannons
+// round it. Each cannon can recoil on its own when the drum fires.
+function buildDrum() {
+  const g = new THREE.Group(), barrels = [];
+  const B = new Builder(), GP = MAT.goldPlain, GD = MAT.goldDark, CR = MAT.crimson, G = MAT.gold;
+  B.add(G, latheX([[0.5, -17], [8, -17], [10, -14.5], [10, 14.5], [8.4, 17], [0.5, 17]], 12));
+  for (const x of [-12, 0, 12]) B.add(x ? CR : GP, latheX([[10.1, x - 0.8], [10.4, x - 0.5], [10.4, x + 0.5], [10.1, x + 0.8]], 12));
+  B.add(GD, latheX([[0.5, 17], [6, 17], [6, 18.4], [0.5, 18.4]], 12));
+  B.add(CR, latheX([[6, 17.2], [7, 17.2], [7, 18], [6, 18]], 12));
+  for (let k = 0; k < 6; k++) { const a = (k + 0.5) / 6 * Math.PI * 2; B.add(GD, UB, 0, Math.cos(a) * 9.8, Math.sin(a) * 9.8, a, 0, 0, 26, 0.9, 2.2); }
+  g.add(B.build());
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2, arm = new THREE.Group(), bar = new THREE.Group(), C = new Builder();
+    C.add(GD, UB, 10, 0, 0, 0, 0, 0, 12, 3.6, 3.6);                                                   // breech block
+    C.add(GP, cyl(1.25, 1.5, 50, 16), 40, 0, 0, 0, 0, Math.PI / 2);                                   // the barrel
+    for (const x of [20, 28, 52]) C.add(GD, cyl(1.75, 1.75, 1, 16), x, 0, 0, 0, 0, Math.PI / 2);      // jacket bands
+    C.add(CR, cyl(1.9, 1.9, 4, 16), 36, 0, 0, 0, 0, Math.PI / 2);                                     // fume extractor
+    C.add(GP, UB, 66.5, 0, 0, 0, 0, 0, 3.4, 3.4, 3.4); C.add(GD, UB, 66.5, 0, 0, 0, 0, 0, 2.2, 3.8, 0.4); // muzzle brake
+    bar.add(C.build()); arm.add(bar);
+    arm.position.set(0, Math.cos(a) * 11.6, Math.sin(a) * 11.6);
+    g.add(arm); barrels.push(bar);
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  g.userData = { barrels, next: 0, t: 0 };
+  return g;
+}
 function buildExegesis() {
   seed = 202;
   const ship = new THREE.Group(), turrets = [], avoid = [], pois = [];
-  const B = new Builder(), G = MAT.gold, GP = MAT.goldPlain, GD = MAT.goldDark, CR = MAT.crimson, W = MAT.exgWin, pl = placer(B);
+  const B = new Builder(), G = MAT.gold, GP = MAT.goldPlain, GD = MAT.goldDark, CR = MAT.crimson, Wn = MAT.exgWin, pl = placer(B);
   const MG = { dark: GD, head: GP, accent: CR };
-  const clear = (x, z, r) => avoid.every(a => (a.x - x) ** 2 + (a.z - z) ** 2 > (a.r + r) ** 2);
+  const blocked = (x, z, r = 0) => avoid.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < (a.r + r) ** 2);
   const poi = (name, desc, pos, cam) => pois.push({ name, desc, pos, cam });
+  const GG = { base: [G, G, G, GP, GP, GD], dark: GD, accent: CR, light: Wn, dome: true };
 
-  // The core: the trench floor under the plates
-  B.add(GD, loft(EG.map(([x, w, h]) => ({ x, w: w * CORE, h: h * CORE })), { pts: EG_PTS, unit: 16 }));
-  // Layered armour: courses of thick gold plates above and below the flank trench, each a little
-  // proud at its forward edge, a crimson lip along it, a deep gap between courses
+  // The core (the trench floor), then layered armour courses above and below it, each a little proud
+  // at its forward edge with a crimson lip, a deep gap between courses, and a raised spine plate
+  B.add(GD, loft(EG.map(e => egSec(e[0], CORE)), { pts: EG_PTS, unit: 40 }));
   for (const [xa, xb] of COURSES) {
-    const secs = egXs(xa, xb).map(x => { const { w, h } = egWH(x), P = courseP(x); return { x, w: w * P, h: h * P }; });
+    const secs = egXs(xa, xb).map(x => egSec(x, courseP(x)));
     for (const pts of [EG_UP, EG_DN]) {
-      B.add(G, loft(secs, { pts: shellPts(pts, 0.88), shell: true, unit: 24 }));
-      const lip = [xb - 0.7, xb].map(x => { const { w, h } = egWH(x); return { x, w: w * 1.064, h: h * 1.064 }; });
-      B.add(CR, loft(lip, { pts: shellPts(pts, 0.96), shell: true, unit: 8 }));
+      B.add(G, loft(secs, { pts: shellPts(pts, 0.88), shell: true, unit: 60 }));
+      B.add(CR, loft([egSec(xb - 0.7, 1.064), egSec(xb, 1.064)], { pts: shellPts(pts, 0.96), shell: true, unit: 8 }));
     }
   }
-  // A second layer: a raised spine plate down the back
-  B.add(G, loft(egXs(-100, 132).map(x => { const { w, h } = egWH(x); return { x, w: w * 1.08, h: h * 1.08 }; }), { pts: shellPts(EG_SPINE, 0.9), shell: true, unit: 24 }));
-  // The keel: a faceted blade with a crimson line
+  B.add(G, loft(egXs(-100, 132).map(x => egSec(x, 1.08)), { pts: shellPts(EG_SPINE, 0.9), shell: true, unit: 60 }));
   const keelY = x => -0.93 * egWH(x).h;
-  B.add(GD, loft([{ x: -88, w: 1.5, h: 1.5, y: keelY(-88) - 0.8, c: 0.5 }, { x: -70, w: 3.2, h: 5, y: keelY(-70) - 4, c: 1.2 }, { x: 20, w: 3, h: 4.5, y: keelY(20) - 3.6, c: 1.2 }, { x: 70, w: 0.8, h: 1, y: keelY(70) - 0.5, c: 0.3 }], { unit: 16 }));
-  B.add(CR, loft([{ x: -86, w: 0.5, h: 0.4, y: keelY(-86) - 2.2 }, { x: -70, w: 0.8, h: 0.5, y: keelY(-70) - 9 }, { x: 20, w: 0.8, h: 0.5, y: keelY(20) - 8.1 }, { x: 66, w: 0.4, h: 0.3, y: keelY(66) - 1.6 }], { unit: 8 }));
+  B.add(GD, loft([{ x: -88, w: 2, h: 1.5, y: keelY(-88) - 0.8, c: 0.6 }, { x: -70, w: 4.4, h: 5.5, y: keelY(-70) - 4.5, c: 1.4 }, { x: 20, w: 4, h: 5, y: keelY(20) - 4, c: 1.4 }, { x: 74, w: 1, h: 1, y: keelY(74) - 0.5, c: 0.3 }], { unit: 40 }));
+  B.add(CR, loft([{ x: -86, w: 0.6, h: 0.4, y: keelY(-86) - 2.2 }, { x: -70, w: 1, h: 0.5, y: keelY(-70) - 10 }, { x: 20, w: 1, h: 0.5, y: keelY(20) - 9 }, { x: 70, w: 0.5, h: 0.3, y: keelY(70) - 1.6 }], { unit: 8 }));
 
-  // The cathedral citadel: stacked blocks, cornices of gold, crimson panels, columns of lit slits,
-  // a bridge band, a crenellated crown and a beacon. No spikes.
-  const TX = -40, base = egSpine(TX) - 0.4;
-  const LEVELS = [[-56, -24, 14, 6], [-53, -27, 11, 9], [-50, -31, 8.5, 10], [-47, -34, 6.5, 8], [-47, -32, 7.5, 4], [-44, -37, 4.5, 4]];
+  // The cathedral citadel, set to port of the centre line: stacked blocks, gold cornices, crimson
+  // panels, columns of lit slits, a bridge band and a crenellated crown. No spikes.
+  const TX = -40, TZ = -4, base = egSpine(TX) - 0.4;
+  const LEVELS = [[-62, -18, 18, 7], [-58, -22, 14.5, 10], [-54, -27, 11, 11.5], [-50, -31, 8.5, 9], [-50, -29, 9.8, 4.6], [-46, -35, 6, 4.6]];
   let y = base;
   LEVELS.forEach(([xa, xb, zh, ht], i) => {
-    const c = Math.min(1.6, ht * 0.2);
-    B.add(i === 4 ? GD : G, loft([{ x: xa, w: zh, h: ht / 2, y: y + ht / 2, c }, { x: xb, w: zh, h: ht / 2, y: y + ht / 2, c }], { unit: 24 }));
-    B.add(GP, box(xb - xa + 0.6, 0.55, zh * 2 + 0.6), (xa + xb) / 2, y + ht - 0.1, 0);
+    const c = Math.min(1.8, ht * 0.2);
+    B.add(i === 4 ? GD : G, loft([{ x: xa, w: zh, h: ht / 2, y: y + ht / 2, z: TZ, c }, { x: xb, w: zh, h: ht / 2, y: y + ht / 2, z: TZ, c }], { unit: 60 }));
+    B.add(GP, box(xb - xa + 0.6, 0.55, zh * 2 + 0.6), (xa + xb) / 2, y + ht - 0.1, TZ);
     if (i >= 1 && i <= 3) {
-      for (let x = xa + 2; x < xb - 1; x += 2.2) for (const s of [-1, 1]) {
-        B.add(CR, box(1.3, ht * 0.72, 0.1), x, y + ht / 2, s * (zh + 0.02));
-        B.add(W, box(0.45, ht * 0.56, 0.12), x, y + ht / 2, s * (zh + 0.03));
-      }
-      for (let z = -zh + 1.6; z < zh - 1; z += 2.2) { B.add(CR, box(0.1, ht * 0.72, 1.3), xb + 0.02, y + ht / 2, z); B.add(W, box(0.12, ht * 0.56, 0.45), xb + 0.03, y + ht / 2, z); }
+      for (let x = xa + 1.5; x < xb - 1; x += 1.6) for (const s of [-1, 1]) { B.add(CR, UB, x, y + ht / 2, TZ + s * (zh + 0.02), 0, 0, 0, 0.9, ht * 0.74, 0.06); B.add(Wn, UB, x, y + ht / 2, TZ + s * (zh + 0.03), 0, 0, 0, 0.28, ht * 0.6, 0.06); }
+      for (let z = -zh + 1.4; z < zh - 1; z += 1.6) { B.add(CR, UB, xb + 0.02, y + ht / 2, TZ + z, 0, 0, 0, 0.06, ht * 0.74, 0.9); B.add(Wn, UB, xb + 0.03, y + ht / 2, TZ + z, 0, 0, 0, 0.06, ht * 0.6, 0.28); }
     }
-    if (i === 4) B.add(MAT.glass, box(0.3, 1.5, zh * 2 - 1.4), xb + 0.05, y + ht / 2, 0);
+    if (i === 4) B.add(MAT.glass, box(0.3, 1.8, zh * 2 - 1.6), xb + 0.05, y + ht / 2, TZ);
     y += ht;
   });
-  for (let x = -44; x <= -37; x += 1.75) for (const s of [-1, 1]) B.add(GP, box(1.1, 1.4, 1.1), x, y + 0.7, s * 4.2);
-  for (let z = -2.8; z <= 2.8; z += 1.4) for (const x of [-44, -37]) B.add(GP, box(1.1, 1.4, 1.1), x, y + 0.7, z);
-  B.add(GD, box(4, 1.2, 4), -40.5, y + 0.6, 0);
-  B.add(MAT.goldGlow, box(1.8, 1.8, 1.8), -40.5, y + 2.1, 0);
-  const towerTop = y + 3;
-  B.add(GD, box(5, 6, 3), -42, base + 18, 10.2); B.add(W, box(3.6, 0.4, 0.1), -42, base + 19.5, 11.75);   // starboard comms block
-  B.add(GP, box(0.3, 6, 7), -46, base + 24, -9.2, 0.3, 0, 0);                                               // port array
-  for (let k = 0; k < 4; k++) B.add(GD, box(0.4, 0.4, 6.4), -45.8, base + 21.8 + k * 1.4, -9.0 - k * 0.42, 0.3, 0, 0);
-  poi('Cathedral citadel', 'The command citadel: blocks stacked up toward a crenellated crown, gold cornices, crimson panels, columns of lit windows, and the bridge band near the top. A comms block on one side, an array on the other.', V3(-40, base + 24, 0), V3(56, 12, 64));
+  for (let x = -46; x <= -35; x += 1.375) for (const s of [-1, 1]) B.add(GP, box(1.1, 1.4, 1.1), x, y + 0.7, TZ + s * 5.6);
+  for (let z = -4.2; z <= 4.2; z += 1.4) for (const x of [-46, -35]) B.add(GP, box(1.1, 1.4, 1.1), x, y + 0.7, TZ + z);
+  B.add(GD, box(4, 1.2, 4), -40.5, y + 0.6, TZ); B.add(MAT.goldGlow, box(1.8, 1.8, 1.8), -40.5, y + 2.1, TZ);
+  B.add(GD, box(6, 7, 3.5), -42, base + 20, TZ + 16.2); B.add(Wn, box(4.4, 0.4, 0.1), -42, base + 21.5, TZ + 18);  // comms block, starboard
+  avoid.push({ x: -40, z: TZ, r: 24 });
+  poi('Cathedral citadel', 'The command citadel, set off the centre line: blocks stacked up toward a crenellated crown, gold cornices, crimson panels, columns of lit windows, and the bridge band near the top.', V3(-40, base + 26, TZ), V3(64, 14, 74));
   // Flanking towers, each different, joined to the citadel by flying buttresses
   const sideTower = (x, z, levels, w0) => {
-    let yy = egWH(x).h * 0.93 - 0.6, ww = w0;
+    const s = Math.sign(z); let yy = egTop(x, Math.abs(z) / egW(x, s), s).y - 0.6, ww = w0;
     for (let k = 0; k < levels; k++) {
-      const ht = 5 - k * 0.5;
-      B.add(G, loft([{ x: x - ww, w: ww, h: ht / 2, y: yy + ht / 2, z, c: 0.8 }, { x: x + ww, w: ww, h: ht / 2, y: yy + ht / 2, z, c: 0.8 }], { unit: 24 }));
+      const ht = 5.5 - k * 0.5;
+      B.add(G, loft([{ x: x - ww, w: ww, h: ht / 2, y: yy + ht / 2, z, c: 0.8 }, { x: x + ww, w: ww, h: ht / 2, y: yy + ht / 2, z, c: 0.8 }], { unit: 60 }));
       B.add(GP, box(ww * 2 + 0.5, 0.45, ww * 2 + 0.5), x, yy + ht - 0.1, z);
-      for (const s of [-1, 1]) B.add(W, box(0.4, ht * 0.5, 0.1), x, yy + ht / 2, z + s * (ww + 0.03));
+      for (let q = -ww + 1; q < ww - 0.5; q += 1.2) for (const t of [-1, 1]) B.add(Wn, UB, x + q, yy + ht / 2, z + t * (ww + 0.03), 0, 0, 0, 0.25, ht * 0.5, 0.05);
       yy += ht; ww *= 0.78;
     }
-    B.add(W, box(1, 1, 1), x, yy + 0.5, z);
+    B.add(Wn, box(1, 1, 1), x, yy + 0.5, z);
     avoid.push({ x, z, r: w0 + 2 });
     return V3(x, yy - 1, z);
   };
-  for (const [x, z, lv, w0] of [[-63, -15, 3, 5.5], [-60, 15, 4, 5], [-17, -13, 2, 4.5], [-18, 13.5, 3, 4]]) {
+  for (const [x, z, lv, w0] of [[-68, -26, 3, 6.5], [-62, 24, 4, 6], [-12, -22, 2, 5.5], [-16, 23, 3, 5]]) {
     const top = sideTower(x, z, lv, w0), s = Math.sign(z);
-    const to = V3(x < TX ? -50 : -31, base + 19, s * 8.5);
-    B.beam(GP, top, to, 1.5); B.beam(CR, top.clone().add(V3(0, -1.1, 0)), to.clone().add(V3(0, -1.1, 0)), 0.6);
-    const foot = egTop(x + (x < TX ? -6 : 6), 0.72, s), mid = V3(x, top.y - 4, s * 22);
-    B.beam(GP, V3(foot.x, foot.y, foot.z), mid, 1.3); B.beam(GP, mid, top, 1.3);
+    const to = V3(x < TX ? -54 : -27, base + 22, TZ + s * 11);
+    B.beam(GP, top, to, 1.6); B.beam(CR, top.clone().add(V3(0, -1.2, 0)), to.clone().add(V3(0, -1.2, 0)), 0.6);
+    const fp = egTop(x + (x < TX ? -8 : 8), 0.72, s), mid = V3(x, top.y - 4, z + s * 9);
+    B.beam(GP, V3(fp.x, fp.y, fp.z), mid, 1.4); B.beam(GP, mid, top, 1.4);
   }
-  avoid.push({ x: -40, z: 0, r: 17 });
-  // A dorsal row of small blocky shrines ahead of the citadel, each a little lower
-  for (const [x, k] of [[6, 1], [22, 0.9], [38, 0.8], [54, 0.7]]) {
+  // A dorsal row of blocky shrines ahead of the citadel
+  for (const [x, k] of [[6, 1.3], [26, 1.15], [46, 1]]) {
     let yy = egSpine(x) - 0.4;
     for (const [hw, zh, ht] of [[5, 4, 4], [3.2, 2.6, 3]]) {
-      B.add(G, loft([{ x: x - hw * k, w: zh * k, h: ht * k / 2, y: yy + ht * k / 2, c: 0.6 }, { x: x + hw * k, w: zh * k, h: ht * k / 2, y: yy + ht * k / 2, c: 0.6 }], { unit: 24 }));
+      B.add(G, loft([{ x: x - hw * k, w: zh * k, h: ht * k / 2, y: yy + ht * k / 2, c: 0.6 }, { x: x + hw * k, w: zh * k, h: ht * k / 2, y: yy + ht * k / 2, c: 0.6 }], { unit: 60 }));
       B.add(GP, box(hw * 2 * k + 0.4, 0.4, zh * 2 * k + 0.4), x, yy + ht * k, 0);
-      for (const s of [-1, 1]) B.add(W, box(hw * k, 0.4, 0.1), x, yy + ht * k * 0.5, s * (zh * k + 0.03));
+      for (const s of [-1, 1]) B.add(Wn, box(hw * k, 0.3, 0.08), x, yy + ht * k * 0.5, s * (zh * k + 0.03));
       yy += ht * k;
     }
-    B.add(W, box(0.8, 0.8, 0.8), x, yy + 0.4, 0);
-    avoid.push({ x, z: 0, r: 7 });
+    B.add(Wn, box(0.8, 0.8, 0.8), x, yy + 0.4, 0);
+    avoid.push({ x, z: 0, r: 8 * k });
   }
+  // Asymmetry: a hangar sponson on the port flank aft, a long gallery down the starboard flank forward,
+  // and a second, lower citadel on the port shoulder
+  const flank = (xa, xb, s, out, hh, yc, mat) => egXs(xa, xb).map((x, i, a) => ({ x, w: (i === 0 || i === a.length - 1) ? out * 0.5 : out, h: (i === 0 || i === a.length - 1) ? hh * 0.6 : hh, y: yc, z: s * (egW(x, s) * CORE + out), c: hh * 0.35 }));
+  B.add(G, loft(flank(-96, -70, -1, 9, 8, -1), { unit: 60 }));
+  for (let x = -92; x < -74; x += 1) B.add(GD, UB, x, -1, -(egW(x, -1) * CORE + 18.05), 0, 0, 0, 0.8, 9, 0.1);
+  B.add(MAT.bay, box(16, 7, 3), -83, -1, -(egW(-83, -1) * CORE + 16.6));
+  for (let x = -90; x <= -76; x += 1) B.add(Wn, UB, x, 2.6, -(egW(x, -1) * CORE + 17.9), 0, 0, 0, 0.4, 0.15, 0.1);
+  avoid.push({ x: -83, z: -(egW(-83, -1) * CORE + 9), r: 16 });
+  poi('Hangar sponson', 'A hangar sponson built out from the port flank aft, its bay lit: one of the things that makes the Exegesis lopsided on purpose.', V3(-83, 0, -(egW(-83, -1) * CORE + 18)), V3(20, 6, -40));
+  B.add(G, loft(flank(-8, 66, 1, 5, 6, 3), { unit: 60 }));
+  for (let x = -6; x < 64; x += 0.9) for (const yy of [1.5, 4.5]) if (rng() < 0.7) B.add(Wn, UB, x, yy, egW(x, 1) * CORE + 10.03, 0, 0, 0, 0.3, 0.9, 0.06);
+  B.add(CR, loft(flank(-6, 64, 1, 5.2, 0.4, 9.3), { unit: 8 }));
+  for (let x = -6; x < 64; x += 8) avoid.push({ x, z: egW(x, 1) * CORE + 5, r: 6 });
+  poi('Starboard gallery', 'A long armoured gallery runs down the starboard flank forward, two decks of lit windows under a crimson roof line.', V3(30, 4, egW(30, 1) * CORE + 10), V3(16, 8, 36));
+  { let yy = egTop(30, 0.55, -1).y - 0.5; const zc = egTop(30, 0.55, -1).z;
+    for (const [hw, zh, ht] of [[9, 7, 5], [6, 4.5, 5], [3.5, 3, 3]]) { B.add(G, loft([{ x: 30 - hw, w: zh, h: ht / 2, y: yy + ht / 2, z: zc, c: 0.9 }, { x: 30 + hw, w: zh, h: ht / 2, y: yy + ht / 2, z: zc, c: 0.9 }], { unit: 60 })); B.add(GP, box(hw * 2 + 0.5, 0.45, zh * 2 + 0.5), 30, yy + ht, zc); for (const t of [-1, 1]) B.add(Wn, box(hw * 1.4, 0.3, 0.08), 30, yy + ht / 2, zc + t * (zh + 0.03)); yy += ht; }
+    avoid.push({ x: 30, z: zc, r: 12 }); }
 
-  // Broadside batteries: a row in each flank trench, a second row on the shoulders, staggered
-  for (const s of [-1, 1]) for (let x = -86; x <= 82; x += 14) {
-    if ((s > 0 && x === -30) || (s < 0 && x === 54)) continue;
-    const z = s * CORE * egWH(x).w;
-    addTurret(ship, turrets, makeTurret('battery', MG, 0, 1.45, 1.2), x, 0, z, s * Math.PI / 2);
-    avoid.push({ x, z, r: 4 });
-    if (s > 0 && x === -2) poi('Trench battery', 'Broadside batteries sit deep in the flank trenches, under the armour plates, and fire out from them.', V3(x, 0, z + 2), V3(12, 5, 22));
+  // Ultra-heavy guns. The gun drums, on great sponsons out from each flank, turn about their axes
+  const drums = [];
+  for (const [xc, s] of DRUMS) {
+    const zA = s * (egW(xc, s) + 15);
+    B.add(G, loft([{ x: xc - 14, w: 9, h: 5, y: 0, z: s * (egW(xc - 14, s) * CORE + 9), c: 1.8 }, { x: xc + 14, w: 9, h: 5, y: 0, z: s * (egW(xc + 14, s) * CORE + 9), c: 1.8 }], { unit: 60 }));
+    B.add(GD, loft([{ x: xc - 19, w: 3, h: 6, y: 0, z: zA, c: 1.5 }, { x: xc - 17, w: 3.4, h: 7, y: 0, z: zA, c: 1.5 }], { unit: 40 }));
+    const d = buildDrum(); d.position.set(xc, 0, zA); ship.add(d); drums.push(d);
+    avoid.push({ x: xc, z: s * (egW(xc, s) * CORE + 6), r: 17 });
   }
-  for (const [s, xs] of [[1, [-92, 4, 24, 44, 64]], [-1, [-84, 14, 34, 54, 74]]]) for (const x of xs) {
-    const P = egTop(x, 0.64, s);
-    B.add(GD, loft([{ x: x - 3.6, w: 3.4, h: 1.6, y: P.y, z: P.z, c: 0.8 }, { x: x + 3.6, w: 3.4, h: 1.6, y: P.y, z: P.z, c: 0.8 }], { unit: 16 }));
-    B.add(GP, box(7.6, 0.4, 7.2), x, P.y + 1.5, P.z);
-    addTurret(ship, turrets, makeTurret('battery', MG, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.9, 0.8), x, P.y + 1.6, P.z);
-    avoid.push({ x, z: P.z, r: 5 });
-    if (x === 24) poi('Shoulder battery', 'A second row of gilded batteries on the shoulders, staggered against the other side\'s, with crimson mantlets.', V3(x, P.y + 3, P.z), V3(12, 9, 16));
+  poi('Gun drums', 'Where the rings were: two rotating gold drums, six ultra-heavy cannons each, turning on sponsons out from the flanks. Press G to set them firing.', V3(-10, 6, DRUMS[0][1] * (egW(-30, -1) + 15)), V3(60, 34, -120));
+  for (const [x, lift] of [[76, 3.4], [100, 0.8]]) {
+    const yb = egSpine(x) + lift;
+    B.add(G, cyl(9, 10.5, lift + 4, 32), x, yb - (lift + 4) / 2, 0);
+    for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; B.add(CR, UB, x + Math.cos(a) * 10.25, yb - 1.4, Math.sin(a) * 10.25, 0, -a, 0, 0.8, 1.4, 1.6); }
+    addTurret(ship, turrets, makeTurret('ultra3', MG, 0, 2.4, 0.55), x, yb, 0);
+    avoid.push({ x, z: 0, r: 12 });
+  }
+  poi('Bow turrets', 'Two ultra-heavy triple turrets on the bow, gilded, with crimson mantlets; the after one fires over the other.', V3(76, egSpine(76) + 8, 0), V3(30, 16, 34));
+  for (const [x, s] of [[16, 1], [-6, -1]]) {
+    const P = egTop(x, 0.6, s);
+    B.add(GD, loft([{ x: x - 6.5, w: 6.4, h: 2.2, y: P.y, z: P.z, c: 1 }, { x: x + 6.5, w: 6.4, h: 2.2, y: P.y, z: P.z, c: 1 }], { unit: 40 }));
+    B.add(GP, box(13.6, 0.5, 13.4), x, P.y + 2.1, P.z);
+    addTurret(ship, turrets, makeTurret('ultra2', MG, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.9, 0.7), x, P.y + 2.2, P.z);
+    avoid.push({ x, z: P.z, r: 10 });
+    if (s > 0) poi('Shoulder turret', 'An ultra-heavy twin on each shoulder, not opposite each other: one forward to starboard, one further aft to port.', V3(x, P.y + 5, P.z), V3(20, 12, 28));
   }
 
   // Shield projectors: pylons on the plates, the spine and the keel; they light when it is up
   const proj = [];
   const projector = P => {
-    pl(GD, box(2.8, 2.6, 2.8), P, 0, 1.3, 0); pl(GP, box(3.4, 0.5, 3.4), P, 0, 2.6, 0); pl(GP, cyl(1.0, 1.3, 1.4, 8), P, 0, 3.4, 0);
-    pl(MAT.projector, box(1.3, 1.3, 1.3), P, 0, 4.5, 0, Math.PI / 4);
+    pl(GD, UB, P, 0, 1.3, 0, 0, 0, 2.8, 2.6, 2.8); pl(GP, UB, P, 0, 2.6, 0, 0, 0, 3.4, 0.5, 3.4); pl(GP, cyl(1.0, 1.3, 1.4, 8), P, 0, 3.4, 0);
+    pl(MAT.projector, UB, P, 0, 4.5, 0, Math.PI / 4, 0, 1.3, 1.3, 1.3);
     proj.push(V3(P.x, P.y + Math.cos(P.th) * 4.5, P.z + Math.sin(P.th) * 4.5));
     avoid.push({ x: P.x, z: P.z, r: 3 });
   };
-  for (const [x, f] of [[-88, 0.58], [-4, 0.56], [56, 0.58]]) for (const s of [-1, 1]) projector(egTop(x, f, s));
-  projector({ x: 100, y: egSpine(100), z: 0, th: 0 });
-  for (const x of [-40, 30]) projector({ x, y: keelY(x) - 0.2, z: 6, th: Math.PI });
+  for (const [x, f, s] of [[-88, 0.5, 1], [-90, 0.55, -1], [-14, 0.48, 1], [6, 0.45, -1], [56, 0.58, 1], [52, 0.5, -1]]) projector(egTop(x, f, s));
+  projector({ x: 114, y: egSpine(114), z: 0, th: 0 });
+  for (const x of [-40, 30]) projector({ x, y: keelY(x) - 0.2, z: 7, th: Math.PI });
   poi('Shield projector', 'One of nine pylons that throw the shield over the hull. They glow when it is up. Press S to raise it and F to fire a test shot at it.', proj[2].clone(), V3(10, 9, 14));
 
-  // Ornament all over the plates: reliquary vents, domes, niches, lanterns, gilded pipes, plinths, lattices
-  const O = {
-    vent(P, sc) { const l = rr(2.5, 5) * sc, d = rr(1.6, 2.6) * sc; pl(GD, box(l, 0.6, d), P, 0, 0.3, 0); for (let k = 0; k < 5; k++) pl(GP, box(l * 0.9, 0.2, 0.14), P, 0, 0.7, -d / 2 + 0.25 + k * (d - 0.5) / 4); },
-    dome(P, sc) { const r = rr(0.9, 2) * sc; pl(GP, new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), P, 0, 0.2, 0); pl(CR, new THREE.TorusGeometry(r * 0.98, r * 0.12, 6, 20).rotateX(Math.PI / 2), P, 0, 0.3, 0); pl(GD, cyl(r * 1.1, r * 1.15, 0.4, 18), P, 0, 0.2, 0); },
-    niche(P, sc) { pl(GD, box(2.4 * sc, 2.8 * sc, 1.6 * sc), P, 0, 1.4 * sc, 0); pl(CR, box(0.1, 1.8 * sc, 1.0 * sc), P, 1.21 * sc, 1.4 * sc, 0); pl(GP, box(2.7 * sc, 0.3, 1.9 * sc), P, 0, 2.85 * sc, 0); pl(W, box(0.12, 0.7 * sc, 0.4 * sc), P, 1.24 * sc, 1.3 * sc, 0); },
-    lantern(P, sc) { pl(GD, box(0.9, 1.7, 0.9), P, 0, 0.85, 0); pl(W, box(0.62, 0.8, 0.95), P, 0, 1.0, 0); pl(W, box(0.95, 0.8, 0.62), P, 0, 1.0, 0); pl(GP, box(1.2, 0.3, 1.2), P, 0, 1.85, 0); },
-    pipe(P, sc) { const l = rr(5, 14) * sc, r = rr(0.25, 0.45); pl(GP, cyl(r, r, l, 10), P, 0, 0.6 + r, 0, 0, Math.PI / 2); for (let b = -l / 2 + 0.8; b < l / 2; b += 2.2) pl(GD, cyl(r * 1.6, r * 1.6, 0.3, 10), P, b, 0.6 + r, 0, 0, Math.PI / 2); },
-    plinth(P, sc) { let yy = 0; for (const k of [1, 0.72, 0.48]) { const s2 = 2.6 * k * sc, hh = 0.6 * sc; pl(k === 0.72 ? CR : GP, box(s2, hh, s2), P, 0, yy + hh / 2, 0); yy += hh; } pl(W, box(0.5, 0.5, 0.5), P, 0, yy + 0.25, 0); },
-    lattice(P, sc) { const l = rr(3, 6) * sc, d = rr(2, 3.5) * sc; pl(GD, box(l, 0.3, d), P, 0, 0.15, 0); for (const a of [-0.55, 0.55]) pl(GP, box(Math.hypot(l, d) * 0.9, 0.22, 0.22), P, 0, 0.45, 0, a); pl(GP, box(l, 0.3, 0.3), P, 0, 0.45, d / 2); pl(GP, box(l, 0.3, 0.3), P, 0, 0.45, -d / 2); },
-    ribs(P, sc) { const l = rr(3, 7) * sc; pl(GD, box(l, 0.9, 2.2 * sc), P, 0, 0.45, 0); for (let b = -l / 2 + 0.4; b < l / 2; b += 0.8) pl(GP, box(0.22, 1.1, 2.4 * sc), P, b, 0.55, 0); },
-  };
-  const kinds = Object.keys(O);
-  for (let i = 0; i < 620; i++) {
-    const x = rr(-100, 134), s = rng() < 0.5 ? -1 : 1, f = rr(0.47, 0.95), { w } = egWH(x);
-    if (courseP(x - 2) === null || courseP(x + 2) === null || w < 4) continue;
-    const P = egTop(x, f, s); if (!clear(x, P.z, 2.4)) continue;
-    O[kinds[Math.floor(rng() * kinds.length)]](P, clamp(w / 30, 0.45, 1));
-  }
-  for (let i = 0; i < 160; i++) { // under the hull too
-    const x = rr(-96, 100), s = rng() < 0.5 ? -1 : 1, f = rr(0.47, 0.95), { w } = egWH(x);
-    if (courseP(x - 2) === null || courseP(x + 2) === null || w < 6) continue;
-    const P = egTop(x, f, s); P.y = -P.y; P.th = Math.PI - P.th; if (!clear(x, P.z, 2)) continue;
-    O[['vent', 'pipe', 'ribs', 'lattice', 'dome'][Math.floor(rng() * 5)]](P, clamp(w / 30, 0.45, 1));
-  }
-  for (let i = 0; i < 150; i++) { // along the spine
-    const x = rr(-98, 128), { w } = egWH(x), z = rr(-0.26, 0.26) * w;
-    if (!clear(x, z, 2.5)) continue;
-    O[['vent', 'dome', 'lantern', 'pipe', 'plinth', 'ribs'][Math.floor(rng() * 6)]]({ x, y: egSpine(x), z, th: 0 }, clamp(w / 30, 0.4, 0.9));
-  }
-  // In the flank trenches: ribs, gilded pipes and rows of lit windows
-  for (const s of [-1, 1]) {
-    for (let x = -96; x < 128; x += 4) {
-      const { w, h } = egWH(x), z = s * CORE * w;
-      if (clear(x, z, 1.5)) B.add(GD, box(0.7, 0.44 * CORE * h, 1.4), x, 0, z + s * 0.6);
-      const ry = -Math.atan(s * CORE * (egWH(x + 2).w - egWH(x - 2).w) / 4);
-      for (const yf of [-0.2, 0.2]) B.add(GP, cyl(0.35, 0.35, 4.1, 8), x + 2, yf * CORE * h, s * (CORE * egWH(x + 2).w + 0.9), 0, ry, Math.PI / 2);
-    }
-    for (let x = -96; x < 122; x += 1.8) { const { w, h } = egWH(x); for (const yf of [-0.14, 0.14]) if (rng() < 0.55) B.add(W, box(0.7, Math.min(1.3, h * 0.05), 0.1), x, yf * CORE * h, s * (CORE * w + 0.03)); }
-  }
-  poi('The trenches', 'Deep trenches run between the armour courses and down each flank: gilded pipes, ribs and rows of lit windows, with the batteries firing out of them.', V3(40, 0, CORE * egWH(40).w), V3(-8, 8, 20));
-  poi('Ornament', 'The plates are crowded with ornament that still does a job: reliquary vents, domes, lanterns, niches, gilded pipes and lattices. Gold, a little grimy in the seams.', V3(76, egTop(76, 0.7, 1).y, egTop(76, 0.7, 1).z), V3(12, 12, 14));
-
-  // Engines: three great bells with crimson rims, and a bank of four small ones above
-  B.add(GD, loft([{ x: -110, w: 22, h: 16.5 }, { x: -102, w: 23.5, h: 17.5 }], { pts: EG_PTS, unit: 16 }));
+  // Engines: three great bells with crimson rims, a bank of smaller ones round them
+  B.add(GD, loft([egSec(-112, 0.0), egSec(-102, 0.0)].map((s, i) => ({ x: s.x, w: i ? 38 : 34, wn: i ? 42 : 38, h: i ? 17 : 15 })), { pts: EG_PTS, unit: 40 }));
   const bellBig = latheX([[0.5, 0], [8, 0], [8.6, -2], [10.5, -9], [12.4, -15], [13.6, -16.5], [12.4, -16.8], [11, -15], [9.2, -9], [7.4, -2.2], [0.5, -1.6]], 40);
   const engines = [];
-  for (const [y, z, k] of [[0, 0, 0.8], [-4, 17, 0.45], [-4, -17, 0.45], [12.5, 7, 0.25], [12.5, -7, 0.25], [11, 15, 0.22], [11, -15, 0.22]]) {
-    B.add(GP, bellBig, -108, y, z, 0, 0, 0, k, k, k);
-    B.add(CR, new THREE.TorusGeometry(12.6 * k, 0.9 * k, 10, 40), -108 - 15.8 * k, y, z, 0, Math.PI / 2, 0);
-    B.add(MAT.emberCore, cyl(8.2 * k, 8.2 * k, 0.4, 32), -109.6 - 2 * k, y, z, 0, 0, Math.PI / 2);
-    engines.push([-110 - 16 * k, y, z, k]);
+  for (const [ey, ez, k] of [[0, 0, 1.1], [-3, 26, 0.72], [-3, -26, 0.72], [12.5, 10, 0.3], [12.5, -10, 0.3], [11, 21, 0.26], [11, -23, 0.26], [-2, 36, 0.36], [-2, -38, 0.4]]) {
+    B.add(GP, bellBig, -108, ey, ez, 0, 0, 0, k, k, k);
+    B.add(CR, new THREE.TorusGeometry(12.6 * k, 0.9 * k, 10, 40), -108 - 15.8 * k, ey, ez, 0, Math.PI / 2, 0);
+    B.add(MAT.emberCore, cyl(8.2 * k, 8.2 * k, 0.4, 32), -109.6 - 2 * k, ey, ez, 0, 0, Math.PI / 2);
+    engines.push([-110 - 16 * k, ey, ez, k]);
   }
-  poi('Engines', 'Three great bells with crimson rims, and a bank of smaller engines above them.', V3(-118, 2, 0), V3(-44, 14, 44));
+  poi('Engines', 'Three great bells with crimson rims and a bank of smaller engines round them.', V3(-118, 2, 0), V3(-50, 16, 56));
+
+  // Procedural greebling, all over: the armour courses above and below, the spine and the trenches
+  for (const [xa, xb] of COURSES) for (const up of [1, -1]) greebleField(B, {
+    surf: (x, f, s) => { const P = egTop(x, f, s); if (up < 0) { P.y = -P.y; P.th = Math.PI - P.th; } return P; },
+    span: (x, s) => egW(x, s) * (courseP(x) ?? 1), x0: xa + 0.5, x1: xb - 1.2, f0: 0.29, f1: 0.985, cell: 4.5, fn: 11, depth: 3, mats: GG,
+    avoid: (x, z) => blocked(x, z, 1) || egWH(x).h < 3 });
+  greebleField(B, { surf: (x, f) => ({ x, y: egSpine(x), z: f * 0.19 * egWH(x).w, th: 0 }), span: x => 0.19 * egWH(x).w, x0: -98, x1: 128, f0: -0.95, f1: 0.95, sides: [1], cell: 4, fn: 4, depth: 3, mats: GG, avoid: (x, z) => blocked(x, z, 1) });
+  greebleField(B, { surf: (x, f, s) => ({ x, y: (-0.22 + 0.44 * f) * CORE * egWH(x).h, z: s * (CORE * egW(x, s) + 0.02), th: s * Math.PI / 2 }), span: x => 0.44 * CORE * egWH(x).h,
+    x0: -100, x1: 128, f0: 0.04, f1: 0.96, cell: 3, fn: 3, depth: 2, hk: 0.8, mats: GG, avoid: (x, z) => blocked(x, z, 0.5) });
+  poi('Greebling', 'Generated panel by panel and set low into the gold: housings, vents, pipe runs, fins, domes on crimson collars and lit slits, down to the floors of the trenches.', V3(70, egTop(70, 0.7, 1).y, egTop(70, 0.7, 1).z), V3(10, 14, 18));
 
   // The figurehead: a gold plinth on the bow, and her on it
   const fx = 124, fy = egSpine(fx);
@@ -992,23 +918,7 @@ function buildExegesis() {
   const hull = B.build(); ship.add(hull);
   const fig = buildFigurehead(); fig.position.set(fx, fy + 1.6, 0); ship.add(fig);
   poi('The figurehead', 'All gold, at the bow: she leans out over the prow with one arm raised, reaching for the horizon, her hair and the ribbons of her robe streaming back along the hull.', V3(fx + 9, fy + 10, 0), V3(14, 3, 24));
-
-  // Halo rings round the midships, carved with runes (they turn)
-  const halos = new THREE.Group();
-  for (const [x, r] of [[-72, 44], [-8, 46]]) {
-    const ring = new THREE.Group();
-    ring.add(new THREE.Mesh(new THREE.TorusGeometry(r, 1.8, 16, 160), MAT.runes));
-    ring.add(new THREE.Mesh(new THREE.TorusGeometry(r - 3.2, 0.6, 8, 160), MAT.crimson));
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * Math.PI * 2, inner = 30, m = new THREE.Mesh(box(r - inner, 0.8, 0.8), MAT.goldPlain);
-      m.position.set(Math.cos(a) * (r + inner) / 2, Math.sin(a) * (r + inner) / 2, 0); m.rotation.z = a; ring.add(m);
-    }
-    ring.rotation.y = Math.PI / 2; ring.position.x = x; ring.userData.dir = x < -30 ? 1 : -1;
-    ring.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-    halos.add(ring);
-  }
-  ship.add(halos); ship.userData.halos = halos;
-  poi('Halo rings', 'Two rings carved with glowing runes turn slowly round the midships.', V3(-72, 44, 0), V3(26, 16, 34));
+  ship.userData.drums = drums;
 
   // Insignias: on the citadel's front and both its sides
   ship.userData.glows = []; ship.userData.insGlows = [];
@@ -1016,42 +926,40 @@ function buildExegesis() {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), MAT.insignia); m.position.copy(pos); m.rotation.copy(rot); ship.add(m);
     const s = glowSprite('#ffb84a', size * 1.6, 0.3); s.position.copy(pos).add(out); ship.add(s); ship.userData.insGlows.push(s);
   };
-  const iy = base + 6 + 4.5;
-  ins(V3(-26.9, iy, 0), new THREE.Euler(0, Math.PI / 2, 0), 7.5, V3(2, 0, 0));
-  ins(V3(-40, iy, 11.06), new THREE.Euler(0, 0, 0), 7, V3(0, 0, 2));
-  ins(V3(-40, iy, -11.06), new THREE.Euler(0, Math.PI, 0), 7, V3(0, 0, -2));
+  const iy = base + 7 + 5;
+  ins(V3(-21.9, iy, TZ), new THREE.Euler(0, Math.PI / 2, 0), 9, V3(2, 0, 0));
+  ins(V3(-40, iy, TZ + 14.56), new THREE.Euler(0, 0, 0), 8, V3(0, 0, 2));
+  ins(V3(-40, iy, TZ - 14.56), new THREE.Euler(0, Math.PI, 0), 8, V3(0, 0, -2));
   for (const [x, y2, z, k] of engines) {
     const a = glowSprite('#ffc46a', 46 * k, 0.9), b = glowSprite('#ff6a3a', 90 * k, 0.32);
     a.position.set(x, y2, z); b.position.set(x - 10 * k, y2, z); ship.add(a, b); ship.userData.glows.push(a, b);
   }
-  const plt = new THREE.PointLight('#ffb35a', 900, 160, 2); plt.position.set(-136, 0, 0); ship.add(plt); ship.userData.engineLight = plt;
+  const plt = new THREE.PointLight('#ffb35a', 900, 160, 2); plt.position.set(-140, 0, 0); ship.add(plt); ship.userData.engineLight = plt; ship.userData.lightBase = 900;
   ship.userData.projGlows = proj.map(p => { const s = glowSprite('#ffe2a0', 9, 0.9); s.position.copy(p); ship.add(s); return s; });
 
-  // The shield: a skin that follows the hull, faint until it is hit
   const shield = buildShield(); ship.add(shield); ship.userData.shield = shield;
   ship.userData.turrets = turrets; ship.userData.hull = hull;
   ship.userData.info = {
     name: 'EXEGESIS', cls: 'Ascendancy flagship · command dreadnought', side: 'them', pois,
-    stats: [['Length', '250 m'], ['Broadsides', `${turrets.length} gilded batteries`], ['Defence', 'hull-hugging shield, 9 projectors'], ['Command', 'the cathedral citadel'], ['Bow', 'an all-gold figurehead'], ['Drive', '3 great bells, 4 small']],
-    lore: 'Heavy, angular and gold: faceted plates in layered courses, deep trenches, ornament everywhere. The Ascendancy\'s symbol of power, and the ship every captain wants to break.',
+    stats: [['Length', `${Math.round(250 * W).toLocaleString('en')} m`], ['Gun drums', '2, six ultra-heavy cannons each'], ['Turrets', '4 ultra-heavy'], ['Defence', 'hull-hugging shield'], ['Command', 'the cathedral citadel'], ['Bow', 'an all-gold figurehead']],
+    lore: 'Grandiose, broad and lopsided, all polished gold: faceted plates in layered courses, deep trenches, greebling everywhere, and two great gun drums turning at its flanks.',
   };
   return ship;
 }
-// The shield's skin: smooth sections that wrap the hull, the citadel, the rings and the figurehead
-const SHIELD_X0 = -136, SHIELD_X1 = 174;
+// The shield's skin: smooth sections that wrap the hull, the citadel, the drums and the figurehead
+const SHIELD_X0 = -138, SHIELD_X1 = 174;
 function buildShield() {
-  const secs = [];
+  const secs = [], bump = (x, c, wdt) => Math.exp(-Math.pow((x - c) / wdt, 4));
   for (let x = SHIELD_X0; x <= SHIELD_X1; x += 3) {
     const t = (x - (SHIELD_X0 + SHIELD_X1) / 2) / ((SHIELD_X1 - SHIELD_X0) / 2);
     const env = Math.pow(Math.max(0.0004, 1 - Math.pow(Math.abs(t), 5)), 0.32);
-    const { w, h } = egWH(clamp(x, -104, 146));
-    const rings = 52 * Math.exp(-Math.pow((x + 40) / 70, 6));
-    const w2 = Math.max(w + 11, rings, 13);
-    const top = Math.max(h + 12, rings, 13) + 26 * Math.exp(-Math.pow((x + 40) / 22, 4)) + 9 * Math.exp(-Math.pow((x - 132) / 14, 2));
-    const bot = Math.max(h + 16, rings, 12);
-    secs.push({ x, w: w2 * env, h: (top + bot) / 2 * env, y: (top - bot) / 2 * env });
+    const { w, wn, h } = egWH(clamp(x, -104, 146));
+    const ws = Math.max(w + 12 + 30 * bump(x, DRUMS[1][0], 34) + 10 * bump(x, 30, 40), 14), wp = Math.max(wn + 12 + 30 * bump(x, DRUMS[0][0], 34) + 12 * bump(x, -83, 16), 14);
+    const top = Math.max(h * 1.06 + 12, 13) + 52 * bump(x, -40, 28) + 9 * Math.exp(-Math.pow((x - 132) / 14, 2));
+    const bot = Math.max(h + 18, 12);
+    secs.push({ x, w: ws * env, wn: wp * env, h: (top + bot) / 2 * env, y: (top - bot) / 2 * env });
   }
-  const geo = loft(secs, { p: 2.4, n: 96, smooth: true, unit: tune.shield_hex });
+  const geo = loft(secs, { p: 2.6, n: 112, smooth: true, unit: tune.shield_hex });
   const imp = []; for (let i = 0; i < 8; i++) imp.push(new THREE.Vector4(0, 0, 0, -100));
   const mat = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, raise: { value: 0 }, str: { value: 1 }, glow: { value: 1 }, x0: { value: SHIELD_X0 }, x1: { value: SHIELD_X1 }, imp: { value: imp }, impK: { value: new Array(8).fill(0) } },
@@ -1097,9 +1005,8 @@ function buildShield() {
   const m = new THREE.Mesh(geo, mat); m.visible = false; m.renderOrder = 5; m.userData.next = 0;
   return m;
 }
-
 // ---- The world: planet, atmosphere, stars, debris ring, light ------------------------------------
-const PLANET_R = 2600, PLANET_POS = new THREE.Vector3(0, -3300, -1200);
+const PLANET_R = 2600 * W, PLANET_POS = new THREE.Vector3(0, -3300, -1200).multiplyScalar(W);
 const SUN_DIR = new THREE.Vector3(0.6, 0.5, 0.4).normalize();
 let world;
 function buildWorld() {
@@ -1118,7 +1025,7 @@ function buildWorld() {
   // Stars
   const sp = [], sc = [];
   for (let i = 0; i < 5000; i++) {
-    const u = rr(-1, 1), th = rr(0, Math.PI * 2), r = 14000, s = Math.sqrt(1 - u * u);
+    const u = rr(-1, 1), th = rr(0, Math.PI * 2), r = 14000 * W, s = Math.sqrt(1 - u * u);
     sp.push(Math.cos(th) * s * r, u * r, Math.sin(th) * s * r);
     const b = rr(0.35, 1), warm = rng() < 0.2; sc.push(b * (warm ? 1 : 0.8), b * 0.88, b * (warm ? 0.7 : 1));
   }
@@ -1128,23 +1035,23 @@ function buildWorld() {
   const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: '#7d8590', roughness: 0.7, metalness: 0.5, flatShading: true }), 1400);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < 1400; i++) {
-    const a = rr(0, Math.PI * 2), r = PLANET_R + rr(420, 900), s = rr(0.8, 6);
+    const a = rr(0, Math.PI * 2), r = PLANET_R + rr(420, 900) * W, s = rr(0.8, 6) * W;
     q.setFromEuler(e.set(rr(0, 6), rr(0, 6), rr(0, 6)));
-    m.compose(new THREE.Vector3(Math.cos(a) * r, rr(-40, 40), Math.sin(a) * r), q, new THREE.Vector3(s, s * rr(0.4, 1), s * rr(0.5, 1.2)));
+    m.compose(new THREE.Vector3(Math.cos(a) * r, rr(-40, 40) * W, Math.sin(a) * r), q, new THREE.Vector3(s, s * rr(0.4, 1), s * rr(0.5, 1.2)));
     rocks.setMatrixAt(i, m);
   }
   const debris = new THREE.Group(); debris.add(rocks); debris.position.copy(PLANET_POS); debris.rotation.x = 0.22; w.add(debris);
   w.userData = { planet, debris, atmo, pivot };
   // Light: a warm sun key, a cool teal bounce from the planet below, soft space ambient
   const sun = new THREE.DirectionalLight('#ffe2b8', tune.sun_intensity);
-  sun.position.copy(SUN_DIR).multiplyScalar(900); sun.castShadow = !CHEAP;
-  sun.shadow.mapSize.set(4096, 4096); const c = sun.shadow.camera; c.left = -340; c.right = 340; c.top = 340; c.bottom = -340; c.near = 10; c.far = 2400;
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+  sun.position.copy(SUN_DIR).multiplyScalar(900 * W); sun.castShadow = !CHEAP;
+  sun.shadow.mapSize.set(4096, 4096); const c = sun.shadow.camera; c.left = -340 * W; c.right = 340 * W; c.top = 340 * W; c.bottom = -340 * W; c.near = 10 * W; c.far = 2400 * W;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6 * W;
   w.add(sun); w.add(sun.target);
-  const fill = new THREE.DirectionalLight('#9fc0d0', tune.fill_intensity); fill.position.set(-200, -600, -100); w.add(fill);
+  const fill = new THREE.DirectionalLight('#9fc0d0', tune.fill_intensity); fill.position.set(-200, -600, -100).multiplyScalar(W); w.add(fill);
   w.add(new THREE.HemisphereLight('#2a3346', '#1a2226', 0.25));
   w.userData.sun = sun; w.userData.fill = fill;
-  const sunGlow = glowSprite('#ffe9c8', 1400, 0.9); sunGlow.position.copy(SUN_DIR).multiplyScalar(12000); w.add(sunGlow);
+  const sunGlow = glowSprite('#ffe9c8', 1400 * W, 0.9); sunGlow.position.copy(SUN_DIR).multiplyScalar(12000 * W); w.add(sunGlow);
   return w;
 }
 // Reflections: an environment of the sun, the planet's teal glow and deep space, prefiltered
@@ -1176,9 +1083,11 @@ function showPoi(ship, k) {
   cardEl.innerHTML = `<div class="name ${i.side}">${p.name.toUpperCase()}</div><div class="cls">${i.name} · detail ${k + 1} of ${i.pois.length}</div><div class="lore">${p.desc}</div><div class="hint">Q / E: previous / next detail &nbsp; I: step back</div>`;
 }
 const VIEWS = {
-  exodus: { target: () => exodus.position.clone().add(V3(20, 6, 0)), dir: V3(1.0, 0.55, 1.1), dist: 280 },
-  exegesis: { target: () => exegesis.position.clone().add(V3(10, 14, 0)), dir: V3(0.9, 0.42, 1.05), dist: 420 },
-  both: { target: () => exodus.position.clone().lerp(exegesis.position, 0.5), dir: V3(0.25, 0.32, 1), dist: 700 },
+  exodus: { target: () => exodus.position.clone().add(V3(20, 6, 0).multiplyScalar(W)), dir: V3(1.0, 0.55, 1.1), dist: 300 * W },
+  exegesis: { target: () => exegesis.position.clone().add(V3(10, 14, 0).multiplyScalar(W)), dir: V3(0.9, 0.48, 1.05), dist: 470 * W },
+  top: { target: () => exegesis.position.clone(), dir: V3(0.001, 1, 0.02), dist: 560 * W }, // the Exegesis from above: its width and lopsidedness
+  exotop: { target: () => exodus.position.clone(), dir: V3(0.001, 1, 0.02), dist: 420 * W },
+  both: { target: () => exodus.position.clone().lerp(exegesis.position, 0.5), dir: V3(0.25, 0.32, 1), dist: 780 * W },
 };
 function glideTo(targetFn, cam, snap) {
   state.targetFn = targetFn; state.goalTarget = targetFn(); state.goalCam = cam; state.gliding = true;
@@ -1187,23 +1096,23 @@ function glideTo(targetFn, cam, snap) {
 function focus(name, snap = false) {
   state.focus = name; state.inspect = null; const v = VIEWS[name];
   const t = v.target(); glideTo(v.target, t.clone().add(v.dir.clone().normalize().multiplyScalar(v.dist)), snap);
-  showCard(name === 'exodus' ? exodus : name === 'exegesis' ? exegesis : null);
+  showCard(name === 'exodus' || name === 'exotop' ? exodus : name === 'exegesis' || name === 'top' ? exegesis : null);
   tone(name === 'exegesis' ? 330 : 660, 0.25);
 }
 // Inspect: the camera flies close to one detail of the ship in view, Q and E step through them
 function inspect(k, snap = false) {
   if (state.focus === 'both') state.focus = 'exodus';
-  const ship = state.focus === 'exegesis' ? exegesis : exodus, pois = ship.userData.info.pois;
+  const ship = state.focus === 'exegesis' || state.focus === 'top' ? exegesis : exodus, pois = ship.userData.info.pois;
   k = (k + pois.length) % pois.length; state.inspect = k;
   const p = pois[k];
-  glideTo(() => ship.localToWorld(p.pos.clone()), ship.localToWorld(p.pos.clone().add(p.cam)), snap);
+  glideTo(() => ship.localToWorld(p.pos.clone()), ship.localToWorld(p.pos.clone().add(p.cam.clone().multiplyScalar(1.15))), snap);
   controls.autoRotate = false;
   showPoi(ship, k); tone(880, 0.12, 0.06);
 }
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed;
   state = { t: 0, focus: 'both', inspect: null, shield: false, raise: 0, str: 1, rippleT: 0, hitSlot: 0, rippleSlot: 4,
-    gliding: false, targetFn: null, goalTarget: null, goalCam: null, shots: [], fx: [] };
+    gliding: false, targetFn: null, goalTarget: null, goalCam: null, shots: [], fx: [], barrage: false, bolts: [] };
 }
 let built = false;
 function buildAll() {
@@ -1211,8 +1120,9 @@ function buildAll() {
   makeTextures(); makeMaterials(); buildEnvironment();
   world = buildWorld(); scene3.add(world);
   exodus = buildExodus(); exegesis = buildExegesis();
-  exodus.position.set(70, 0, 90); exodus.rotation.y = 0.15;
-  exegesis.position.set(-150, 30, -150); exegesis.rotation.y = 0.2;
+  for (const s of [exodus, exegesis]) { s.scale.setScalar(W); s.userData.engineLight.distance *= W; }
+  exodus.position.set(70, 0, 90).multiplyScalar(W); exodus.rotation.y = 0.15;
+  exegesis.position.set(-190, 40, -180).multiplyScalar(W); exegesis.rotation.y = 0.2;
   scene3.add(exodus, exegesis);
   controls.addEventListener('start', () => { state.gliding = false; });
 }
@@ -1241,21 +1151,21 @@ function flash(pos, color, size, life) {
 const BOLT = { geo: null, mat: null };
 const ray = new THREE.Raycaster();
 function fireTestShot() {
-  const guns = exodus.userData.turrets.filter(t => t.userData.kind === 'twin' || t.userData.kind === 'heavy');
+  const guns = exodus.userData.turrets;
   const gun = guns[Math.floor(rng() * guns.length)], u = gun.userData;
   const from = u.pitch.localToWorld(V3(u.len + 1, 0, 0));
-  const aim = exegesis.localToWorld(V3(rr(-80, 100), rr(-8, 24), rr(-20, 20)));
+  const aim = exegesis.localToWorld(V3(rr(-80, 100), rr(-8, 24), rr(-30, 30)));
   const dir = aim.clone().sub(from).normalize();
-  ray.set(from, dir); ray.far = 3000;
+  ray.set(from, dir); ray.far = 3000 * W;
   const sh = exegesis.userData.shield, up = state.raise >= 1;
   const hits = up ? ray.intersectObject(sh, false) : ray.intersectObject(exegesis.userData.hull, true);
   const h = hits[0];
-  if (!BOLT.geo) { BOLT.geo = cyl(0.5, 0.5, 18, 8); BOLT.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2dc').multiplyScalar(3), toneMapped: false }); }
+  if (!BOLT.geo) { BOLT.geo = cyl(0.5 * W, 0.5 * W, 18 * W, 8); BOLT.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff2dc').multiplyScalar(3), toneMapped: false }); }
   const obj = new THREE.Group(), m = new THREE.Mesh(BOLT.geo, BOLT.mat);
-  m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir); obj.add(m, glowSprite('#ffe6c0', 16, 0.9));
+  m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir); obj.add(m, glowSprite('#ffe6c0', 16 * W, 0.9));
   obj.position.copy(from); scene3.add(obj);
-  state.shots.push({ obj, from, dir, dist: h ? h.distance : 1600, went: 0, point: h ? h.point : null, shield: up && !!h });
-  flash(from, '#fff0d8', 34, 0.15); gunSound();
+  state.shots.push({ obj, from, dir, dist: h ? h.distance : 1600 * W, went: 0, point: h ? h.point : null, shield: up && !!h });
+  flash(from, '#fff0d8', 34 * W, 0.15); gunSound();
   events.push({ t: state.t, type: 'shot', shield: up && !!h });
 }
 function updateShield(dt) {
@@ -1283,8 +1193,8 @@ function updateShield(dt) {
       if (s.shield) {
         addImpact(sh.worldToLocal(s.point.clone()), 1, true);
         state.str = Math.max(0, state.str - tune.shield_hit);
-        flash(s.point, '#fff4dc', 46, 0.3); crackSound(1);
-      } else { flash(s.point, '#ffb070', 30, 0.5); thudSound(); }
+        flash(s.point, '#fff4dc', 46 * W, 0.3); crackSound(1);
+      } else { flash(s.point, '#ffb070', 30 * W, 0.5); thudSound(); }
     }
   }
   state.shots = state.shots.filter(s => !s.done);
@@ -1295,19 +1205,45 @@ function updateShield(dt) {
   if (show) { barFill.style.width = (state.str * 100).toFixed(0) + '%'; barFill.style.background = state.str > 0.5 ? '#ffd36b' : state.str > 0.25 ? '#ff8a3a' : '#ff3b2b'; barPct.textContent = state.raise > 0 ? (state.str * 100).toFixed(0) + '%' : 'down (S)'; }
 }
 
+// ---- The gun drums: they turn, and with G they fire, one cannon at a time as each comes round -----
+const DBOLT = { geo: null, mat: null };
+function updateDrums(dt) {
+  for (const d of exegesis.userData.drums) {
+    d.rotation.x += tune.drum_spin * dt;
+    const u = d.userData;
+    for (const b of u.barrels) b.position.x = Math.min(0, b.position.x + 9 * dt);  // run out again after recoil
+    if (!state.barrage) continue;
+    u.t -= dt;
+    if (u.t > 0) continue;
+    u.t = tune.drum_rate;
+    const b = u.barrels[u.next]; u.next = (u.next + 1) % u.barrels.length;
+    b.position.x = -5;
+    const from = b.localToWorld(V3(69, 0, 0)), dir = b.localToWorld(V3(200, 0, 0)).sub(from).normalize();
+    flash(from, '#ffe2a0', 60 * W, 0.22);
+    if (!DBOLT.geo) { DBOLT.geo = cyl(0.9 * W, 0.9 * W, 40 * W, 8); DBOLT.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffa848').multiplyScalar(3), toneMapped: false }); }
+    const obj = new THREE.Group(), m = new THREE.Mesh(DBOLT.geo, DBOLT.mat);
+    m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir); obj.add(m, glowSprite('#ffb84a', 30 * W, 0.9));
+    obj.position.copy(from); scene3.add(obj);
+    state.bolts.push({ obj, dir, life: 2.2 });
+    gunSound(); events.push({ t: state.t, type: 'drum' });
+  }
+  for (const s of state.bolts) { s.life -= dt; s.obj.position.addScaledVector(s.dir, tune.shot_speed * dt); if (s.life <= 0) scene3.remove(s.obj); }
+  state.bolts = state.bolts.filter(s => s.life > 0);
+}
+
 const RED = new THREE.Color('#ff3040');
 function animate(dt) {
   state.t += dt;
   const t = state.t, bob = tune.ship_bob;
-  exodus.position.y = Math.sin(t * 0.4) * bob; exodus.rotation.z = Math.sin(t * 0.3) * 0.01 * bob;
-  exegesis.position.y = 30 + Math.sin(t * 0.25 + 1) * bob * 1.4; exegesis.rotation.z = Math.sin(t * 0.2) * 0.006 * bob;
-  for (const ring of exegesis.userData.halos.children) ring.rotation.x += tune.halo_spin * ring.userData.dir * dt;
+  exodus.position.y = Math.sin(t * 0.4) * bob * W; exodus.rotation.z = Math.sin(t * 0.3) * 0.01 * bob;
+  exegesis.position.y = (40 + Math.sin(t * 0.25 + 1) * bob * 1.4) * W; exegesis.rotation.z = Math.sin(t * 0.2) * 0.006 * bob;
+  updateDrums(dt);
   world.userData.planet.rotation.y += tune.planet_spin * dt;
   world.userData.debris.rotation.y += tune.debris_orbit * dt;
   const flick = 0.92 + 0.08 * Math.sin(t * 31) * Math.sin(t * 17);
   for (const ship of [exodus, exegesis]) {
     for (const s of ship.userData.glows) s.material.opacity = s.userData.base * tune.engine_glow * flick;
-    ship.userData.engineLight.intensity = (ship === exodus ? 300 : 900) * tune.engine_glow * flick;
+    ship.userData.engineLight.intensity = ship.userData.lightBase * W * W * tune.engine_glow * flick;
     trackTurrets(ship, dt);
   }
   for (const s of exegesis.userData.insGlows) s.material.opacity = s.userData.base * tune.insignia_glow * (0.85 + 0.15 * Math.sin(t * 1.3));
@@ -1329,15 +1265,15 @@ const scenes = {
       if (!figuresSet) {
         figuresSet = true;
         world.userData.debris.visible = false; world.userData.pivot.visible = false; world.userData.atmo.visible = false;
-        exodus.position.set(-200, 0, 0); exodus.rotation.set(0, 0, 0);
-        exegesis.position.set(160, 0, 0); exegesis.rotation.set(0, 0, 0);
-        controls.autoRotate = false; controls.target.set(-10, 10, 0);
-        camera.position.set(-80, 220, 620);
+        exodus.position.set(-200, 0, 0).multiplyScalar(W); exodus.rotation.set(0, 0, 0);
+        exegesis.position.set(170, 0, 0).multiplyScalar(W); exegesis.rotation.set(0, 0, 0);
+        controls.autoRotate = false; controls.target.set(-10, 10, 0).multiplyScalar(W);
+        camera.position.set(-80, 240, 700).multiplyScalar(W);
         cardEl.style.display = 'none'; document.getElementById('keys').style.display = 'none';
       }
       applyLook(); controls.update();
       renderer.render(scene3, camera);
-      placeTags([[exodus, V3(20, -45, 0), 'EXODUS<small>battleship · the commander</small>', 'us'], [exegesis, V3(10, -64, 0), 'EXEGESIS<small>Ascendancy flagship</small>', 'them']]);
+      placeTags([[exodus, V3(20, -50, 0).multiplyScalar(W), 'EXODUS<small>battleship · the commander</small>', 'us'], [exegesis, V3(10, -80, 0).multiplyScalar(W), 'EXEGESIS<small>Ascendancy flagship</small>', 'them']]);
     },
   },
   play: {
@@ -1348,6 +1284,7 @@ const scenes = {
       if (pressed('KeyI')) state.inspect === null ? inspect(0) : focus(state.focus);
       if (pressed('KeyE')) inspect(state.inspect === null ? 0 : state.inspect + 1);
       if (pressed('KeyQ')) inspect(state.inspect === null ? -1 : state.inspect - 1);
+      if (pressed('KeyG')) { state.barrage = !state.barrage; events.push({ t: state.t, type: 'barrage', on: state.barrage }); }
       if (pressed('KeyS')) { state.shield = !state.shield; events.push({ t: state.t, type: 'shield', up: state.shield }); }
       if (pressed('KeyF') || (state.fireAt && state.t >= state.fireAt && !(state.fireAt = 0))) fireTestShot();
       if (pressed('Space')) controls.autoRotate = !controls.autoRotate;
@@ -1356,14 +1293,14 @@ const scenes = {
         const k = Math.min(1, dt * tune.focus_speed);
         state.goalTarget = state.targetFn();
         controls.target.lerp(state.goalTarget, k); camera.position.lerp(state.goalCam, k);
-        if (camera.position.distanceTo(state.goalCam) < 0.3) state.gliding = false;
+        if (camera.position.distanceTo(state.goalCam) < 0.3 * W) state.gliding = false;
       }
       controls.autoRotateSpeed = tune.auto_rotate;
     },
     draw() {
       applyLook(); controls.update();
       renderer.render(scene3, camera);
-      placeTags(state.focus === 'both' && state.inspect === null ? [[exodus, V3(20, 42, 0), 'EXODUS', 'us'], [exegesis, V3(0, 118, 0), 'EXEGESIS', 'them']] : []);
+      placeTags(state.focus === 'both' && state.inspect === null ? [[exodus, V3(20, 42, 0).multiplyScalar(W), 'EXODUS', 'us'], [exegesis, V3(0, 118, 0).multiplyScalar(W), 'EXEGESIS', 'them']] : []);
     },
   },
 };
@@ -1404,6 +1341,7 @@ if (!scenes[scene]) scene = 'play';
 if (scene === 'play') {
   focus(VIEWS[params.get('view')] ? params.get('view') : 'both', true);
   if (params.get('shield') === '1') { state.shield = true; state.raise = 1; }
+  if (params.get('barrage') === '1') state.barrage = true; // the drums firing, for pictures
   if (params.get('fire') === '1') state.fireAt = 1.2; // a test shot shortly after the start, for pictures
   if (params.get('inspect') !== null) inspect(Number(params.get('inspect')) || 0, true);
 }

@@ -3,10 +3,13 @@
 // Date: 2026-12-06
 // Every tuning value lives here, each with value, min, max and step. The game reads them live
 // through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
-// Iteration 2: the game is a 3D ship viewer (no gameplay yet). Units are metres.
+// Iteration 3: the game is a 3D ship viewer (no gameplay yet). Units are metres; ships are modelled
+// at 1/world_scale and shown world_scale times larger.
 window.CONFIG = {
   seed: 1, // every procedural random call reads rng(), seeded from this (or ?seed= in the address)
   volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+
+  world_scale: { value: 7, min: 1, max: 10, step: 0.5 },          // how many times larger the ships and world are built (read when built)
 
   // ---- Camera ----
   camera_fov: { value: 40, min: 20, max: 80, step: 1 },          // degrees
@@ -23,9 +26,12 @@ window.CONFIG = {
 
   // ---- Motion (a slow drift so the ships feel alive) ----
   ship_bob: { value: 0.6, min: 0, max: 4, step: 0.1 },           // metres of gentle drift
-  halo_spin: { value: 0.12, min: 0, max: 1, step: 0.01 },        // Exegesis halo rings (rad/s)
   planet_spin: { value: 0.004, min: 0, max: 0.05, step: 0.001 }, // rad/s
   debris_orbit: { value: 0.01, min: 0, max: 0.1, step: 0.002 },  // debris ring (rad/s)
+
+  // ---- The Exegesis gun drums (G to fire) ----
+  drum_spin: { value: 0.35, min: 0, max: 3, step: 0.05 },        // how fast the drums turn (rad/s)
+  drum_rate: { value: 0.6, min: 0.1, max: 4, step: 0.05 },       // seconds between shots from each drum
 
   // ---- Turrets ----
   turret_track: { value: 0.7, min: 0, max: 4, step: 0.05 },      // how fast the turrets turn to follow you (rad/s)
@@ -33,9 +39,9 @@ window.CONFIG = {
   // ---- Shields (the Exegesis, S to raise, F to fire a test shot) ----
   shield_opacity: { value: 1, min: 0, max: 3, step: 0.05 },      // overall brightness of the shield
   shield_sweep: { value: 1.4, min: 0.2, max: 6, step: 0.1 },     // seconds for the shield to sweep on from the bow
-  shield_hex: { value: 6, min: 2, max: 20, step: 0.5 },          // size of a hexagon cell (metres; read when built)
+  shield_hex: { value: 6, min: 2, max: 20, step: 0.5 },          // size of a hexagon cell (model units, times world_scale in metres; read when built)
   shield_hit: { value: 0.18, min: 0, max: 1, step: 0.01 },       // strength one test shot takes off
   shield_regen: { value: 0.05, min: 0, max: 0.5, step: 0.01 },   // strength regained per second
   shield_ripples: { value: 1.2, min: 0, max: 6, step: 0.1 },     // small ripples of its own, per second
-  shot_speed: { value: 650, min: 100, max: 3000, step: 25 },     // test shot speed (m/s)
+  shot_speed: { value: 4500, min: 500, max: 20000, step: 100 },  // test shot and drum shot speed (m/s)
 };
