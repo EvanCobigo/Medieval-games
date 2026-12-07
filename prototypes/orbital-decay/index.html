@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
-<!-- Question: Is flying the Exodus in a decaying, debris-choked orbit, while ordering a small fleet, fun for one 12-minute match? -->
+<!-- Question: Is duelling the Exegesis in the Exodus (flying it, aiming its guns, splitting its power, fighting a decaying orbit) fun enough to build on? -->
 <!-- Date: 2026-12-06 -->
 <html lang="en">
 <head>
@@ -31,6 +31,43 @@
   .us { color: #c9d4de; } .them { color: #e0b04a; }
   .tag { position: absolute; transform: translate(-50%, 0); font-size: 16px; letter-spacing: 3px; text-align: center; white-space: nowrap; }
   .tag small { display: block; font-size: 14px; color: #6f93ad; letter-spacing: 1px; }
+  /* the battle HUD */
+  #bhud { position: absolute; inset: 0; display: none; }
+  #bHeat { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,120,30,0) 40%, rgba(255,96,16,0.6) 100%); }
+  #bEgs { top: 18px; right: 18px; width: 330px; font-size: 14px; }
+  #bExo { bottom: 18px; left: 18px; width: 330px; font-size: 14px; }
+  #bKeys { bottom: 18px; right: 18px; font-size: 13px; line-height: 20px; color: #9fc3d8; }
+  #bKeys b, #bExo b, #bOver b { color: #dff4ff; font-weight: normal; }
+  #bhud .hd { font-size: 20px; letter-spacing: 4px; margin-bottom: 6px; }
+  #bhud .hd .dist { float: right; font-size: 14px; letter-spacing: 1px; color: #9fc3d8; margin-top: 4px; }
+  #bhud .phase { font-size: 13px; color: #e0b04a; margin-bottom: 8px; letter-spacing: 1px; }
+  #bhud .row { display: flex; justify-content: space-between; line-height: 20px; }
+  #bhud .bar2 { position: relative; height: 7px; background: rgba(255,255,255,0.08); margin: 3px 0 8px; }
+  #bhud .bar2 > div { height: 100%; }
+  #bhud .bar2.alt i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #ff5a40; }
+  #bhud .sub { display: flex; justify-content: space-between; font-size: 13px; line-height: 19px; color: #9fc3d8; }
+  #bhud .sub.dead { color: #ff7a5a; }
+  #bhud .pips i { display: inline-block; width: 16px; height: 9px; margin-left: 4px; background: rgba(255,255,255,0.1); }
+  #bhud .pips i.on { background: #8fd8ff; }
+  #bhud .pw { margin-top: 2px; }
+  #bhud .good { color: #9fe8a8; } #bhud .bad { color: #ff7a5a; }
+  #bMsg { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); text-align: center; font-size: 16px; letter-spacing: 2px; white-space: nowrap; }
+  #bMsg div { margin-bottom: 6px; text-shadow: 0 0 6px #000, 0 0 12px #000; }
+  #bAim { position: absolute; width: 28px; height: 28px; margin: -15px 0 0 -15px; border: 1.5px solid rgba(200,235,255,0.85); border-radius: 50%; }
+  #bAim::after { content: ''; position: absolute; left: 12px; top: 12px; width: 4px; height: 4px; background: rgba(200,235,255,0.9); }
+  #bAim.on { border-color: #ff7a5a; }
+  #bLead { position: absolute; width: 14px; height: 14px; margin: -8px 0 0 -8px; border: 1.5px solid #ffd36b; transform: rotate(45deg); }
+  #bArrow { position: absolute; width: 0; height: 0; margin: -9px 0 0 -10px; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 18px solid #e0b04a; }
+  #bOver { top: 50%; left: 50%; transform: translate(-50%, -50%); width: 560px; text-align: center; font-size: 15px; line-height: 22px; color: #9fc3d8; display: none; }
+  #bOver h2 { font-weight: normal; letter-spacing: 6px; font-size: 26px; margin: 4px 0 12px; color: #dff4ff; }
+  #bOver p { margin: 8px 0; } #bOver .go { margin-top: 16px; color: #dff4ff; }
+  #bhud.menu #bEgs, #bhud.menu #bExo, #bhud.menu #bKeys { display: none; }
+  #bhud.over #bKeys { display: none; }
+  @media (max-width: 1000px), (max-height: 560px) {
+    #bEgs, #bExo { width: 250px; font-size: 12px; padding: 10px 12px; } #bKeys { font-size: 11px; line-height: 16px; padding: 8px 10px; }
+    #bhud .hd { font-size: 16px; } #bhud .sub { font-size: 11px; line-height: 15px; } #bhud .row { line-height: 16px; } #bhud .bar2 { margin: 2px 0 5px; }
+    #bOver { width: 440px; font-size: 13px; line-height: 18px; } #bOver h2 { font-size: 20px; } #bMsg { font-size: 13px; top: 80px; }
+  }
 </style>
 </head>
 <body>
@@ -41,17 +78,20 @@
   <div id="keys" class="panel">
     <b>Drag</b> orbit the camera &nbsp; <b>Scroll</b> zoom &nbsp; <b>Right-drag</b> pan<br>
     <b>1</b> Exodus &nbsp; <b>2</b> Exegesis &nbsp; <b>3</b> both &nbsp; <b>I</b> inspect details, <b>Q</b> / <b>E</b> previous / next<br>
-    <b>S</b> Exegesis shield &nbsp; <b>F</b> test shot at it &nbsp; <b>G</b> Exegesis gun drums fire &nbsp; <b>Space</b> auto-orbit &nbsp; <b>M</b> mute
+    <b>S</b> Exegesis shield &nbsp; <b>F</b> test shot at it &nbsp; <b>G</b> Exegesis gun drums fire &nbsp; <b>Space</b> auto-orbit &nbsp; <b>M</b> mute<br>
+    <b>Enter</b> to battle
   </div>
   <div id="shieldbar" class="panel"><span class="them">EXEGESIS SHIELD</span> <span id="shieldpct"></span><div class="bar"><div class="fill" id="shieldfill"></div></div></div>
   <div id="tags"></div>
+  <div id="bhud"><div id="bHeat"></div><div id="bEgs" class="panel"></div><div id="bExo" class="panel"></div><div id="bKeys" class="panel"></div>
+    <div id="bMsg"></div><div id="bLead"></div><div id="bArrow"></div><div id="bAim"></div><div id="bOver" class="panel"></div></div>
 </div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
 <script>
 'use strict';
-// Orbital Decay, iteration 4: a 3D shipyard view of the two warships, the Exodus and the
-// Exegesis, in orbit over the dying world. No gameplay yet: it is built up from here together.
+// Orbital Decay: a duel between two warships, the Exodus and the Exegesis, in a decaying orbit over
+// the dying world, and a shipyard to look round them. The gameplay is built up from here together.
 // Every model is built in code and much of it generated from seeds: lofted hulls, an armour skin
 // cut into pockets of machinery, a cathedral generator, lathed engines with exhaust plumes; merged
 // per material so each ship is a handful of draw calls. Drawn in HDR with bloom.
@@ -1482,8 +1522,7 @@ function buildAll() {
   world = buildWorld(); scene3.add(world);
   exodus = buildExodus(); exegesis = buildExegesis();
   for (const s of [exodus, exegesis]) { s.scale.setScalar(W); s.userData.engineLight.distance *= W; }
-  exodus.position.set(70, 0, 90).multiplyScalar(W); exodus.rotation.y = 0.15;
-  exegesis.position.set(-190, 40, -180).multiplyScalar(W); exegesis.rotation.y = 0.2;
+  placeShipyard();
   scene3.add(exodus, exegesis);
   controls.addEventListener('start', () => { state.gliding = false; });
 }
@@ -1618,6 +1657,638 @@ function applyLook() {
   world.userData.sun.intensity = tune.sun_intensity; world.userData.fill.intensity = tune.fill_intensity;
   if (camera.fov !== tune.camera_fov) { camera.fov = tune.camera_fov; camera.updateProjectionMatrix(); }
 }
+// ---- The battle: the Exodus against the Exegesis ------------------------------------------------
+// You fly the Exodus from behind it, flat in the orbit plane (W/S throttle, A/D turn), aim with the
+// mouse and fire with a click or Space. Reactor power is split between engines, shields and guns
+// (1, 2, 3 move a pip; 4 evens them). The orbit decays all the time: R burns the engines to climb,
+// and below the danger line the atmosphere burns the hull. Debris drifts through the fight: it stops
+// shells and hurts to ram. The Exegesis turns its bow on you to bring its gun drums to bear, its
+// turrets fire all round, and each of its parts can be shot out. Break it (shield down, both drums
+// silenced), close in and press B to board it, then stay near while the boarding parties fight.
+const BH = {};
+for (const id of ['bhud', 'bExo', 'bEgs', 'bMsg', 'bOver', 'bAim', 'bLead', 'bArrow', 'bHeat', 'bKeys']) BH[id] = document.getElementById(id);
+const brandSub = document.querySelector('#brand div');
+
+// pointer: where the mouse aims, the fire button, right-drag to look round, scroll to zoom
+const ptr = { x: 0, y: 0, moved: false, fire: false, clicked: false, drag: false, lx: 0, ly: 0, dyaw: 0, dpitch: 0, dzoom: 0 };
+canvas.addEventListener('pointermove', e => {
+  ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.moved = true;
+  if (ptr.drag) { ptr.dyaw -= (e.clientX - ptr.lx) * 0.005; ptr.dpitch += (e.clientY - ptr.ly) * 0.004; ptr.lx = e.clientX; ptr.ly = e.clientY; }
+});
+canvas.addEventListener('pointerdown', e => {
+  ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2;
+  if (e.button === 0) { ptr.fire = true; ptr.clicked = true; ptr.moved = true; }
+  if (e.button === 2) { ptr.drag = true; ptr.lx = e.clientX; ptr.ly = e.clientY; }
+});
+addEventListener('pointerup', e => { if (e.button === 0) ptr.fire = false; if (e.button === 2) ptr.drag = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('wheel', e => { if (scene === 'play') ptr.dzoom += Math.sign(e.deltaY); }, { passive: true });
+
+// ---- Hit volumes, in each ship's model units ----
+// Shells are tested against boxes, not the hull's triangles: cheap enough for dozens a step.
+let SUBS = [], EGS_BOXES = [], EXO_BOX = null, battleBuilt = false, arena = null;
+function localBox(ship, obj) { // obj's box in ship-model units, measured with the ship at rest
+  const p = ship.position.clone(), r = ship.rotation.clone();
+  ship.position.set(0, 0, 0); ship.rotation.set(0, 0, 0); ship.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(obj);
+  b.min.divideScalar(W); b.max.divideScalar(W);
+  ship.position.copy(p); ship.rotation.copy(r); ship.updateMatrixWorld(true);
+  return b;
+}
+const box3 = (x0, y0, z0, x1, y1, z1) => new THREE.Box3(V3(x0, y0, z0), V3(x1, y1, z1));
+function buildBattle() {
+  if (battleBuilt) return; battleBuilt = true;
+  EXO_BOX = localBox(exodus, exodus.userData.hull);
+  const u = exegesis.userData, ch = CIT.top - CIT.base;
+  // the slab of the hull, the prow, the cathedral's lower mass and nave, the hanging towers
+  EGS_BOXES = [box3(-126, -28, -31.5, 158, 28, 31.5), box3(150, -12, -10, 176, 6, 10),
+    box3(CIT.x - CIT.hx, CIT.base, CIT.z - CIT.hz, CIT.x + CIT.hx, CIT.base + ch * 0.5, CIT.z + CIT.hz),
+    box3(CIT.x - 32, CIT.base, CIT.z - 12, CIT.x + 40, CIT.base + 18, CIT.z + 12),
+    ...KEEL.map(([kx, d]) => box3(kx - 8, -28 - d, -14, kx + 8, -28, 14))];
+  SUBS = [];
+  u.drums.forEach(d => SUBS.push({ name: (d.position.z < 0 ? 'Port' : 'Starboard') + ' gun drum', kind: 'drum', obj: d, boxes: [localBox(exegesis, d)], max: () => tune.sub_drum_hp }));
+  const bowX = Math.max(...u.turrets.map(t => t.position.x));
+  u.turrets.forEach(t => SUBS.push({ name: t.userData.kind === 'ultra3' ? (t.position.x === bowX ? 'Bow turret' : 'Foredeck turret') : (t.position.z < 0 ? 'Port' : 'Starboard') + ' shoulder turret', kind: 'turret', obj: t, boxes: [localBox(exegesis, t)], max: () => tune.sub_turret_hp }));
+  SUBS.push({ name: 'Shield projectors', kind: 'projectors', boxes: u.projGlows.map(s => new THREE.Box3().setFromCenterAndSize(s.position, V3(12, 12, 12))), max: () => tune.sub_projector_hp });
+  SUBS.push({ name: 'Engines', kind: 'engines', boxes: [box3(-142, -22, -34, -116, 26, 34)], max: () => tune.sub_engine_hp });
+  for (const s of SUBS) {
+    const c = s.boxes[0].getCenter(V3()); s.fire = glowSprite('#ff7a30', 30, 0.9); s.fire.position.copy(c); s.fire.visible = false; exegesis.add(s.fire);
+    for (const b of s.boxes) EGS_BOXES.push(b);
+  }
+  EGS_SHIELD_BOX = localBox(exegesis, exegesis.userData.shield).expandByScalar(2);
+  EXO_SHIELD_BOX = EXO_BOX.clone().expandByScalar(8);
+  // re-entry glow: sprites along the Exodus' underside and bow, lit by the atmosphere's heat
+  const eb = EXO_BOX;
+  exodus.userData.heat = [];
+  for (let i = 0; i < 9; i++) { const g = glowSprite(i % 3 ? '#ff7a30' : '#ffd0a0', rr(70, 120), 0); g.position.set(eb.min.x + (eb.max.x - eb.min.x) * (i + 0.5) / 9, eb.min.y + 4, rr(-0.4, 0.4) * (eb.max.z - eb.min.z) * (1 - i / 10)); exodus.add(g); exodus.userData.heat.push(g); }
+  arena = buildDebris(); scene3.add(arena.group);
+}
+// ---- Debris: rocks and wreck plates drifting through the fight ----
+function buildDebris() {
+  const group = new THREE.Group(), list = [];
+  const rock = new THREE.MeshStandardMaterial({ color: '#6f6a64', roughness: 0.85, metalness: 0.3, flatShading: true });
+  const plate = new THREE.MeshStandardMaterial({ color: '#4c525b', roughness: 0.45, metalness: 0.85, flatShading: true });
+  const geos = [new THREE.IcosahedronGeometry(1, 0), new THREE.DodecahedronGeometry(1, 0), new THREE.OctahedronGeometry(1, 0)];
+  for (let i = 0; i < 60; i++) {
+    const wreck = rng() < 0.3, m = new THREE.Mesh(wreck ? cbox(2, 0.3, 1.2, 0.05) : geos[i % 3], wreck ? plate : rock);
+    m.castShadow = m.receiveShadow = true; group.add(m);
+    list.push({ m, pos: V3(), vel: V3(), spin: V3(), r: 1, alive: true, cool: 0, wreck });
+  }
+  return { group, list };
+}
+function placeDebris() { // a fresh field for each battle, clear of where the ships start
+  const n = Math.round(tune.debris_count);
+  arena.list.forEach((d, i) => {
+    d.alive = i < n; d.m.visible = d.alive; d.cool = 0;
+    if (!d.alive) return;
+    let p;
+    for (let k = 0; k < 20; k++) {
+      const a = rr(0, Math.PI * 2), rad = Math.sqrt(rng()) * tune.arena_radius;
+      p = V3(Math.cos(a) * rad, rr(-1300, 250), Math.sin(a) * rad);
+      if (p.distanceTo(state.ex.pos) > 1500 && p.distanceTo(state.eg.pos) > 2200) break;
+    }
+    const size = rr(30, 150) * (d.wreck ? 1.4 : 1);
+    d.pos.copy(p); d.m.position.copy(p);
+    d.m.scale.set(size * rr(0.7, 1.3), size * rr(0.5, 1), size * rr(0.7, 1.3));
+    d.m.rotation.set(rr(0, 6), rr(0, 6), rr(0, 6));
+    d.r = size * (d.wreck ? 0.9 : 0.85);
+    d.vel.set(rr(-1, 1), rr(-0.2, 0.2), rr(-1, 1)).normalize().multiplyScalar(rr(2, 9));
+    d.spin.set(rr(-0.1, 0.1), rr(-0.1, 0.1), rr(-0.1, 0.1));
+  });
+}
+
+// ---- Geometry tests ----
+function segBox(a, b, box) { // where segment a-b first enters the box, as a share of its length, or -1
+  let t0 = 0, t1 = 1;
+  for (const k of ['x', 'y', 'z']) {
+    const d = b[k] - a[k];
+    if (Math.abs(d) < 1e-9) { if (a[k] < box.min[k] || a[k] > box.max[k]) return -1; continue; }
+    let u0 = (box.min[k] - a[k]) / d, u1 = (box.max[k] - a[k]) / d;
+    if (u0 > u1) { const s = u0; u0 = u1; u1 = s; }
+    t0 = Math.max(t0, u0); t1 = Math.min(t1, u1);
+    if (t0 > t1) return -1;
+  }
+  return t0;
+}
+function segSphere(a, b, c, r) {
+  const d = b.clone().sub(a), f = a.clone().sub(c), A = d.dot(d), Bq = 2 * f.dot(d), C = f.dot(f) - r * r;
+  if (C < 0) return 0;
+  const disc = Bq * Bq - 4 * A * C; if (disc < 0 || A === 0) return -1;
+  const t = (-Bq - Math.sqrt(disc)) / (2 * A); return t >= 0 && t <= 1 ? t : -1;
+}
+const fwd = h => V3(Math.cos(h), 0, -Math.sin(h));
+const headingTo = (from, to) => Math.atan2(-(to.z - from.z), to.x - from.x);
+
+// ---- Power: six pips across engines, shields and guns ----
+const engF = () => tune.pip_floor + state.ex.pips[0] * tune.pip_step;
+const gunF = () => tune.pip_floor + state.ex.pips[2] * tune.pip_step;
+const shieldTake = () => 1.3 - 0.15 * state.ex.pips[1];
+function movePip(i) {
+  const p = state.ex.pips;
+  if (i === 3) { p[0] = p[1] = p[2] = 2; blip(520); return; }
+  if (p[i] >= 4) return;
+  let j = -1; for (let k = 0; k < 3; k++) if (k !== i && p[k] > 0 && (j < 0 || p[k] > p[j])) j = k;
+  if (j < 0) return;
+  p[j]--; p[i]++; blip(440 + i * 160); events.push({ t: state.t, type: 'power', pips: p.slice() });
+}
+
+// ---- A battle ----
+function newBattle() {
+  seed = (Number(params.get('seed')) || CONFIG.seed) * 7919 + 101;
+  for (const s of state && state.shells || []) scene3.remove(s.obj);
+  for (const p of state && state.pods || []) scene3.remove(p.obj);
+  for (const f of state && state.fx || []) scene3.remove(f.s);
+  state = {
+    t: 0, fx: [], hitSlot: 0, rippleSlot: 4, shield: true, raise: 1, str: 1, rippleT: 0,
+    phase: 'title', result: null, time: 0, shake: 0, alarmT: 0, msgs: [], said: {},
+    ex: { pos: V3(0, 0, 3400), h: Math.PI / 2, v: 0, w: 0, throttle: 0.4, alt: tune.alt_start, hull: tune.exodus_hull, shield: tune.exodus_shield, shieldWait: 0, pips: [2, 2, 2], reload: exodus.userData.turrets.map((_, i) => i * 0.3), reboost: false, vel: V3() },
+    eg: { pos: V3(-2600, 0, -3000), h: 0.1, v: tune.egs_speed * 0.6, w: 0, hull: tune.egs_hull, shield: tune.egs_shield, up: true, reboot: 0, drumT: 0, drumNext: 0, reload: exegesis.userData.turrets.map((_, i) => 1 + i * 0.7), vel: V3() },
+    subs: SUBS.map(s => ({ hp: s.max(), dead: false })),
+    shells: [], pods: [], board: { launched: false, landed: false, progress: 0 },
+    aim: V3(), aimOn: false, cam: { yaw: 0, pitch: 0.3, dist: tune.chase_distance, look: V3() },
+    stats: { shots: 0, hits: 0 },
+  };
+  state.ex.v = tune.exodus_speed * state.ex.throttle;
+  placeDebris();
+  for (const s of SUBS) s.fire.visible = false;
+  for (const g of exegesis.userData.projGlows) g.visible = true;
+  for (const ship of [exodus, exegesis]) { ship.rotation.set(0, 0, 0); ship.rotation.order = 'YXZ'; }
+  placeShips(0);
+  const c = state.cam, back = fwd(state.ex.h).multiplyScalar(-c.dist);
+  camera.position.copy(state.ex.pos).add(back).add(V3(0, c.dist * 0.4, 0)); c.look.copy(state.ex.pos);
+}
+function msg(text, cls = '', life = 4) { state.msgs.push({ text, cls, life }); if (state.msgs.length > 4) state.msgs.shift(); }
+function once(key, text, cls) { if (!state.said[key]) { state.said[key] = 1; msg(text, cls, 6); } }
+const subAlive = kind => SUBS.some((s, i) => s.kind === kind && !state.subs[i].dead);
+const drumsSilenced = () => !subAlive('drum');
+const canBoard = () => !state.eg.up && drumsSilenced();
+
+function placeShips(dt) {
+  const { ex, eg } = state;
+  exodus.position.copy(ex.pos);
+  exodus.rotation.set(-clamp(ex.w / tune.exodus_turn, -1, 1) * 0.1, ex.h, 0);
+  eg.pos.y = Math.sin(state.t * 0.25 + 1) * tune.ship_bob * 1.4 * W;
+  exegesis.position.copy(eg.pos);
+  exegesis.rotation.set(-clamp(eg.w / tune.egs_turn, -1, 1) * 0.05, eg.h, 0);
+}
+
+// Aim a turret at a world point within its arc; true once it is on target and can fire
+function aimTurret(m, P, rate) {
+  const u = m.userData, L = m.worldToLocal(P.clone());
+  const yawW = Math.atan2(-L.z, L.x), rel = wrapA(yawW - u.center), inArc = Math.abs(rel) <= u.arc;
+  const want = u.center + clamp(rel, -u.arc, u.arc);
+  u.yaw.rotation.y += clamp(wrapA(want - u.yaw.rotation.y), -rate, rate);
+  const pw = Math.atan2(L.y - u.pitch.position.y, Math.hypot(L.x, L.z)), pc = clamp(pw, u.pmin, u.pmax);
+  u.pitch.rotation.z += clamp(pc - u.pitch.rotation.z, -rate, rate);
+  return inArc && pw > u.pmin - 0.03 && pw < u.pmax + 0.03 && Math.abs(wrapA(want - u.yaw.rotation.y)) < 0.04 && Math.abs(pc - u.pitch.rotation.z) < 0.04;
+}
+
+const SHELL = {};
+function shellLook(kind) {
+  if (!SHELL[kind]) {
+    const [r, len, col, glow, gs] = { us: [0.45, 16, '#fff2dc', '#ffe6c0', 14], turret: [0.55, 20, '#ff9a48', '#ffb060', 18], drum: [0.9, 36, '#ffa848', '#ffb84a', 30] }[kind];
+    SHELL[kind] = { geo: cyl(r * W, r * W, len * W, 8), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(3), toneMapped: false }), glow, gs };
+  }
+  return SHELL[kind];
+}
+function spawnShell(from, dir, speed, dmg, side, kind) {
+  const L = shellLook(kind), obj = new THREE.Group(), m = new THREE.Mesh(L.geo, L.mat);
+  m.quaternion.setFromUnitVectors(V3(0, 1, 0), dir); obj.add(m, glowSprite(L.glow, L.gs * W, 0.9));
+  obj.position.copy(from); scene3.add(obj);
+  state.shells.push({ obj, pos: from.clone(), vel: dir.clone().multiplyScalar(speed), life: tune.shell_range / speed, dmg, side });
+}
+function spread(dir, s) { return dir.clone().add(V3(rr(-s, s), rr(-s, s) * 0.6, rr(-s, s))).normalize(); }
+
+// ---- The Exodus at the helm ----
+function updateExodus(dt) {
+  const ex = state.ex, ef = engF(), fight = state.phase === 'fight';
+  if (fight) {
+    if (down.has('KeyW')) ex.throttle = Math.min(1, ex.throttle + tune.throttle_rate * dt);
+    if (down.has('KeyS')) ex.throttle = Math.max(-0.25, ex.throttle - tune.throttle_rate * dt);
+    for (let i = 0; i < 4; i++) if (pressed('Digit' + (i + 1))) movePip(i);
+  }
+  ex.reboost = fight && down.has('KeyR') && ex.pips[0] > 0 && ex.alt < tune.alt_start;
+  const turn = fight ? (down.has('KeyA') ? 1 : 0) - (down.has('KeyD') ? 1 : 0) : 0;
+  const vMax = tune.exodus_speed * ef * (ex.reboost ? 0.45 : 1);
+  ex.v += clamp(ex.throttle * vMax - ex.v, -tune.exodus_accel * dt, tune.exodus_accel * ef * dt);
+  ex.w += clamp(turn * tune.exodus_turn * Math.sqrt(ef) - ex.w, -tune.exodus_turn * dt, tune.exodus_turn * dt);
+  ex.h += ex.w * dt;
+  ex.vel.copy(fwd(ex.h)).multiplyScalar(ex.v);
+  ex.pos.addScaledVector(ex.vel, dt);
+  // the decaying orbit
+  if (fight) ex.alt -= tune.decay_rate * dt;
+  if (ex.reboost) ex.alt = Math.min(tune.alt_start, ex.alt + tune.reboost_rate * ef * dt);
+  ex.pos.y = (ex.alt - tune.alt_start) * tune.alt_drop;
+  if (fight && ex.alt < tune.alt_danger) {
+    const heat = (tune.alt_danger - ex.alt) / tune.alt_danger;
+    ex.hull -= tune.heat_damage * heat * dt;
+    once('alt', 'ALTITUDE CRITICAL: hold R to reboost', 'bad');
+    state.alarmT -= dt; if (state.alarmT <= 0) { state.alarmT = 1.1; tone(740, 0.18, 0.06, 'square', 700, 0.2); }
+    if (ex.alt <= 0) { ex.alt = 0; return endBattle('burned'); }
+  } else if (ex.alt > tune.alt_danger + 8) state.said.alt = 0;
+  // shields come back after a while without a hit, faster with power
+  ex.shieldWait -= dt;
+  if (ex.shieldWait <= 0) ex.shield = Math.min(tune.exodus_shield, ex.shield + tune.exodus_shield_regen * ex.pips[1] / 2 * dt);
+  // the guns: every turret trains on the aim point, and fires when on target, loaded and ordered to
+  const fire = fight && (ptr.fire || ptr.clicked || down.has('Space'));
+  exodus.userData.turrets.forEach((m, i) => {
+    const ok = aimTurret(m, state.aim, tune.gun_traverse * dt);
+    ex.reload[i] -= dt * gunF();
+    if (!fire || !ok || ex.reload[i] > 0) return;
+    ex.reload[i] = tune.gun_reload;
+    const u = m.userData, S = TURRET[u.kind];
+    for (const bz of S.barrels) {
+      const from = u.pitch.localToWorld(V3(u.len, 0, bz));
+      spawnShell(from, spread(state.aim.clone().sub(from).normalize(), tune.gun_spread), tune.shell_speed, tune.shell_damage, 'us', 'us');
+      state.stats.shots++;
+    }
+    flash(u.pitch.localToWorld(V3(u.len + 2, 0, 0)), '#fff0d8', 30 * W, 0.14);
+    gunSound(0.45);
+  });
+  // ramming debris
+  for (const d of arena.list) {
+    if (!d.alive || d.cool > 0) continue;
+    const L = exodus.worldToLocal(d.pos.clone()), q = L.clone().clamp(EXO_BOX.min, EXO_BOX.max);
+    if (q.distanceTo(L) * W > d.r) continue;
+    const rel = d.vel.clone().sub(ex.vel).length(), dmg = tune.ram_damage * (0.4 + rel / 100) * d.r / 100;
+    hurtExodus(dmg, d.pos, true);
+    const away = d.pos.clone().sub(ex.pos).setY(0).normalize();
+    d.vel.copy(away).multiplyScalar(ex.v * 0.8 + 20); d.cool = 2;
+    if (d.r < 70) { d.alive = false; d.m.visible = false; flash(d.pos, '#ffb070', d.r * 4, 0.6); }
+    msg('RAMMED DEBRIS', 'bad', 2.5); thudSound();
+    events.push({ t: state.t, type: 'ram', dmg: Math.round(dmg) });
+  }
+}
+function hurtExodus(dmg, at, ram) {
+  const ex = state.ex;
+  ex.shieldWait = tune.exodus_shield_delay;
+  if (!ram && ex.shield > 0) {
+    const take = dmg * shieldTake();
+    if (take <= ex.shield) { ex.shield -= take; flash(at, '#9fd8ff', 40 * W, 0.3); crackSound(0.3); return; }
+    dmg = (take - ex.shield) / shieldTake(); ex.shield = 0; once('exshield', 'OUR SHIELDS ARE DOWN', 'bad');
+  }
+  ex.hull -= dmg; state.shake = Math.min(1, state.shake + dmg / 150);
+  flash(at, '#ffb070', 36 * W, 0.45);
+  if (!ram) thudSound();
+  if (ex.hull <= 0) { ex.hull = 0; endBattle('destroyed'); }
+}
+
+// ---- The Exegesis: bow on to bring its drums to bear, turrets firing all round ----
+function updateExegesis(dt) {
+  const { ex, eg } = state, fight = state.phase === 'fight';
+  const dist = eg.pos.distanceTo(ex.pos), engOK = subAlive('engines') ? 1 : tune.egs_crippled;
+  const predAt = speed => ex.pos.clone().addScaledVector(ex.vel, ex.pos.distanceTo(eg.pos) / speed);
+  const pred = predAt(tune.enemy_shell_speed), bearing = headingTo(eg.pos, pred);
+  let want = bearing;
+  if (dist < tune.egs_close) want = bearing + (wrapA(eg.h - bearing) >= 0 ? 1.4 : -1.4); // too close: veer off
+  const turn = clamp(wrapA(want - eg.h) * 2, -1, 1);
+  eg.w += clamp(turn * tune.egs_turn * engOK - eg.w, -tune.egs_turn * dt, tune.egs_turn * dt);
+  eg.h += eg.w * dt;
+  eg.v += clamp(tune.egs_speed * engOK * (dist > tune.egs_close * 1.5 ? 1 : 0.5) - eg.v, -10 * dt, 10 * dt);
+  eg.vel.copy(fwd(eg.h)).multiplyScalar(eg.v);
+  eg.pos.addScaledVector(eg.vel, dt);
+  // keep the two hulls apart
+  const gap = ex.pos.clone().sub(eg.pos).setY(0), gl = gap.length();
+  if (gl < tune.egs_close * 0.55) ex.pos.addScaledVector(gap.normalize(), (tune.egs_close * 0.55 - gl) * Math.min(1, dt * 2));
+  // the gun drums turn, and fire one barrel at a time while the Exodus is off the bow
+  const offBow = Math.abs(wrapA(bearing - eg.h));
+  exegesis.userData.drums.forEach((d, i) => {
+    const k = SUBS.findIndex(s => s.obj === d), dead = state.subs[k].dead;
+    if (!dead) d.rotation.x += tune.drum_spin * dt;
+    for (const b of d.userData.barrels) b.position.x = Math.min(0, b.position.x + 9 * dt);
+  });
+  eg.drumT -= dt;
+  if (fight && offBow < tune.drum_cone && dist < tune.drum_range && eg.drumT <= 0) {
+    const live = exegesis.userData.drums.filter(d => !state.subs[SUBS.findIndex(s => s.obj === d)].dead);
+    if (live.length) {
+      const d = live[eg.drumNext++ % live.length], u = d.userData, b = u.barrels[u.next]; u.next = (u.next + 1) % u.barrels.length;
+      b.position.x = -5; eg.drumT = tune.drum_rate / live.length;
+      const from = b.localToWorld(V3(69, 0, 0));
+      spawnShell(from, spread(pred.clone().sub(from).normalize(), tune.enemy_spread), tune.enemy_shell_speed, tune.drum_damage, 'them', 'drum');
+      flash(from, '#ffe2a0', 50 * W, 0.2); gunSound(0.6);
+      once('drums', 'ITS GUN DRUMS ARE FIRING: get off its bow', 'bad');
+    }
+  }
+  // the turrets
+  const tp = predAt(tune.enemy_shell_speed);
+  exegesis.userData.turrets.forEach((m, i) => {
+    const k = SUBS.findIndex(s => s.obj === m);
+    if (state.subs[k].dead) { m.userData.pitch.rotation.z += (m.userData.pmin - m.userData.pitch.rotation.z) * dt; return; }
+    const ok = aimTurret(m, tp, tune.gun_traverse * 0.7 * dt);
+    eg.reload[i] -= dt;
+    if (!fight || !ok || eg.reload[i] > 0 || dist > tune.shell_range * 0.8) return;
+    eg.reload[i] = tune.enemy_turret_reload;
+    const u = m.userData, from = u.pitch.localToWorld(V3(u.len, 0, 0));
+    spawnShell(from, spread(tp.clone().sub(from).normalize(), tune.enemy_spread), tune.enemy_shell_speed, tune.enemy_turret_damage, 'them', 'turret');
+    flash(from, '#ffd890', 26 * W, 0.15); gunSound(0.25);
+  });
+  // its shield: regenerates while the projectors stand; knocked down, it reboots after a while
+  if (eg.up) eg.shield = Math.min(tune.egs_shield, eg.shield + tune.egs_shield_regen * dt);
+  else if (subAlive('projectors')) {
+    eg.reboot -= dt;
+    if (eg.reboot <= 0 && fight) { eg.up = true; eg.shield = tune.egs_shield * 0.3; msg('ITS SHIELD IS BACK UP', 'bad'); events.push({ t: state.t, type: 'egshield', up: true }); }
+  }
+}
+function hurtExegesis(dmg, a, b, t) { // a shell's segment a-b, entering at t
+  const { eg } = state, P = a.clone().lerp(b, t);
+  state.stats.hits++;
+  if (eg.up) {
+    const sh = exegesis.userData.shield;
+    addImpact(sh.worldToLocal(P.clone()), 1, true);
+    flash(P, '#fff4dc', 40 * W, 0.3); crackSound(0.5);
+    eg.shield -= dmg;
+    if (eg.shield <= 0) {
+      eg.shield = 0; eg.up = false; eg.reboot = tune.egs_shield_reboot;
+      msg(subAlive('projectors') ? `ITS SHIELD IS DOWN: back up in ${Math.round(eg.reboot)} s` : 'ITS SHIELD IS DOWN', 'good', 5);
+      crackSound(1.4); events.push({ t: state.t, type: 'egshield', up: false });
+    }
+    return;
+  }
+  flash(P, '#ffb070', 30 * W, 0.5); thudSound();
+  const floor = tune.egs_hull * tune.egs_hull_floor;
+  eg.hull = Math.max(floor, eg.hull - dmg * tune.hull_share);
+  if (eg.hull <= floor) once('floor', 'ITS ARMOUR HOLDS: it will not break. Take it.', 'good');
+  const L = exegesis.worldToLocal(P.clone());
+  SUBS.forEach((s, i) => {
+    const st = state.subs[i];
+    if (st.dead || !s.boxes.some(bx => bx.distanceToPoint(L) <= tune.splash)) return;
+    st.hp -= dmg;
+    if (st.hp <= 0) killSub(i);
+  });
+}
+function killSub(i) {
+  const s = SUBS[i], st = state.subs[i];
+  st.dead = true; st.hp = 0; s.fire.visible = true;
+  const c = exegesis.localToWorld(s.boxes[0].getCenter(V3()));
+  flash(c, '#ffd08a', 160 * W, 1.2); flash(c, '#ff7a30', 90 * W, 2); gunSound(0.9); thudSound();
+  msg(s.name.toUpperCase() + ' DESTROYED', 'good', 5);
+  events.push({ t: state.t, type: 'destroyed', what: s.name });
+  if (s.kind === 'projectors') { state.eg.up = false; state.eg.shield = 0; for (const g of exegesis.userData.projGlows) g.visible = false; msg('ITS SHIELD IS GONE FOR GOOD', 'good', 5); }
+  if (s.kind === 'engines') msg('ITS ENGINES ARE OUT: it is slow now', 'good', 5);
+  if (canBoard()) once('board', 'THE EXEGESIS IS BROKEN: close in and press B to board', 'good');
+}
+
+// ---- Shells in flight: debris stops them, shields take them, hulls and parts are hit ----
+const _a = V3(), _b = V3();
+function updateShells(dt) {
+  const { ex, eg } = state;
+  for (const s of state.shells) {
+    const a = s.pos.clone(); s.pos.addScaledVector(s.vel, dt); s.life -= dt; s.obj.position.copy(s.pos);
+    const b = s.pos;
+    let best = 2, hit = null;
+    for (const d of arena.list) {
+      if (!d.alive) continue;
+      const t = segSphere(a, b, d.pos, d.r * 0.85); if (t >= 0 && t < best) { best = t; hit = { d }; }
+    }
+    if (s.side === 'us') {
+      const la = exegesis.worldToLocal(_a.copy(a)), lb = exegesis.worldToLocal(_b.copy(b));
+      if (eg.up) {
+        // first a cheap box round the shield, then the shield itself
+        const t0 = segBox(la, lb, EGS_SHIELD_BOX);
+        if (t0 >= 0 && t0 < best) {
+          const dir = b.clone().sub(a), len = dir.length(); ray.set(a, dir.normalize()); ray.far = len;
+          const h = ray.intersectObject(exegesis.userData.shield, false)[0];
+          if (h && h.distance / len < best) { best = h.distance / len; hit = { eg: true }; }
+        }
+      } else for (const bx of EGS_BOXES) { const t = segBox(la, lb, bx); if (t >= 0 && t < best) { best = t; hit = { eg: true }; } }
+    } else {
+      const la = exodus.worldToLocal(_a.copy(a)), lb = exodus.worldToLocal(_b.copy(b));
+      const t = segBox(la, lb, ex.shield > 0 ? EXO_SHIELD_BOX : EXO_BOX);
+      if (t >= 0 && t < best) { best = t; hit = { ex: true }; }
+    }
+    if (hit) {
+      s.done = true;
+      const P = a.clone().lerp(b, best);
+      if (hit.d) { flash(P, '#ffc890', 22 * W, 0.35); hit.d.vel.addScaledVector(s.vel.clone().normalize(), 1.5); }
+      else if (hit.eg) hurtExegesis(s.dmg, a, b, best);
+      else if (hit.ex && state.phase === 'fight') hurtExodus(s.dmg, P, false);
+    } else if (s.life <= 0) s.done = true;
+    if (s.done) scene3.remove(s.obj);
+  }
+  state.shells = state.shells.filter(s => !s.done);
+}
+let EGS_SHIELD_BOX = null, EXO_SHIELD_BOX = null;
+
+// ---- Debris drifts and tumbles; the Exegesis ploughs through it ----
+function updateDebris(dt) {
+  const egBox = EGS_BOXES[0];
+  for (const d of arena.list) {
+    if (!d.alive) continue;
+    d.cool -= dt;
+    d.pos.addScaledVector(d.vel, dt); d.vel.multiplyScalar(1 - 0.02 * dt);
+    d.m.position.copy(d.pos); d.m.rotation.x += d.spin.x * dt; d.m.rotation.y += d.spin.y * dt; d.m.rotation.z += d.spin.z * dt;
+    const L = exegesis.worldToLocal(d.pos.clone()), q = L.clone().clamp(egBox.min, egBox.max);
+    if (q.distanceTo(L) * W < d.r) d.vel.copy(d.pos.clone().sub(state.eg.pos).setY(0).normalize().multiplyScalar(state.eg.v + 15));
+  }
+}
+
+// ---- Boarding ----
+let POD_MAT = null;
+function tryBoard() {
+  const { ex, eg, board } = state, dist = ex.pos.distanceTo(eg.pos);
+  if (board.launched) return;
+  if (eg.up) return msg('ITS SHIELD IS STILL UP', 'bad', 3);
+  if (!drumsSilenced()) return msg('ITS GUN DRUMS ARE STILL FIRING', 'bad', 3);
+  if (dist > tune.board_range) return msg(`TOO FAR TO BOARD: close within ${(tune.board_range / 1000).toFixed(1)} km`, 'bad', 3);
+  board.launched = true; blip(660); blip(990);
+  msg('BOARDING PARTIES AWAY', 'good', 4);
+  events.push({ t: state.t, type: 'board' });
+  const pg = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    if (!POD_MAT) POD_MAT = new THREE.MeshStandardMaterial({ color: '#8a9098', roughness: 0.4, metalness: 0.8 });
+    const obj = new THREE.Group(), m = new THREE.Mesh(cbox(10 * W, 3 * W, 4 * W, 1 * W), POD_MAT);
+    obj.add(m, glowSprite('#bfe9ff', 30 * W, 0.9));
+    const from = exodus.localToWorld(V3(rr(-40, 60), 8, rr(-30, 30)));
+    obj.position.copy(from); scene3.add(obj);
+    state.pods.push({ obj, from, to: V3(rr(-100, 120), rr(10, 26), rr(-25, 25)), t: 0, dur: rr(3, 5) });
+  }
+}
+function updateBoarding(dt) {
+  const { ex, eg, board } = state;
+  for (const p of state.pods) {
+    if (p.landed) continue;
+    p.t += dt; const k = Math.min(1, p.t / p.dur), to = exegesis.localToWorld(p.to.clone());
+    p.obj.position.copy(p.from).lerp(to, k * k * (3 - 2 * k)); p.obj.lookAt(to);
+    if (k >= 1) { p.landed = true; scene3.remove(p.obj); flash(to, '#bfe9ff', 40 * W, 0.5); }
+  }
+  if (board.launched && !board.landed && state.pods.every(p => p.landed)) { board.landed = true; msg('BOARDING PARTIES ABOARD: stay close while they fight through', 'good', 6); }
+  if (!board.landed) return;
+  const near = ex.pos.distanceTo(eg.pos) < tune.board_range * 1.5, hullK = 1 + (1 - eg.hull / tune.egs_hull);
+  board.progress = clamp(board.progress + (near ? tune.board_rate * hullK : -tune.board_rate * 0.5) / 100 * dt, 0, 1);
+  if (!near) once('cutoff', 'TOO FAR: the boarding parties are cut off', 'bad'); else state.said.cutoff = 0;
+  if (board.progress >= 1) endBattle('captured');
+}
+
+function endBattle(result) {
+  if (state.phase !== 'fight') return;
+  state.phase = 'over'; state.result = result;
+  events.push({ t: state.t, type: 'over', result });
+  if (result === 'captured') { blip(660); blip(880); blip(1320); }
+  else { for (let i = 0; i < 6; i++) flash(state.ex.pos.clone().add(V3(rr(-400, 400), rr(-60, 120), rr(-300, 300))), '#ffb070', rr(80, 220) * W, rr(1, 2.5)); gunSound(1); thudSound(); }
+}
+
+// ---- Camera and aim ----
+const _ndc = new THREE.Vector2();
+function updateBattleCamera(dt) {
+  const { ex, cam } = state;
+  cam.yaw += ptr.dyaw; cam.pitch = clamp(cam.pitch + ptr.dpitch, -0.15, 1.3);
+  cam.dist = clamp(cam.dist * (1 + ptr.dzoom * 0.08), 900, 9000); ptr.dyaw = ptr.dpitch = ptr.dzoom = 0;
+  if (state.phase === 'title') cam.yaw += dt * 0.08;
+  else if (!ptr.drag) cam.yaw *= 1 - Math.min(1, dt * tune.camera_return);
+  const h = ex.h + cam.yaw, back = V3(-Math.cos(h) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.sin(h) * Math.cos(cam.pitch));
+  const want = ex.pos.clone().addScaledVector(back, cam.dist), look = ex.pos.clone().addScaledVector(fwd(ex.h), 300).add(V3(0, 120, 0));
+  const k = 1 - Math.exp(-dt * 5);
+  camera.position.lerp(want, k); cam.look.lerp(look, k);
+  state.shake = Math.max(0, state.shake - dt * 1.5);
+  const sk = state.shake * 25;
+  camera.lookAt(cam.look.clone().add(V3(rr(-sk, sk), rr(-sk, sk), rr(-sk, sk))));
+  camera.updateMatrixWorld();
+  // the aim point: where the mouse ray meets the Exegesis, or level with it
+  _ndc.set(ptr.x, ptr.y); ray.setFromCamera(_ndc, camera);
+  const o = exegesis.worldToLocal(ray.ray.origin.clone()), e2 = exegesis.worldToLocal(ray.ray.origin.clone().addScaledVector(ray.ray.direction, 30000));
+  let best = 2; for (const bx of EGS_BOXES) { const t = segBox(o, e2, bx); if (t >= 0 && t < best) best = t; }
+  state.aimOn = best <= 1;
+  const dE = state.aimOn ? best * 30000 : camera.position.distanceTo(state.eg.pos);
+  state.aim.copy(ray.ray.origin).addScaledVector(ray.ray.direction, dE);
+  // until the mouse first moves, the guns train on where the Exegesis will be when the shells arrive
+  if (!ptr.moved) { state.aim.copy(state.eg.pos).addScaledVector(state.eg.vel, ex.pos.distanceTo(state.eg.pos) / tune.shell_speed); state.aimOn = true; }
+  // the sun's shadows follow the Exodus
+  const sun = world.userData.sun; sun.position.copy(ex.pos).addScaledVector(SUN_DIR, 900 * W); sun.target.position.copy(ex.pos); sun.target.updateMatrixWorld();
+}
+
+// ---- The look of both ships as they fight ----
+function animateBattle(dt) {
+  state.t += dt;
+  const { ex, eg } = state, t = state.t, flick = 0.92 + 0.08 * Math.sin(t * 31) * Math.sin(t * 17);
+  const exPow = 0.3 + 0.7 * Math.abs(ex.throttle) + (ex.reboost ? 0.8 : 0), egPow = subAlive('engines') ? 1 : 0.12;
+  for (const [ship, k] of [[exodus, exPow], [exegesis, egPow]]) {
+    for (const s of ship.userData.glows) s.material.opacity = s.userData.base * tune.engine_glow * flick * Math.min(1.4, k);
+    for (const p of ship.userData.plumes) { const u = p.material.uniforms; u.time.value = t; u.power.value = p.userData.base * tune.engine_glow * tune.plume * k; }
+    ship.userData.engineLight.intensity = ship.userData.lightBase * W * W * tune.engine_glow * flick * Math.min(1.4, k);
+  }
+  const heat = ex.alt < tune.alt_danger ? 1 - ex.alt / tune.alt_danger : 0;
+  for (const g of exodus.userData.heat) g.material.opacity = heat * (0.55 + 0.45 * Math.sin(t * 13 + g.position.x));
+  for (const s of SUBS) if (s.fire.visible) { s.fire.material.opacity = 0.6 + 0.4 * Math.sin(t * 9 + s.boxes[0].min.x); s.fire.scale.setScalar((28 + 8 * Math.sin(t * 5)) ); }
+  for (const s of exegesis.userData.insGlows) s.material.opacity = s.userData.base * tune.insignia_glow * (0.85 + 0.15 * Math.sin(t * 1.3));
+  // the shield's look follows its strength
+  const sh = exegesis.userData.shield, u = sh.material.uniforms;
+  state.shield = eg.up; state.raise = clamp(state.raise + (eg.up ? 1 : -1) * dt / tune.shield_sweep, 0, 1);
+  state.str = eg.shield / tune.egs_shield; sh.visible = state.raise > 0;
+  u.raise.value = state.raise; u.str.value = Math.max(0.05, state.str); u.time.value = t; u.glow.value = tune.shield_opacity;
+  for (const s of exegesis.userData.projGlows) s.material.opacity = s.userData.base * (0.15 + 0.85 * state.raise);
+  MAT.projector.color.setScalar(0.5 + 1.6 * state.raise);
+  MAT.redLight.color.copy(RED).multiplyScalar(Math.floor(t * 1.2) % 2 ? 1 : 0.15);
+  for (const f of state.fx) { f.life -= dt; f.s.material.opacity = Math.max(0, f.life / f.max); if (f.life <= 0) scene3.remove(f.s); }
+  state.fx = state.fx.filter(f => f.life > 0);
+  world.userData.planet.rotation.y += tune.planet_spin * dt;
+  world.userData.debris.rotation.y += tune.debris_orbit * dt;
+}
+
+// ---- The HUD ----
+const bar = (v, col) => `<div class="bar2"><div style="width:${(clamp(v, 0, 1) * 100).toFixed(1)}%;background:${col}"></div></div>`;
+const pips = n => '<span class="pips">' + [0, 1, 2, 3].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('') + '</span>';
+function drawBattleHud() {
+  const { ex, eg, board } = state, dist = ex.pos.distanceTo(eg.pos);
+  const altK = ex.alt / tune.alt_start, danger = tune.alt_danger / tune.alt_start;
+  BH.bExo.innerHTML = `<div class="hd us">EXODUS</div>
+    <div class="row"><span>Hull</span><span>${Math.ceil(ex.hull)}</span></div>${bar(ex.hull / tune.exodus_hull, ex.hull / tune.exodus_hull > 0.3 ? '#c9d4de' : '#ff5a40')}
+    <div class="row"><span>Shields</span><span>${Math.ceil(ex.shield)}</span></div>${bar(ex.shield / tune.exodus_shield, '#8fd8ff')}
+    <div class="row"><span>Altitude${ex.reboost ? ' <b class="good">REBOOST</b>' : ''}</span><span class="${ex.alt < tune.alt_danger ? 'bad' : ''}">${ex.alt.toFixed(1)} km</span></div>
+    <div class="bar2 alt"><div style="width:${(altK * 100).toFixed(1)}%;background:${ex.alt < tune.alt_danger ? '#ff5a40' : '#c9d4de'}"></div><i style="left:${(danger * 100).toFixed(1)}%"></i></div>
+    <div class="row"><span>Throttle ${Math.round(ex.throttle * 100)}%</span><span>${Math.round(ex.v)} m/s</span></div>
+    <div class="row pw"><span><b>1</b> Engines</span>${pips(ex.pips[0])}</div><div class="row pw"><span><b>2</b> Shields</span>${pips(ex.pips[1])}</div><div class="row pw"><span><b>3</b> Guns</span>${pips(ex.pips[2])}</div>`;
+  const phase = board.landed ? `BOARDING ${Math.floor(board.progress * 100)}%` : canBoard() ? 'BROKEN: board it (B)' : 'BREAK IT: shield down, drums silenced';
+  BH.bEgs.innerHTML = `<div class="hd them">EXEGESIS <span class="dist">${(dist / 1000).toFixed(1)} km</span></div><div class="phase">${phase}</div>
+    <div class="row"><span>Shield</span><span>${eg.up ? Math.ceil(eg.shield) : subAlive('projectors') && eg.reboot < 1e6 ? 'down · ' + Math.ceil(eg.reboot) + ' s' : subAlive('projectors') ? 'down' : 'gone'}</span></div>${bar(eg.up ? eg.shield / tune.egs_shield : 0, '#ffd36b')}
+    <div class="row"><span>Hull</span><span>${Math.ceil(eg.hull / tune.egs_hull * 100)}%</span></div>${bar(eg.hull / tune.egs_hull, '#e0b04a')}
+    ${board.landed ? '<div class="row"><span>Boarding</span><span></span></div>' + bar(board.progress, '#bfe9ff') : ''}
+    ${SUBS.map((s, i) => { const st = state.subs[i]; return `<div class="sub ${st.dead ? 'dead' : ''}"><span>${s.name}</span><span>${st.dead ? 'destroyed' : Math.ceil(st.hp / s.max() * 100) + '%'}</span></div>`; }).join('')}`;
+  BH.bMsg.innerHTML = state.msgs.map(m => `<div class="${m.cls}" style="opacity:${Math.min(1, m.life)}">${m.text}</div>`).join('');
+  BH.bHeat.style.opacity = ex.alt < tune.alt_danger ? (0.25 + 0.75 * (1 - ex.alt / tune.alt_danger)).toFixed(2) : 0;
+  // the aim ring, the lead mark (where to aim to hit it as it moves) and an arrow when it is off screen
+  const fight = state.phase === 'fight';
+  BH.bAim.style.display = fight ? 'block' : 'none';
+  BH.bAim.style.left = ((ptr.x + 1) / 2 * innerWidth) + 'px'; BH.bAim.style.top = ((1 - ptr.y) / 2 * innerHeight) + 'px';
+  BH.bAim.className = state.aimOn ? 'on' : '';
+  const tof = dist / tune.shell_speed, lead = eg.pos.clone().addScaledVector(eg.vel, tof).project(camera);
+  const onScreen = lead.z < 1 && Math.abs(lead.x) < 1 && Math.abs(lead.y) < 1;
+  BH.bLead.style.display = fight && onScreen ? 'block' : 'none';
+  if (onScreen) { BH.bLead.style.left = ((lead.x + 1) / 2 * innerWidth) + 'px'; BH.bLead.style.top = ((1 - lead.y) / 2 * innerHeight) + 'px'; }
+  const p = eg.pos.clone().project(camera), off = p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1;
+  BH.bArrow.style.display = fight && off ? 'block' : 'none';
+  if (off) {
+    let x = p.x, y = p.y; if (p.z > 1) { x = -x; y = -y; }
+    const a = Math.atan2(y, x), r = 0.9 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    BH.bArrow.style.left = ((Math.cos(a) * r * 0.95 + 1) / 2 * innerWidth) + 'px'; BH.bArrow.style.top = ((1 - Math.sin(a) * r * 0.9) / 2 * innerHeight) + 'px';
+    BH.bArrow.style.transform = `rotate(${(Math.PI / 2 - a).toFixed(3)}rad)`;
+  }
+  // the screens: before the fight, paused, and after it
+  let o = '';
+  if (state.phase === 'title') o = `<h2>THE DUEL</h2><p>The <span class="them">Exegesis</span> has found the <span class="us">Exodus</span> over the dying world.</p>
+    <p><b>Break it:</b> bring its shield down and shoot out both of its gun drums. Then close in and press <b>B</b> to <b>board it</b>, and stay near while your boarding parties take it.</p>
+    <p>Your orbit is decaying: hold <b>R</b> to burn back up before the atmosphere takes you. Keep off its bow, where the drums can reach you.</p>
+    <p class="go"><b>Enter</b> engage &nbsp; <b>Y</b> shipyard</p>`;
+  else if (state.phase === 'paused') o = `<h2>PAUSED</h2><p class="go"><b>Esc</b> or <b>Enter</b> resume &nbsp; <b>Y</b> shipyard</p>`;
+  else if (state.phase === 'over') {
+    const r = state.result, kills = state.subs.filter(s => s.dead).length;
+    o = `<h2 class="${r === 'captured' ? 'good' : 'bad'}">${r === 'captured' ? 'EXEGESIS CAPTURED' : r === 'burned' ? 'BURNED UP IN THE ATMOSPHERE' : 'EXODUS DESTROYED'}</h2>
+      <p>${r === 'captured' ? 'Your boarding parties hold the cathedral. The Ascendancy flagship is yours.' : r === 'burned' ? 'The orbit decayed under you and the Exodus fell into the atmosphere.' : 'The Exodus broke apart under the Exegesis\' guns.'}</p>
+      <p>Time ${Math.floor(state.time / 60)}:${String(Math.floor(state.time % 60)).padStart(2, '0')} &nbsp; Hits ${state.stats.hits} of ${state.stats.shots} &nbsp; Parts destroyed ${kills} of ${SUBS.length}</p>
+      <p class="go"><b>Enter</b> fight again &nbsp; <b>Y</b> shipyard</p>`;
+  }
+  BH.bOver.style.display = o ? 'block' : 'none'; if (o) BH.bOver.innerHTML = o;
+  BH.bhud.className = state.phase === 'title' || state.phase === 'paused' ? 'menu' : state.phase === 'over' ? 'over' : '';
+}
+
+// ---- Moving between the shipyard and the battle ----
+function enterBattle() {
+  buildBattle();
+  scene = 'play'; newBattle();
+  controls.enabled = false; controls.autoRotate = false;
+  cardEl.style.display = 'none'; document.getElementById('keys').style.display = 'none'; barEl.style.display = 'none'; tagsEl.innerHTML = '';
+  BH.bhud.style.display = 'block'; BH.bKeys.innerHTML = BATTLE_KEYS; brandSub.textContent = 'THE DUEL';
+  canvas.style.cursor = 'crosshair'; arena.group.visible = true;
+}
+function enterShipyard() {
+  for (const s of state.shells || []) scene3.remove(s.obj);
+  for (const p of state.pods || []) scene3.remove(p.obj);
+  for (const f of state.fx || []) scene3.remove(f.s);
+  scene = 'shipyard'; reset();
+  for (const s of SUBS) s.fire.visible = false;
+  for (const g of exegesis.userData.projGlows) g.visible = true;
+  for (const g of exodus.userData.heat || []) g.material.opacity = 0;
+  placeShipyard();
+  if (arena) arena.group.visible = false;
+  const sun = world.userData.sun; sun.position.copy(SUN_DIR).multiplyScalar(900 * W); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
+  controls.enabled = true; controls.autoRotate = true;
+  cardEl.style.display = ''; document.getElementById('keys').style.display = '';
+  BH.bhud.style.display = 'none'; brandSub.textContent = 'SHIPYARD VIEW'; canvas.style.cursor = '';
+  focus('both', true);
+}
+const BATTLE_KEYS = `<b>W</b> / <b>S</b> throttle &nbsp; <b>A</b> / <b>D</b> turn &nbsp; <b>Mouse</b> aim<br><b>Click</b> or <b>Space</b> fire &nbsp; <b>R</b> reboost &nbsp; <b>B</b> board<br><b>1</b> <b>2</b> <b>3</b> power to engines, shields, guns &nbsp; <b>4</b> even<br><b>Right-drag</b> look &nbsp; <b>Scroll</b> zoom &nbsp; <b>Esc</b> pause &nbsp; <b>M</b> mute`;
+
+const battleScene = {
+  update(dt) {
+    const ph = state.phase;
+    if (ph === 'title' && pressed('Enter')) { state.phase = 'fight'; blip(660); events.push({ t: state.t, type: 'engage' }); msg('ENGAGE', 'good', 2); }
+    else if (ph === 'fight' && pressed('Escape')) { state.phase = 'paused'; return; }
+    else if (ph === 'paused') { if (pressed('Escape') || pressed('Enter')) state.phase = 'fight'; else if (pressed('KeyY')) return enterShipyard(); return; }
+    else if (ph === 'over' && pressed('Enter')) { newBattle(); state.phase = 'fight'; return; }
+    if ((ph === 'title' || ph === 'over') && pressed('KeyY')) return enterShipyard();
+    if (state.phase === 'fight') { state.time += dt; if (pressed('KeyB')) tryBoard(); }
+    if (state.phase !== 'title') { updateExodus(dt); updateExegesis(dt); updateDebris(dt); updateShells(dt); updateBoarding(dt); }
+    for (const m of state.msgs) m.life -= dt; state.msgs = state.msgs.filter(m => m.life > 0);
+    animateBattle(dt); placeShips(dt); updateBattleCamera(dt);
+    ptr.clicked = false;
+  },
+  draw() { applyLook(); renderScene(); drawBattleHud(); },
+};
+function placeShipyard() {
+  for (const s of [exodus, exegesis]) { s.rotation.order = 'XYZ'; s.rotation.set(0, 0, 0); }
+  exodus.position.set(70, 0, 90).multiplyScalar(W); exodus.rotation.y = 0.15;
+  exegesis.position.set(-190, 40, -180).multiplyScalar(W); exegesis.rotation.y = 0.2;
+}
+
 let figuresSet = false;
 const scenes = {
   // Every ship side by side, each named
@@ -1638,8 +2309,10 @@ const scenes = {
       placeTags([[exodus, V3(20, -50, 0).multiplyScalar(W), 'EXODUS<small>battleship · the commander</small>', 'us'], [exegesis, V3(10, -80, 0).multiplyScalar(W), 'EXEGESIS<small>Ascendancy flagship</small>', 'them']]);
     },
   },
-  play: {
+  // The shipyard: look round both ships, inspect their details, try the shield and the drums
+  shipyard: {
     update(dt) {
+      if (pressed('Enter')) return enterBattle();
       if (pressed('Digit1')) focus('exodus');
       if (pressed('Digit2')) focus('exegesis');
       if (pressed('Digit3')) focus('both');
@@ -1665,6 +2338,8 @@ const scenes = {
       placeTags(state.focus === 'both' && state.inspect === null ? [[exodus, V3(20, 42, 0).multiplyScalar(W), 'EXODUS', 'us'], [exegesis, V3(0, 118, 0).multiplyScalar(W), 'EXEGESIS', 'them']] : []);
     },
   },
+  // The game: the duel
+  play: battleScene,
 };
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
@@ -1698,9 +2373,21 @@ window.game = {
 
 reset();
 buildAll();
-scene = params.get('scene') || 'play';
+// the shipyard's own address options open the shipyard; otherwise the game opens on the duel
+const yardHooks = ['view', 'inspect', 'shield', 'barrage', 'fire'].some(k => params.get(k) !== null);
+scene = params.get('scene') || (yardHooks ? 'shipyard' : 'play');
 if (!scenes[scene]) scene = 'play';
 if (scene === 'play') {
+  enterBattle();
+  if (params.get('near') === '1') { state.ex.pos.copy(state.eg.pos).add(V3(0, 0, 1700)); state.ex.h = 0.1; state.ex.throttle = 0.45; state.ex.v = 0.45 * tune.exodus_speed; placeShips(0); } // close to it, for pictures
+  if (params.get('fight') === '1') state.phase = 'fight';                         // straight into the fight
+  if (params.get('broken') === '1') { SUBS.forEach((s, i) => { if (s.kind === 'drum') killSub(i); }); state.eg.up = false; state.eg.shield = 0; state.eg.reboot = 1e9; state.msgs = []; } // ready to board
+  if (params.get('alt') !== null) state.ex.alt = Number(params.get('alt'));      // a set altitude (km), e.g. low in the atmosphere
+  if (params.get('board') === '1') tryBoard();                                   // the boarding parties away at once
+  const skip = Math.round((Number(params.get('skip')) || 0) / STEP);              // play this many seconds before the first picture
+  for (let i = 0; i < 90 + skip; i++) battleScene.update(STEP);                  // (and settle the camera)
+}
+if (scene === 'shipyard') {
   focus(VIEWS[params.get('view')] ? params.get('view') : 'both', true);
   if (params.get('shield') === '1') { state.shield = true; state.raise = 1; }
   if (params.get('barrage') === '1') state.barrage = true; // the drums firing, for pictures

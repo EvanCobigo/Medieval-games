@@ -215,13 +215,17 @@ After play (answers to the questions): Spires: Allow spires. Proportions: Long s
 
 After play: alright, the bloom effect is broken, yielding black boxes that block the screen. fit it. also remove the high pitched whining noise.
 
-**Pitch:** Two flagships in 3D over a dying world: the commander's battleship *Exodus* and the Ascendancy's golden *Exegesis*. The game is built up from here, together.
+After play: generate a core gameplay loop, after consulting me on how to approach it. use the prompts I've provided to do so. It should be relatively rudimentary, just design an actual gameplay loop that we can work together on.
 
-**Genre:** space combat + real-time strategy (the gameplay is to be rebuilt, step by step)
+After play (answers to the questions): Piloting: Helm + gunner. The fight: Duel the Exegesis. Systems: Power distribution, Subsystem targeting, Orbital decay, Debris as cover. Ending: Break it, then board it.
 
-**Controls:** drag to orbit the camera · scroll to zoom · right-drag to pan · 1 Exodus, 2 Exegesis, 3 both · I inspect details up close, Q / E previous / next · S the Exegesis' shield · F fire a test shot at it · G the Exegesis' gun drums fire · Space auto-orbit · M mute
+**Pitch:** You fly the commander's battleship *Exodus* in a duel with the Ascendancy's golden *Exegesis*, over a dying world whose orbit is decaying under you: break the Exegesis, then board it. A shipyard lets you look round both ships. The game is built up from here, together.
 
-**Question:** Do the two flagships look and feel like the ships of this war, worth building a game around?
+**Genre:** space combat: a capital-ship duel, flown and gunned from behind the helm (the strategy layer is to come)
+
+**Controls:** the duel: W / S throttle · A / D turn · mouse aim · click or Space fire · R reboost · B board · 1, 2, 3 power to engines, shields, guns, 4 even · right-drag look round · scroll zoom · Esc pause · Enter engage / fight again · Y shipyard · M mute. The shipyard: drag to orbit the camera · scroll to zoom · right-drag to pan · 1 Exodus, 2 Exegesis, 3 both · I inspect details up close, Q / E previous / next · S the Exegesis' shield · F fire a test shot at it · G the Exegesis' gun drums fire · Space auto-orbit · Enter to battle
+
+**Question:** Is duelling the Exegesis in the Exodus (flying it, aiming its guns, splitting its power, fighting a decaying orbit) fun enough to build on?
 
 **Hooks:** two kilometre-long flagships built around ultra-heavy guns: the Exodus, a wide, flat, scarred gunmetal dagger with a few huge turrets and blue-white engines; the Exegesis, a long gold slab of a gothic cathedral-warship, buttressed bays down its flanks, a generated cathedral of spires and domes aft, towers hanging under its keel and an armoured prow, with two rotating gun drums of ultra-heavy cannons, an all-gold figurehead and a shield that cracks where it is hit.
 
@@ -233,18 +237,34 @@ After play: alright, the bloom effect is broken, yielding black boxes that block
 - View: 3D · Camera: free orbit around a chosen ship, gliding between ships.
 
 ## First minute
-The view opens on both flagships in orbit over the planet. You drag to turn around them, press 1 to glide to the Exodus and read its card, then I to fly in close to its guns, citadel, engines and fighter bays, the huge turrets sweeping slowly along their arcs. Press 2 for the Exegesis, G to set its gun drums turning and firing, S to sweep its shield on from the bow, and F to fire a test shot that cracks it.
-
+The duel opens on the Exodus from behind, the Exegesis 7 km off across a field of drifting debris, and a card that says what to do: break it, then board it. Enter engages. You throttle up, turn to keep off its bow, put the mouse on it (or ahead of it, on the gold diamond that leads it) and fire; your turrets train round and the shells take a few seconds to cross. Its turrets answer, and when its bow swings onto you its gun drums open up. Within the minute its shield is cracking, your own shields are falling, and the altitude bar has begun to slide.
 ## Challenge
-None yet: there is no gameplay in this build. The challenge comes back as the game is rebuilt together.
+Keeping the Exodus off the Exegesis' bow, where its gun drums reach, while keeping your guns on it; leading shots at long range; deciding where the reactor's power goes; and, all the while, the orbit decaying under you, so every climb (R) costs speed and attention.
+
 
 ## Core loop
-- None yet: look at the ships. The loop is rebuilt step by step.
+- Fly and fire: hold an angle on the Exegesis off its bow, aim, fire, wear its shield down.
+- Choose a target: with the shield down, shoot out its gun drums (needed to board), its shield projectors (so the shield never comes back), its turrets or its engines.
+- Manage the ship: move power between engines, shields and guns; reboost when the altitude falls; use debris as cover, and do not ram it.
+- Close and board: once it is broken, close within 2.2 km, press B, and stay near while the boarding parties take it.
+
 
 ## Goal & fail state
-- None yet: a viewer. *(the first build's goal, destroy the Exegesis, waits for the gameplay)*
+- Goal: capture the Exegesis by boarding it, once its shield is down and both gun drums are silenced. It cannot be destroyed: its hull stops at 15%, and a lower hull speeds the boarding.
+- Fail: the Exodus' hull reaches zero, under fire or burning in the atmosphere, or its altitude reaches zero.
+- Enter fights again at once; Y goes to the shipyard.
+
 
 ## Features
+- [x] The duel: the Exodus flown from behind against the Exegesis, a title card, pause, captured / destroyed / burned-up endings with time, hits and parts destroyed, Enter to fight again
+- [x] Helm and gunner: W / S throttle, A / D turn, flat in the orbit plane; the mouse aims every turret, each fires in its arc when on target; shells travel, with a lead mark showing where to aim; an arrow to the Exegesis when it is off screen
+- [x] Power: six pips across engines (speed, turning, reboost), shields (regeneration, damage taken) and guns (reload); 1, 2, 3 move a pip, 4 evens them
+- [x] The Exegesis fights: turns its bow on you, its gun drums firing inside a cone off the bow, its 4 turrets all round; a shield that regenerates and reboots 15 s after it is knocked down
+- [x] Parts to shoot out: 2 gun drums, 4 turrets, the shield projectors (the shield gone for good), the engines (it slows); each burns when destroyed
+- [x] Orbital decay: the altitude falls all the time; R reboosts at the cost of speed; below 30 km the atmosphere burns the hull, the ship glows and the screen reddens; at 0 it burns up
+- [x] Debris: 45 rocks and wreck plates drifting through the fight; they stop shells from both sides and hurt to ram
+- [x] Boarding: once broken, B launches 8 boarding pods; stay within 3.3 km while the parties fight through, faster the lower its hull
+- [x] The shipyard kept as its own screen (Y from the duel, Enter back to the duel)
 - [x] Both ships about seven times larger, wide and flat; an outer armour skin cut into generated pockets with the greebling set inside them; no tiles
 - [x] Hyper-polished look: bevelled edges, smooth curves, clearcoat, HDR rendering with bloom and a vignette
 - [x] Engines rebuilt: armoured collars, gimbal rams, cooling bands, glowing throats, exhaust plumes with shock diamonds
@@ -260,19 +280,21 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 
 ## Your systems
 - 3D warship models · in the slice
-- inter-ship combat, player-controlled ships · later
+- inter-ship combat, player-controlled ships · in the slice
 - fleet command, flanking and coordinated attacks · later
-- orbital decay and reboost · later
-- space debris, collisions and salvage · later
+- orbital decay and reboost · in the slice
+- space debris, collisions and salvage · in the slice (debris and collisions; salvage later)
 - Kessler cascades · later
 - factions, your side against the Ascendancy · later
 - orbital resource management between platforms · later
-- ship-to-ship boarding captures · later
+- ship-to-ship boarding captures · in the slice
 - satellite warfare · later
 - dynamic events (flares, meteor showers) · later
 - technology tree · later
 - ship customization · later
 - crew management · later
+- reactor power distribution between engines, shields and guns · in the slice
+- subsystem targeting · in the slice
 - star systems and interstellar travel · later
 - terraforming and colonization · later
 - diplomacy and trade · later
@@ -297,17 +319,17 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 - greebling laid on top of the hull like tiles *(you said: inset into the hull)*
 
 ## Out of scope
-- The first build's 2D gameplay loop (flying, debris, raids, command view): removed after play, to be rebuilt together; it stays at the tag one-shot/orbital-decay
+- The first build's 2D gameplay loop (flying, debris, raids, command view): removed after play; a new loop, the duel, is being built together instead; the old one stays at the tag one-shot/orbital-decay
 - Several star systems, gates and a campaign with a story: grow it
 - Sides with their own units and timing (the Accord, the Reclaimers): grow it
 - Online: co-op and competitive matches with friends: needs a server, so not built
 
 ## Build order
 1. The two flagships in 3D, in orbit; refined with you in iterations 2, 3, 4 and 5 (this build: the Exegesis as a gothic cathedral-warship).
-2. Next, chosen together: the first piece of gameplay.
+2. The first gameplay loop, chosen together: the duel (this build). Next, chosen together after play.
 
 ---
-**Kill condition:** if the ships do not feel like this war's ships after two rounds of changes.
+**Kill condition:** if the duel is not fun to fly and fight after two rounds of changes.
 
 **Who it's for / what they feel:** players who want their hands on a capital ship; awe at the Exegesis, attachment to the Exodus.
 
