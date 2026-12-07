@@ -283,6 +283,13 @@ function makeTextures() {
     gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#b0b0b0'); gr.addColorStop(0.75, '#404040'); gr.addColorStop(1, '#141414');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   });
+  // a clock-face: rings and hour marks, no numerals
+  TEX.clock = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#2a1a08'; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2);
+    for (const [r, lw, col] of [[118, 6, '#ffd36b'], [96, 2, '#ffe9b0'], [40, 3, '#ffd36b']]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); }
+    for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * Math.PI * 2); g.fillStyle = '#fff1c4'; g.fillRect(-4, -114, 8, i % 3 ? 16 : 26); g.restore(); }
+    g.strokeStyle = '#fff1c4'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -70); g.moveTo(0, 0); g.lineTo(48, 22); g.stroke();
+  });
   TEX.glow = canvasTex(128, 128, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
@@ -705,6 +712,7 @@ function makeMaterials() {
   MAT.projector = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe7b0'), toneMapped: false });
   MAT.throatBlue = new THREE.MeshBasicMaterial({ map: TEX.throat, color: new THREE.Color('#dfe6ff').multiplyScalar(2.4), side: DS, toneMapped: false });
   MAT.throatGold = new THREE.MeshBasicMaterial({ map: TEX.throat, color: new THREE.Color('#ffd79a').multiplyScalar(2.4), side: DS, toneMapped: false });
+  MAT.clock = new THREE.MeshBasicMaterial({ map: TEX.clock, color: new THREE.Color('#ffffff').multiplyScalar(1.4), toneMapped: false });
   MAT.insignia = new THREE.MeshBasicMaterial({ map: TEX.insignia, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide });
 }
 
@@ -876,30 +884,18 @@ function buildExodus() {
   return ship;
 }
 // ---- The Exegesis ---------------------------------------------------------------------------
-// The Ascendancy flagship: grandiose, heavy and angular, with elegance. A broad, flat, faceted hull
-// of polished gold, generated from a seed: its plan swells and narrows differently to port and to
-// starboard, its armour courses are of uneven length. A massive cathedral citadel, also generated,
-// rises off centre: a nave and transept, tier on tier of pilastered walls with thousands of lit
-// windows, corner towers, flying buttresses, a crown. Smaller chapels from the same generator are
-// scattered over the plates. Built around ultra-heavy guns: two rotating gold gun drums of six
-// cannons each on the flanks, two triple turrets on the bow and two twins on the shoulders.
-// Greebling set into the plates all over, and an all-gold figurehead reaching for the horizon.
+// The Ascendancy flagship, a gothic cathedral-warship of polished gold: a long, tall, slab-sided
+// hull; rows of buttressed, arched bays down both flanks, two decks of them, lit behind shutters;
+// a cathedral generated tier by tier rising toward the stern, with spires, domes and a clock-face;
+// a long nave along the deck; generated towers hanging below the keel, ending in inverted spires;
+// a heavy armoured prow carrying the all-gold figurehead. Built around ultra-heavy guns: two
+// rotating gold gun drums of six cannons each on the flanks, two triple turrets on the foredeck
+// and two twins on the shoulders. Greebling set into the deck and the keel. Lopsided on purpose.
 // Modelled at 1/W.
-// [x, half width to starboard, half width to port, half height], generated: wide and flat
-const EG = (() => {
-  seed = 77;
-  const rows = [], xs = [-104, -100, -92, -80, -66, -50, -34, -18, -2, 14, 30, 46, 62, 78, 94, 108, 120, 130, 138, 143, 146];
-  const ph1 = rr(0, 6), ph2 = rr(0, 6);
-  for (const x of xs) {
-    const t = (x + 104) / 250;
-    const plan = t < 0.06 ? 0.74 + t / 0.06 * 0.26 : t < 0.4 ? 1 : Math.pow(Math.max(0, Math.cos((t - 0.4) / 0.6 * Math.PI / 2)), 0.85);
-    const wb = Math.max(0.6, 92 * plan);
-    const ws = Math.max(0.6, wb * (1 + 0.1 * Math.sin(t * 7.1 + ph1) + rr(-0.025, 0.025)));
-    const wp = Math.max(0.6, wb * (1 + 0.1 * Math.sin(t * 5.3 + ph2) + rr(-0.025, 0.025)));
-    rows.push([x, ws, wp, Math.max(0.8, 0.22 * Math.max(ws, wp) * (t < 0.06 ? 0.85 : 1))]);
-  }
-  return rows;
-})();
+// [x, half width to starboard, half width to port, half height]: a long slab, the stern block
+// broadest, tapering into the prow
+const EG = [[-122, 31, 31.5, 28], [-90, 31, 31.5, 28], [-86, 28.5, 29, 26], [-30, 28, 28.5, 25.5], [30, 27, 27.6, 24.6], [92, 26, 26.4, 23.5],
+  [112, 23.5, 24, 18], [132, 18, 18.4, 11], [148, 11, 11, 6], [156, 4, 4, 2.5]];
 function egWH(x) {
   for (let i = 0; i < EG.length - 1; i++) if (x >= EG[i][0] && x <= EG[i + 1][0]) {
     const k = (x - EG[i][0]) / (EG[i + 1][0] - EG[i][0]), l = j => EG[i][j] + (EG[i + 1][j] - EG[i][j]) * k;
@@ -909,25 +905,155 @@ function egWH(x) {
 }
 const egW = (x, s) => { const e = egWH(x); return s > 0 ? e.w : e.wn; };
 const egSec = (x, k = 1) => { const e = egWH(x); return { x, w: e.w * k, wn: e.wn * k, h: e.h * k }; };
-const EG_PTS = [[1, -0.25], [1, 0.25], [0.78, 0.6], [0.4, 0.9], [-0.4, 0.9], [-0.78, 0.6], [-1, 0.25], [-1, -0.25], [-0.78, -0.6], [-0.4, -0.9], [0.4, -0.9], [0.78, -0.6]];
-const EG_UP = [[1, 0.27], [0.78, 0.6], [0.4, 0.9], [-0.4, 0.9], [-0.78, 0.6], [-1, 0.27]];
-const EG_DN = [[-1, -0.27], [-0.78, -0.6], [-0.4, -0.9], [0.4, -0.9], [0.78, -0.6], [1, -0.27]];
-const EG_SPINE = [[0.26, 0.9], [0.18, 0.98], [-0.18, 0.98], [-0.26, 0.9]];
-// the armour courses, of uneven length, with a deep gap between each
-const COURSES = (() => { seed = 78; const c = []; let x = -103; while (x < 132) { const l = Math.min(140 - x, rr(19, 30)); c.push([x, x + l]); x += l + 2; } return c; })();
-const CORE = 0.86; // the trench floor, as a fraction of the plates
-function courseP(x) { for (const [a, b] of COURSES) if (x >= a && x <= b) return 1 + 0.06 * (x - a) / (b - a); return null; }
-const egTopF = f => f <= 0.4 ? 0.9 : f <= 0.78 ? 0.9 - (f - 0.4) / 0.38 * 0.3 : 0.6 - (f - 0.78) / 0.22 * 0.33;
-const egSpine = x => 1.08 * 0.98 * egWH(x).h;
-function egTop(x, f, s) {
-  const { h } = egWH(x), w = egW(x, s), P = courseP(x) ?? 1.03;
-  const a = f <= 0.4 ? 0 : f <= 0.78 ? Math.atan(0.3 * h / (0.38 * w)) : Math.atan(0.33 * h / (0.22 * w));
-  return { x, y: P * h * egTopF(f), z: s * P * f * w, th: s * a };
-}
+// the slab's cross-section: vertical flanks, a chamfered deck edge, a flat deck and a flat keel
+const EG_PTS = [[1, -0.84], [1, 0.72], [0.86, 0.93], [0.5, 1], [-0.5, 1], [-0.86, 0.93], [-1, 0.72], [-1, -0.84], [-0.82, -1], [0.82, -1]];
+const egDeck = x => egWH(x).h;             // the deck's height
 const egXs = (a, b) => [a, ...EG.map(e => e[0]).filter(x => x > a && x < b), b];
-const DRUMS = [[-30, -1], [-60, 1]]; // [x, side]: port amidships, starboard aft
-const DRUM_K = 1.3;                  // the drums' scale
-const CIT = { x: -44, z: -9, hx: 27, hz: 21 }; // the cathedral citadel's footprint; its height is generated
+const DRUMS = [[-6, -1], [-48, 1]];        // [x, side]: port amidships, starboard aft
+const DRUM_K = 1.3;                        // the drums' scale
+const CIT = { x: -56, z: -3, hx: 22, hz: 19 }; // the cathedral's footprint; its height is generated
+const KEEL = [];                           // the hanging towers' depths, for the shield
+// ---- Gothic kit -------------------------------------------------------------------------------------
+// A spire: an octagonal lathe of radius 1 and height 1, with a base ring, a gallery and a crocketed
+// band, set point up (rotate by pi to hang it). A pointed-arch frame, cached by size. A facade: a
+// wall's pilasters, crimson panels and lit windows. Then the cathedral generator and the hanging
+// tower generator, both from the seed.
+const SPIRE = new THREE.LatheGeometry([[0, 0], [1, 0], [1, 0.08], [0.84, 0.1], [0.84, 0.26], [0.98, 0.28], [0.98, 0.31], [0.62, 0.34], [0.56, 0.56], [0.66, 0.58], [0.66, 0.6], [0.42, 0.63], [0.05, 0.995], [0, 1]].map(([r, y]) => new THREE.Vector2(r, y)), 8);
+const _arch = new Map();
+function archFrame(w, h, t) {
+  const key = `${w.toFixed(2)},${h.toFixed(2)},${t.toFixed(2)}`;
+  if (_arch.has(key)) return _arch.get(key);
+  const S = (W, H, y0, path) => { const s = path || new THREE.Shape(); s.moveTo(-W / 2, y0); s.lineTo(W / 2, y0); s.lineTo(W / 2, y0 + H - W * 0.62);
+    s.quadraticCurveTo(W / 2, y0 + H - W * 0.12, 0, y0 + H); s.quadraticCurveTo(-W / 2, y0 + H - W * 0.12, -W / 2, y0 + H - W * 0.62); s.lineTo(-W / 2, y0); return s; };
+  const outer = S(w, h, 0), hole = S(w - 2 * t, h - 2.2 * t, t * 0.6, new THREE.Path());
+  outer.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(outer, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1, curveSegments: 8 });
+  g.translate(0, -h / 2, 0); _arch.set(key, g); return g;
+}
+const WINQ = new THREE.PlaneGeometry(1, 1);
+// a wall face centred at (cx, cy, cz), facing (nx, nz), len long and ht high
+function facade(B, M, cx, cy, cz, nx, nz, len, ht, floor = 1.25) {
+  const ry = Math.atan2(nx, nz), tx = Math.cos(ry), tz = -Math.sin(ry);
+  const n = Math.max(2, Math.round(len / 1.7)), bay = len / n;
+  for (let i = 0; i <= n; i++) {
+    const u = -len / 2 + i * bay;
+    B.add(M.GP, cbox(0.5, ht * 0.97, 0.42, 0.1), cx + tx * u + nx * 0.18, cy, cz + tz * u + nz * 0.18, 0, ry, 0);
+  }
+  const rows = Math.max(1, Math.floor((ht - 1) / floor));
+  for (let i = 0; i < n; i++) {
+    const u = -len / 2 + (i + 0.5) * bay;
+    B.add(M.CR, WINQ, cx + tx * u + nx * 0.02, cy, cz + tz * u + nz * 0.02, 0, ry, 0, bay * 0.62, ht * 0.84, 1);
+    for (let j = 0; j < rows; j++) {
+      const v = -ht / 2 + 0.7 + (j + 0.5) * (ht - 1.4) / rows;
+      B.add(rng() < 0.86 ? M.Wn : M.GD, WINQ, cx + tx * u + nx * 0.04, cy + v, cz + tz * u + nz * 0.04, 0, ry, 0, bay * 0.3, (ht - 1.4) / rows * 0.62, 1);
+    }
+  }
+}
+// a block with four faces, a plinth, a crimson band, a cornice, crenellations with pinnacles at the corners
+function gothBlock(B, M, x, y, z, hx, hy, hz, crenel = true, spires = false) {
+  B.add(M.G, cbox(hx * 2, hy, hz * 2, 0.35), x, y + hy / 2, z);
+  B.add(M.GD, cbox(hx * 2 + 0.7, 0.7, hz * 2 + 0.7, 0.15), x, y + 0.35, z);
+  B.add(M.CR, cbox(hx * 2 + 0.5, 0.45, hz * 2 + 0.5, 0.1), x, y + hy - 0.95, z);
+  B.add(M.GP, cbox(hx * 2 + 1.4, 0.75, hz * 2 + 1.4, 0.2), x, y + hy - 0.35, z);
+  facade(B, M, x + hx, y + hy / 2 - 0.3, z, 1, 0, hz * 2, hy - 1.6); facade(B, M, x - hx, y + hy / 2 - 0.3, z, -1, 0, hz * 2, hy - 1.6);
+  facade(B, M, x, y + hy / 2 - 0.3, z + hz, 0, 1, hx * 2, hy - 1.6); facade(B, M, x, y + hy / 2 - 0.3, z - hz, 0, -1, hx * 2, hy - 1.6);
+  if (!crenel) return;
+  const ring = (ax, az, bx, bz) => { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.floor(l / 1.5));
+    for (let i = 0; i <= n; i++) if (i % 2 === 0) B.add(M.GP, cbox(0.8, 1.0, 0.8, 0.12), ax + (bx - ax) * i / n, y + hy + 0.5, az + (bz - az) * i / n); };
+  const ex = hx + 0.4, ez = hz + 0.4;
+  ring(x - ex, z - ez, x + ex, z - ez); ring(x - ex, z + ez, x + ex, z + ez); ring(x - ex, z - ez, x - ex, z + ez); ring(x + ex, z - ez, x + ex, z + ez);
+  if (spires) for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    B.add(M.GP, cbox(1.4, 2, 1.4, 0.15), x + a * ex, y + hy + 1, z + b * ez);
+    B.add(M.GP, SPIRE, x + a * ex, y + hy + 2, z + b * ez, 0, 0, 0, 0.8, Math.min(9, hy * 0.7 + 2), 0.8);
+  }
+}
+// The cathedral: optionally a long nave and a transept at its foot, then tier on tier, each set back
+// from the last by a random amount and drifting off centre, corner towers on some corners (with
+// spires when allowed) buttressed to the tier above, domes on others, a clock-face on the front of
+// the second tier, and a crown: a great spire ringed by smaller ones. Returns the crown's top.
+function buildCathedral(B, o) {
+  const M = o.mats, ox = o.x, oz = o.z, sp = !!o.spires;
+  let y = o.y;
+  if (o.nave) {
+    const nl = o.nave, nw = o.hz * 0.6, nh = 11;
+    gothBlock(B, M, ox + o.naveX, y, oz, nl, nh, nw, true, sp);
+    B.add(M.G, cbox(nl * 2 - 2, 3, nw * 1.2, 0.4), ox + o.naveX, y + nh + 1.5, oz);                   // the nave's ridge
+    B.add(M.GP, cbox(nl * 2 - 3, 1.2, 1.4, 0.2), ox + o.naveX, y + nh + 3.6, oz);
+    gothBlock(B, M, ox + 4, y, oz, 9, nh + 3, o.hz + 13, true, sp);                                       // the transept
+    for (let x = ox + o.naveX - nl + 5; x < ox + o.naveX + nl - 4; x += 7) for (const s of [-1, 1]) if (Math.abs(x - ox - 4) > 12) {
+      const zf = oz + s * (nw + 0.3);
+      B.add(M.GP, cbox(1.4, nh * 0.85, 3.6, 0.2), x, y + nh * 0.42, zf + s * 1.6);
+      B.beam(M.GP, V3(x, y + nh * 0.8, zf + s * 3.2), V3(x, y + nh + 2.6, zf - s * 0.2), 0.8);
+      if (sp) B.add(M.GP, SPIRE, x, y + nh * 0.85, zf + s * 3.2, 0, 0, 0, 0.7, 4.5, 0.7);              // pinnacles on the buttresses
+    }
+  }
+  let hx = o.hx, hz = o.hz, cx = ox, cz = oz;
+  const K = o.scale ?? 1;
+  for (let i = 0; i < o.tiers; i++) {
+    const ht = rr(6.5, 9.5) * (1 - i * 0.04) * K;
+    gothBlock(B, M, cx, y, cz, hx, ht, hz, true, sp && i > 0);
+    if (o.clock && i === 1) {                                                                            // a clock-face on the front
+      const r = Math.min(hz * 0.45, ht * 0.42), fx = cx + hx + 0.7;
+      B.add(M.GP, new THREE.TorusGeometry(r, r * 0.12, 10, 48), fx, y + ht / 2, cz, 0, Math.PI / 2, 0);
+      B.add(MAT.clock, new THREE.CircleGeometry(r * 0.94, 48), fx - 0.1, y + ht / 2, cz, 0, Math.PI / 2, 0);
+    }
+    const nhx = hx * rr(0.72, 0.85), nhz = hz * rr(0.72, 0.85), ncx = cx + rr(-1, 1) * (hx - nhx) * 0.35, ncz = cz + rr(-1, 1) * (hz - nhz) * 0.35;
+    if (hx > 5) for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const r = rng();
+      const tw = Math.min(hx, hz) * rr(0.16, 0.24) + 1.2, tx = cx + sx * (hx - tw * 0.3), tz = cz + sz * (hz - tw * 0.3);
+      if (r < 0.55) {                                                                                    // a corner tower
+        const th = ht * rr(1.1, 2);
+        gothBlock(B, M, tx, y + ht * 0.2, tz, tw / 2, th, tw / 2);
+        const top = y + ht * 0.2 + th;
+        if (sp) B.add(M.GP, SPIRE, tx, top + 0.4, tz, 0, 0, 0, tw * 0.5, th * rr(0.9, 1.6) + 4, tw * 0.5);
+        else B.add(M.G, cbox(tw * 0.55, 1.6, tw * 0.55, 0.2), tx, top + 1.6, tz);
+        if (i < o.tiers - 1) {
+          const a = V3(tx - sx * tw * 0.3, top - th * 0.15, tz - sz * tw * 0.3), b = V3(ncx + sx * nhx, y + ht + rr(3, 5), ncz + sz * nhz);
+          B.beam(M.GP, a, b, 0.75); B.beam(M.CR, a.clone().add(V3(0, -0.6, 0)), b.clone().add(V3(0, -0.6, 0)), 0.3);
+        }
+      } else if (o.domes && r < 0.8) {                                                                   // a dome on a drum
+        const dr = tw * 0.62, top = y + ht;
+        B.add(M.G, cyl(dr, dr, 2.2, 32), tx, top + 1.1, tz);
+        for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; B.add(M.Wn, WINQ, tx + Math.cos(a) * (dr + 0.03), top + 1.1, tz + Math.sin(a) * (dr + 0.03), 0, Math.PI / 2 - a, 0, 0.35, 1.2, 1); }
+        B.add(M.GP, UH, tx, top + 2.2, tz, 0, 0, 0, dr, dr * 1.15, dr);
+        B.add(M.GP, cyl(0.4, 0.5, 1.4, 12), tx, top + 2.2 + dr * 1.15 + 0.6, tz);
+        if (sp) B.add(M.GP, SPIRE, tx, top + 2.9 + dr * 1.15, tz, 0, 0, 0, 0.5, 3.5, 0.5);
+      }
+    }
+    y += ht;
+    if (nhx < 3) break;
+    hx = nhx; hz = nhz; cx = ncx; cz = ncz;
+  }
+  // the crown
+  const kh = Math.max(2, Math.min(hx, hz) * 0.8);
+  B.add(M.GP, cbox(hx * 1.2, kh, hz * 1.2, 0.3), cx, y + kh / 2, cz);
+  let top = y + kh;
+  if (sp) {
+    const r = Math.min(hx, hz) * 0.5, sh = rr(26, 36) * K;
+    B.add(M.G, cyl(r * 0.9, r, 3, 8), cx, top + 1.5, cz);
+    B.add(M.GP, SPIRE, cx, top + 3, cz, 0, 0, 0, r, sh, r);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + Math.PI / 4; B.add(M.GP, SPIRE, cx + Math.cos(a) * hx * 0.75, y, cz + Math.sin(a) * hz * 0.75, 0, 0, 0, 0.9, sh * 0.35, 0.9); }
+    B.add(MAT.goldGlow, cbox(0.9, 0.9, 0.9, 0.1), cx, top + 3 + sh * 0.62, cz);
+    top += 3 + sh;
+  } else { B.add(MAT.goldGlow, cbox(1.6, 1.6, 1.6, 0.2), cx, top + 0.8, cz); top += 1.6; }
+  return { top, x: cx, z: cz, hx, hz };
+}
+// A tower hanging below the keel: blocks narrowing downward, windows, pinnacles hanging at the
+// corners, an inverted spire at the bottom. Returns how deep it reaches.
+function hangTower(B, M, x, z, y0, k) {
+  let y = y0, hw = rr(4, 6.5) * k, hd = hw * rr(0.75, 1.1);
+  const lv = 2 + Math.floor(rng() * 3);
+  for (let i = 0; i < lv; i++) {
+    const ht = rr(5, 8) * k;
+    gothBlock(B, M, x, y - ht, z, hw, ht, hd, false);
+    for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) B.add(M.GP, SPIRE, x + a * hw, y - ht + 0.2, z + b * hd, Math.PI, 0, 0, 0.55, rr(2.5, 4.5) * k, 0.55);
+    y -= ht; hw *= rr(0.68, 0.82); hd *= rr(0.68, 0.82);
+  }
+  const sh = rr(8, 15) * k;
+  B.add(M.G, cbox(hw * 2, 1, hd * 2, 0.2), x, y - 0.5, z);
+  B.add(M.GP, SPIRE, x, y - 1, z, Math.PI, 0, 0, Math.min(hw, hd), sh, Math.min(hw, hd));
+  return y0 - (y - 1 - sh);
+}
 function buildFigurehead() {
   // She stands on the bow and leans out over it, one arm raised and reaching ahead along the line of
   // her body, the other swept back. Her body is built upright facing +x, then leaned forward; her
@@ -984,88 +1110,6 @@ function buildDrum() {
   g.userData = { barrels, next: 0, t: 0 };
   return g;
 }
-// ---- The cathedral generator ----------------------------------------------------------------------
-// Builds a cathedral of blocks from a seed: optionally a long nave and a transept at its foot, then
-// tier on tier, each set back from the last by a random amount and drifting off centre, each with
-// pilasters down its walls, columns of lit windows (a few dark), a crimson band and a gold cornice,
-// crenellations round its roof, corner towers on some of its corners joined to the next tier by
-// flying buttresses; then a crown. Blocky and stepped, never spiked. The small windows are what make
-// it read as massive. o: { x, y, z, hx, hz, tiers, nave, mats }. Returns the crown's height.
-const WINQ = new THREE.PlaneGeometry(1, 1);
-function buildCathedral(B, o) {
-  const { G, GP, GD, CR, Wn } = o.mats, ox = o.x, oz = o.z;
-  // a wall face centred at (cx, cy, cz), facing (nx, nz), len long and ht high: pilasters, windows
-  const face = (cx, cy, cz, nx, nz, len, ht, floor = 1.25) => {
-    const ry = Math.atan2(nx, nz), tx = Math.cos(ry), tz = -Math.sin(ry);
-    const n = Math.max(2, Math.round(len / 1.7)), bay = len / n;
-    for (let i = 0; i <= n; i++) {
-      const u = -len / 2 + i * bay;
-      B.add(GP, cbox(0.5, ht * 0.97, 0.42, 0.1), cx + tx * u + nx * 0.18, cy, cz + tz * u + nz * 0.18, 0, ry, 0);
-    }
-    const rows = Math.max(1, Math.floor((ht - 1) / floor));
-    for (let i = 0; i < n; i++) {
-      const u = -len / 2 + (i + 0.5) * bay;
-      B.add(CR, WINQ, cx + tx * u + nx * 0.02, cy, cz + tz * u + nz * 0.02, 0, ry, 0, bay * 0.62, ht * 0.84, 1);
-      for (let j = 0; j < rows; j++) {
-        const v = -ht / 2 + 0.7 + (j + 0.5) * (ht - 1.4) / rows;
-        B.add(rng() < 0.86 ? Wn : GD, WINQ, cx + tx * u + nx * 0.04, cy + v, cz + tz * u + nz * 0.04, 0, ry, 0, bay * 0.3, (ht - 1.4) / rows * 0.62, 1);
-      }
-    }
-  };
-  // a block with four faces, a plinth, a crimson band and a cornice
-  const block = (x, y, z, hx, hy, hz, crenel = true) => {
-    B.add(G, cbox(hx * 2, hy, hz * 2, 0.35), x, y + hy / 2, z);
-    B.add(GD, cbox(hx * 2 + 0.7, 0.7, hz * 2 + 0.7, 0.15), x, y + 0.35, z);
-    B.add(CR, cbox(hx * 2 + 0.5, 0.45, hz * 2 + 0.5, 0.1), x, y + hy - 0.95, z);
-    B.add(GP, cbox(hx * 2 + 1.4, 0.75, hz * 2 + 1.4, 0.2), x, y + hy - 0.35, z);
-    face(x + hx, y + hy / 2 - 0.3, z, 1, 0, hz * 2, hy - 1.6); face(x - hx, y + hy / 2 - 0.3, z, -1, 0, hz * 2, hy - 1.6);
-    face(x, y + hy / 2 - 0.3, z + hz, 0, 1, hx * 2, hy - 1.6); face(x, y + hy / 2 - 0.3, z - hz, 0, -1, hx * 2, hy - 1.6);
-    if (crenel) {
-      const ring = (ax, az, bx, bz) => { const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.floor(l / 1.5));
-        for (let i = 0; i <= n; i++) if (i % 2 === 0) B.add(GP, cbox(0.8, 1.0, 0.8, 0.12), ax + (bx - ax) * i / n, y + hy + 0.5, az + (bz - az) * i / n); };
-      const ex = hx + 0.4, ez = hz + 0.4;
-      ring(x - ex, z - ez, x + ex, z - ez); ring(x - ex, z + ez, x + ex, z + ez); ring(x - ex, z - ez, x - ex, z + ez); ring(x + ex, z - ez, x + ex, z + ez);
-    }
-  };
-  let y = o.y;
-  if (o.nave) {                                                  // the nave along the hull, the transept across it
-    const nl = o.hx + 30, nw = o.hz * 0.55, nh = 11;
-    block(ox - 8, y, oz, nl, nh, nw);
-    B.add(G, cbox(nl * 2 - 2, 3, nw * 1.1, 0.4), ox - 8, y + nh + 1.5, oz);
-    block(ox + 4, y, oz, 9, nh + 3, o.hz + 15);
-    for (let x = ox - 8 - nl + 5; x < ox - 8 + nl - 4; x += 7) for (const s of [-1, 1]) if (Math.abs(x - ox - 4) > 12) {  // buttresses down the nave
-      const zf = oz + s * (nw + 0.3);
-      B.add(GP, cbox(1.4, nh * 0.85, 3.6, 0.2), x, y + nh * 0.42, zf + s * 1.6);
-      B.beam(GP, V3(x, y + nh * 0.8, zf + s * 3.2), V3(x, y + nh + 2.6, zf - s * 0.2), 0.8);
-    }
-  }
-  let hx = o.hx, hz = o.hz, cx = ox, cz = oz, top = y;
-  for (let i = 0; i < o.tiers; i++) {
-    const ht = rr(6.5, 9.5) * (1 - i * 0.04) * (o.scale ?? 1);
-    block(cx, y, cz, hx, ht, hz, i < o.tiers - 1);
-    const nhx = hx * rr(0.72, 0.85), nhz = hz * rr(0.72, 0.85), ncx = cx + rr(-1, 1) * (hx - nhx) * 0.35, ncz = cz + rr(-1, 1) * (hz - nhz) * 0.35;
-    // corner towers, on some corners, buttressed to the next tier
-    if (hx > 6) for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      if (rng() > 0.62) continue;
-      const tw = Math.min(hx, hz) * rr(0.16, 0.24) + 1.2, th = ht * rr(1.1, 2), tx = cx + sx * (hx - tw * 0.3), tz = cz + sz * (hz - tw * 0.3);
-      block(tx, y + ht * 0.2, tz, tw / 2, th, tw / 2);
-      B.add(G, cbox(tw * 0.55, 1.6, tw * 0.55, 0.2), tx, y + ht * 0.2 + th + 1.6, tz);
-      if (i < o.tiers - 1) {
-        const a = V3(tx - sx * tw * 0.3, y + ht * 0.2 + th * 0.85, tz - sz * tw * 0.3), b = V3(ncx + sx * nhx, y + ht + rr(3, 5), ncz + sz * nhz);
-        B.beam(GP, a, b, 0.75); B.beam(CR, a.clone().add(V3(0, -0.6, 0)), b.clone().add(V3(0, -0.6, 0)), 0.3);
-      }
-    }
-    y += ht; top = y;
-    if (nhx < 3) break;
-    hx = nhx; hz = nhz; cx = ncx; cz = ncz;
-  }
-  // the crown: a keep, a ring of blocks round it, a beacon
-  const kh = Math.max(2, Math.min(hx, hz) * 0.8);
-  B.add(GP, cbox(hx * 1.2, kh, hz * 1.2, 0.3), cx, y + kh / 2, cz);
-  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; B.add(G, cbox(1.2, kh * 0.7, 1.2, 0.15), cx + Math.cos(a) * hx * 0.8, y + kh * 0.35, cz + Math.sin(a) * hz * 0.8); }
-  B.add(MAT.goldGlow, cbox(1.6, 1.6, 1.6, 0.2), cx, y + kh + 0.8, cz);
-  return { top: y + kh + 1.6, x: cx, z: cz, hx, hz };
-}
 function buildExegesis() {
   seed = 202;
   const ship = new THREE.Group(), turrets = [], avoid = [], pois = [];
@@ -1074,164 +1118,207 @@ function buildExegesis() {
   const blocked = (x, z, r = 0) => avoid.some(a => (a.x - x) ** 2 + (a.z - z) ** 2 < (a.r + r) ** 2);
   const poi = (name, desc, pos, cam) => pois.push({ name, desc, pos, cam });
   const GG = { base: [G, G, GP, GP, GD], dark: GD, accent: CR, light: Wn, dome: true, skin: G };
-  const CM = { G, GP, GD, CR, Wn };
+  const M = { G, GP, GD, CR, Wn };
 
-  // The core (the trench floor), then layered armour courses above and below it, each a little proud
-  // at its forward edge with a crimson lip, a deep gap between courses, and a raised spine plate
-  B.add(GD, loft(EG.map(e => egSec(e[0], CORE)), { pts: EG_PTS, unit: 40 }));
-  for (const [xa, xb] of COURSES) {
-    const secs = egXs(xa, xb).map(x => egSec(x, courseP(x)));
-    for (const pts of [EG_UP, EG_DN]) {
-      B.add(G, loft(secs, { pts: shellPts(pts, 0.88), shell: true, unit: 60 }));
-      B.add(CR, loft([egSec(xb - 0.7, 1.064), egSec(xb, 1.064)], { pts: shellPts(pts, 0.96), shell: true, unit: 8 }));
+  // The slab hull, and a crimson band at the deck edge and above the keel
+  B.add(G, loft(egXs(-122, 156).map(x => egSec(x)), { pts: EG_PTS, unit: 60 }));
+  for (const y of [0.74, -0.86]) B.add(CR, loft(egXs(-121, 110).map(x => { const e = egWH(x); return { x, w: e.w + 0.25, wn: e.wn + 0.25, h: 0.5, y: e.h * y }; }), { unit: 8 }));
+  // the stern block: ribs down its sides, rows of lit ports
+  for (let x = -120; x <= -92; x += 4) for (const s of [-1, 1]) B.add(GP, cbox(1.4, 50, 1.2, 0.2), x, 0, s * (egW(x, s) + 0.5));
+  for (let x = -118; x < -92; x += 4) for (const s of [-1, 1]) for (const y of [-14, -4, 6, 16]) B.add(Wn, WINQ, x + 2, y, s * (egW(x, s) + 0.03), 0, s > 0 ? 0 : Math.PI, 0, 1.6, 0.4, 1);
+
+  // Down both flanks, two decks of buttressed, arched bays: gun-deck facades with lit lancets and
+  // armoured shutters, no guns, broken where the drums and shoulder turrets stand
+  const DECKS = [[3, 16], [-17, -2]];
+  const free = (x, s) => !DRUMS.some(([dx, ds]) => ds === s && Math.abs(x - dx) < 22) && !(s > 0 && Math.abs(x - 30) < 9) && !(s < 0 && Math.abs(x - 12) < 9);
+  for (const s of [-1, 1]) for (const [ya, yb] of DECKS) {
+    const ht = yb - ya, yc = (ya + yb) / 2, ry = s > 0 ? 0 : Math.PI;
+    let runA = null;
+    const cornice = (xa, xb) => { if (xb - xa < 4) return; const xm = (xa + xb) / 2, z = s * (egW(xm, s) + 1);
+      B.add(GP, cbox(xb - xa, 1, 2.4, 0.25), xm, yb + 0.5, z); B.add(CR, cbox(xb - xa, 0.5, 2.0, 0.1), xm, yb - 0.3, z); B.add(GP, cbox(xb - xa, 0.8, 2.2, 0.2), xm, ya - 0.4, z); };
+    for (let x = -84; x <= 90; x += 7) {
+      if (!free(x, s) || !free(x + 7, s)) { if (runA !== null) { cornice(runA, x); runA = null; } continue; }
+      if (runA === null) runA = x;
+      const w = egW(x + 3.5, s), z = s * w;
+      B.add(GP, cbox(1.6, ht + 1, 3.2, 0.25), x, yc, s * (w + 1.4));                                             // buttress
+      B.add(GD, cbox(1.0, ht * 0.4, 1.8, 0.15), x, ya + ht * 0.2, s * (w + 3.4));
+      if (ya > 0) B.add(GP, SPIRE, x, yb + 1, s * (w + 1.4), 0, 0, 0, 0.75, 5, 0.75);                             // pinnacle
+      else B.add(GP, SPIRE, x, ya - 0.8, s * (w + 1.4), Math.PI, 0, 0, 0.7, 3.5, 0.7);
+      const bx = x + 3.5;
+      B.add(GD, WINQ, bx, yc, z + s * 0.05, 0, ry, 0, 5.4, ht - 0.6, 1);                                         // the recess
+      B.add(GP, archFrame(5.2, ht - 0.6, 0.55), bx, yc, z, 0, ry, 0);                                              // the arch
+      B.add(GP, cbox(4.4, ht * 0.34, 0.5, 0.12), bx, ya + ht * 0.2, z + s * 0.2);                                // the shutter
+      for (const t of [0.1, 0.2, 0.3]) B.add(GD, cbox(4.5, 0.25, 0.6, 0.05), bx, ya + ht * t, z + s * 0.22);
+      for (const u of [-1.3, 0, 1.3]) B.add(rng() < 0.9 ? Wn : GD, WINQ, bx + u, ya + ht * 0.62, z + s * 0.1, 0, ry, 0, 0.55, ht * 0.34, 1);  // lancets
+      B.add(CR, WINQ, bx, ya + ht * 0.62, z + s * 0.08, 0, ry, 0, 4.0, ht * 0.42, 1);
     }
+    if (runA !== null) cornice(runA, 97);
   }
-  B.add(G, loft(egXs(-100, 136).map(x => egSec(x, 1.08)), { pts: shellPts(EG_SPINE, 0.9), shell: true, unit: 60 }));
-  const keelY = x => -0.93 * egWH(x).h;
-  B.add(GD, loft([{ x: -90, w: 2, h: 1.5, y: keelY(-90) - 0.8, c: 0.6 }, { x: -70, w: 5, h: 4.5, y: keelY(-70) - 3.5, c: 1.4 }, { x: 30, w: 4.4, h: 4, y: keelY(30) - 3, c: 1.4 }, { x: 90, w: 1, h: 1, y: keelY(90) - 0.5, c: 0.3 }], { unit: 40 }));
+  poi('Flank bays', 'Down both flanks, two decks of buttressed, arched bays, pinnacles above and below, lit lancets over armoured shutters: the look of gun decks, with no guns behind them.', V3(52, 6, egW(52, 1) + 2), V3(14, 6, 34));
 
-  // The cathedral citadel, generated, set to port of the centre line
-  const citBase = egSpine(CIT.x) + 0.6;
-  seed = 4040;
-  const cit = buildCathedral(B, { x: CIT.x, y: citBase - 1.2, z: CIT.z, hx: CIT.hx, hz: CIT.hz, tiers: 9, nave: true, mats: CM });
+  // The armoured prow: a heavy shell flaring wider than the hull, rimmed in crimson, ports in its
+  // cheeks, and a blade-like ram running out beneath
+  const PROW = [[1, -0.35], [1.03, 0], [1.02, 0.35], [0.9, 0.62], [0.7, 0.86], [0.3, 1], [-0.3, 1], [-0.7, 0.86], [-0.9, 0.62], [-1.02, 0.35], [-1.03, 0], [-1, -0.35]];
+  const PROW_TOP = PROW.slice(2, 10);
+  const prowS = [{ x: 90, w: 27.5, h: 25, y: -0.5 }, { x: 96, w: 30, h: 24.6, y: -1 }, { x: 100, w: 31, h: 24, y: -1.5 }, { x: 109, w: 30.2, h: 21.6, y: -2 }, { x: 118, w: 28, h: 18.5, y: -2.5 },
+    { x: 127, w: 24.8, h: 15, y: -2.8 }, { x: 136, w: 21, h: 11.5, y: -3 }, { x: 143, w: 17.2, h: 9.2, y: -3.3 }, { x: 150, w: 13, h: 7, y: -3.5 }, { x: 155, w: 8.4, h: 4.6, y: -3.5 }, { x: 158, w: 5, h: 3, y: -3.5 }];
+  const prowAt = x => { // the prow's section at any x, interpolated
+    let i = 0; while (i < prowS.length - 2 && prowS[i + 1].x < x) i++;
+    const a = prowS[i], b = prowS[i + 1], t = THREE.MathUtils.clamp((x - a.x) / (b.x - a.x), 0, 1), L = (k) => a[k] + (b[k] - a[k]) * t;
+    return { x, w: L('w'), h: L('h'), y: L('y') };
+  };
+  B.add(G, loft(prowS, { pts: shellPts(PROW, 0.9), shell: true, unit: 60 }));
+  B.add(CR, loft(prowS.map(p => ({ ...p, w: p.w + 0.4, h: p.h * 0.3, y: p.y - p.h * 0.32 })), { unit: 8 }));
+  // armour plates over the top, overlapping like scales and stepping down toward the bow; each step
+  // is seamed in crimson and bound by a gilded rib
+  const plate = (s, k, d) => ({ x: s.x, w: s.w * k + d, h: s.h * k + d * 0.7, y: s.y });
+  const PL = 8.2, PTOP = 0.9;
+  for (let x0 = 96, i = 0; x0 < 146; x0 += PL, i++) {
+    const a = prowAt(x0), b = prowAt(Math.min(x0 + PL - 0.4, 154)), d = PTOP + (i % 2 ? 0 : 0.15);
+    B.add(i % 2 ? GP : G, loft([plate(a, 1, d), plate(b, 1, d * 0.75)], { pts: shellPts(PROW_TOP, 0.86), shell: true, unit: 20 }));
+    B.add(CR, loft([plate(a, 1, d + 0.12), plate(prowAt(x0 + 0.7), 1, d + 0.12)], { pts: shellPts(PROW_TOP, 0.96), shell: true, unit: 8 }));
+    B.add(GD, loft([plate(prowAt(x0 + 0.7), 1, d + 0.3), plate(prowAt(x0 + 1.5), 1, d + 0.3)], { pts: shellPts(PROW_TOP, 0.97), shell: true, unit: 8 }));
+  }
+  const prowTop = x => { const s = prowAt(x); return s.y + s.h + PTOP; };
+  // the dorsal ridge: a gilt spine down the centre of the plates, crimson inlaid
+  const spine = [92, 104, 116, 128, 140, 152].map((x, i, a) => ({ x, w: 2.4 - i * 0.28, h: 1.7 - i * 0.16, y: prowTop(x) + 0.3, c: 0.4 }));
+  B.add(GP, loft(spine, { unit: 20 }));
+  B.add(CR, loft(spine.map(p => ({ ...p, w: p.w * 0.35, h: 0.25, y: p.y + p.h * 0.95 })), { unit: 8 }));
+  for (const s of [-1, 1]) for (const [x, y] of [[106, 4], [116, 2], [126, 0]]) {
+    const w = 31 - (x - 100) * 0.17;
+    B.add(GD, new THREE.TorusGeometry(1.5, 0.35, 10, 32), x, y, s * w, 0, 0, 0, 1.6, 1, 1);
+    B.add(Wn, new THREE.CircleGeometry(1.4, 32), x, y, s * (w + 0.02), 0, s > 0 ? 0 : Math.PI, 0, 1.6, 1, 1);
+  }
+  B.add(GD, loft([{ x: 112, w: 6, h: 1.6, y: -16, c: 0.6 }, { x: 150, w: 4, h: 1.2, y: -11, c: 0.5 }, { x: 176, w: 0.6, h: 0.3, y: -8, c: 0.1 }], { unit: 30 }));
+  B.add(GP, loft([{ x: 114, w: 1, h: 3, y: -13.6, c: 0.3 }, { x: 172, w: 0.3, h: 0.6, y: -8.4, c: 0.1 }], { unit: 30 }));
+  poi('Armoured prow', 'A heavy armoured prow, flaring wider than the hull, rimmed in crimson with lit ports in its cheeks and a ram running out beneath. The figurehead stands on it.', V3(122, 8, 0), V3(40, 20, 60));
+
+  // The cathedral, generated, set a little to port, with a long nave down the deck behind it
+  const citBase = egDeck(CIT.x) - 0.4;
+  seed = 5151;
+  const cit = buildCathedral(B, { x: CIT.x, y: citBase, z: CIT.z, hx: CIT.hx, hz: CIT.hz, tiers: 9, nave: 36, naveX: 4, spires: true, domes: true, clock: true, mats: M });
   CIT.top = cit.top; CIT.base = citBase;
-  avoid.push({ x: CIT.x - 8, z: CIT.z, r: CIT.hx + 32 }, { x: CIT.x + 4, z: CIT.z, r: CIT.hz + 18 });
-  poi('Cathedral citadel', 'The command citadel, generated tier by tier: a nave and transept at its foot, setback on setback of pilastered walls and thousands of lit windows, corner towers buttressed to the tiers above, a crown and a beacon. Set off the centre line, it towers over the hull.', V3(CIT.x, (citBase + CIT.top) / 2, CIT.z), V3(120, 30, 150));
+  avoid.push({ x: CIT.x, z: CIT.z, r: CIT.hx + 6 }, { x: CIT.x + 4, z: CIT.z, r: 20 });
+  for (let x = CIT.x - 28; x <= CIT.x + 40; x += 8) avoid.push({ x, z: CIT.z, r: 14 });
+  poi('Cathedral', 'The command cathedral, generated tier by tier: a nave down the deck, a transept, setback on setback of pilastered walls with thousands of lit windows, corner towers with spires, domes, a clock-face, and a crown with a great spire.', V3(CIT.x, (citBase + CIT.top) / 2 - 10, CIT.z), V3(150, 30, 170));
+  poi('Clock-face', 'A gold clock-face on the cathedral\'s second tier, looking forward down the deck.', V3(CIT.x + CIT.hx + 1, citBase + 14, CIT.z), V3(40, 4, 22));
   seed = 202;
+  // a lone tower at the starboard quarter, crimson-banded, with a spire: lopsided on purpose
+  { const x = -110, z = egW(-110, 1) - 6; let y = egDeck(x);
+    for (const [r, h] of [[6, 14], [4.6, 12], [3.4, 9]]) { B.add(G, cyl(r, r * 1.05, h, 16), x, y + h / 2, z); B.add(CR, cyl(r + 0.15, r + 0.15, 1.2, 16), x, y + h * 0.7, z);
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; B.add(Wn, WINQ, x + Math.cos(a) * (r + 0.05), y + h * 0.4, z + Math.sin(a) * (r + 0.05), 0, Math.PI / 2 - a, 0, 0.6, 2, 1); }
+      B.add(GP, cyl(r + 0.6, r + 0.6, 0.8, 16), x, y + h, z); y += h; }
+    B.add(GP, SPIRE, x, y, z, 0, 0, 0, 2.6, 18, 2.6); avoid.push({ x, z, r: 8 }); }
 
-  // Ultra-heavy guns. The gun drums, on great sponsons out from each flank, turn about their axes
+  // Towers hanging below the keel, uneven, each ending in an inverted spire
+  KEEL.length = 0;
+  for (const [x, z, k] of [[-104, -9, 1.15], [-70, 10, 1], [-30, -6, 1.3], [16, 8, 0.9], [52, -5, 1.05], [84, 6, 0.75]]) {
+    const d = hangTower(B, M, x, z, -egWH(x).h + 0.6, k); KEEL.push([x, d]);
+  }
+  for (let x = -116; x < 100; x += 6) for (const s of [-1, 1]) B.add(GP, SPIRE, x + (s > 0 ? 3 : 0), -egWH(x).h, s * egW(x, s) * 0.8, Math.PI, 0, 0, 0.6, rr(2, 5), 0.6);
+  poi('Hanging towers', 'Towers hang below the keel, each generated: blocks narrowing downward, lit windows, pinnacles at the corners and an inverted spire at the bottom.', V3(-30, -egWH(-30).h - 14, -6), V3(40, -20, 60));
+
+  // Ultra-heavy guns. The gun drums, on sponsons out from the flanks, turn about their axes
   const drums = [];
   for (const [xc, s] of DRUMS) {
-    const zA = s * (egW(xc, s) + 18), zi = s * (egW(xc, s) * CORE);
-    B.add(G, loft([{ x: xc - 18, w: Math.abs(zA - zi) / 2, h: 6, y: 0, z: (zA + zi) / 2, c: 2.2 }, { x: xc + 18, w: Math.abs(zA - zi) / 2, h: 6, y: 0, z: (zA + zi) / 2, c: 2.2 }], { unit: 60 }));
-    B.add(GD, loft([{ x: xc - 25, w: 4, h: 8, y: 0, z: zA, c: 2 }, { x: xc - 22, w: 4.4, h: 9, y: 0, z: zA, c: 2 }], { unit: 40 }));
-    for (let k = -2; k <= 2; k++) B.add(CR, cbox(2.4, 12.4, 0.6, 0.1), xc + k * 7, 0, zA - s * 13.3);
+    const w = egW(xc, s), zA = s * (w + 20);
+    B.add(G, loft([{ x: xc - 20, w: (zA * s - w) / 2 + 1, h: 7, y: 0, z: s * (w + (zA * s - w) / 2), c: 2.4 }, { x: xc + 20, w: (zA * s - w) / 2 + 1, h: 7, y: 0, z: s * (w + (zA * s - w) / 2), c: 2.4 }], { unit: 60 }));
+    B.add(GD, loft([{ x: xc - 27, w: 4.4, h: 9, y: 0, z: zA, c: 2 }, { x: xc - 23, w: 4.8, h: 10, y: 0, z: zA, c: 2 }], { unit: 40 }));
+    for (let k = -2; k <= 2; k++) { B.add(CR, cbox(2.4, 14.4, 0.6, 0.1), xc + k * 7.5, 0, s * (w + 0.4)); B.add(GP, SPIRE, xc + k * 7.5, 7, s * (w + 6), 0, 0, 0, 0.7, 4, 0.7); }
     const d = buildDrum(); d.scale.setScalar(DRUM_K); d.position.set(xc, 0, zA); ship.add(d); drums.push(d);
-    avoid.push({ x: xc, z: zi, r: 22 });
   }
-  poi('Gun drums', 'Where the rings were: two rotating gold drums, six ultra-heavy cannons each, turning on sponsons out from the flanks. Press G to set them firing.', V3(DRUMS[0][0] + 14, 6, DRUMS[0][1] * (egW(DRUMS[0][0], -1) + 18)), V3(80, 40, -150));
-  for (const [x, lift] of [[80, 3.4], [104, 0.8]]) {
-    const yb = egSpine(x) + lift;
+  poi('Gun drums', 'Two rotating gold drums, six ultra-heavy cannons each, turning on sponsons out from the flanks, breaking the rows of bays. Press G to set them firing.', V3(DRUMS[0][0] + 14, 6, DRUMS[0][1] * (egW(DRUMS[0][0], -1) + 20)), V3(80, 40, -150));
+  for (const [x, lift] of [[62, 4.4], [84, 0.8]]) {
+    const yb = egDeck(x) + lift;
     B.add(G, cyl(9, 10.5, lift + 4, 64), x, yb - (lift + 4) / 2, 0);
     for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; B.add(CR, cbox(0.8, 1.4, 1.6, 0.12), x + Math.cos(a) * 10.25, yb - 1.4, Math.sin(a) * 10.25, 0, -a, 0); }
     addTurret(ship, turrets, makeTurret('ultra3', MG, 0, 2.4, 0.55), x, yb, 0);
     avoid.push({ x, z: 0, r: 12 });
   }
-  poi('Bow turrets', 'Two ultra-heavy triple turrets on the bow, gilded, with crimson mantlets; the after one fires over the other.', V3(80, egSpine(80) + 8, 0), V3(30, 16, 34));
-  for (const [x, s] of [[24, 1], [6, -1]]) {
-    const P = egTop(x, 0.6, s);
-    B.add(GD, loft([{ x: x - 6.5, w: 6.4, h: 2.2, y: P.y + 0.8, z: P.z, c: 1 }, { x: x + 6.5, w: 6.4, h: 2.2, y: P.y + 0.8, z: P.z, c: 1 }], { unit: 40 }));
-    B.add(GP, cbox(13.6, 0.5, 13.4, 0.15), x, P.y + 2.9, P.z);
-    addTurret(ship, turrets, makeTurret('ultra2', MG, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.9, 0.7), x, P.y + 3.0, P.z);
-    avoid.push({ x, z: P.z, r: 10 });
-    if (s > 0) poi('Shoulder turret', 'An ultra-heavy twin on each shoulder, not opposite each other: one forward to starboard, one further aft to port.', V3(x, P.y + 6, P.z), V3(20, 12, 28));
+  poi('Foredeck turrets', 'Two ultra-heavy triple turrets on the foredeck, gilded, with crimson mantlets; the after one fires over the other.', V3(62, egDeck(62) + 9, 0), V3(30, 16, 34));
+  for (const [x, s] of [[30, 1], [12, -1]]) {
+    const y = egDeck(x) * 0.93, z = s * (egW(x, s) * 0.86 + 2);
+    B.add(GD, loft([{ x: x - 7, w: 7, h: 3, y: y - 1, z, c: 1.2 }, { x: x + 7, w: 7, h: 3, y: y - 1, z, c: 1.2 }], { unit: 40 }));
+    B.add(GD, loft([{ x: x - 6, w: 3, h: 10, y: y - 10, z: s * (egW(x, s) + 3), c: 1 }, { x: x + 6, w: 3, h: 10, y: y - 10, z: s * (egW(x, s) + 3), c: 1 }], { unit: 40 }));
+    B.add(GP, cbox(14.4, 0.5, 14.2, 0.15), x, y + 2, z);
+    addTurret(ship, turrets, makeTurret('ultra2', MG, s > 0 ? -Math.PI / 2 : Math.PI / 2, 1.9, 0.7), x, y + 2.1, z);
+    avoid.push({ x, z, r: 10 });
+    if (s > 0) poi('Shoulder turret', 'An ultra-heavy twin on each shoulder, out over the bays, not opposite each other: one forward to starboard, one further aft to port.', V3(x, y + 6, z), V3(20, 12, 28));
   }
 
-  // Asymmetry: a hangar sponson on the port flank aft, a long gallery down the starboard flank forward
-  const flank = (xa, xb, s, out, hh, yc) => egXs(xa, xb).map((x, i, a) => ({ x, w: (i === 0 || i === a.length - 1) ? out * 0.5 : out, h: (i === 0 || i === a.length - 1) ? hh * 0.6 : hh, y: yc, z: s * (egW(x, s) * CORE + out), c: hh * 0.35 }));
-  B.add(G, loft(flank(-96, -72, -1, 10, 8, -1), { unit: 60 }));
-  const hz = x => -(egW(x, -1) * CORE + 20.05);
-  for (let x = -92; x < -76; x += 1) B.add(GD, UB, x, -1, hz(x), 0, 0, 0, 0.8, 9, 0.1);
-  B.add(MAT.bay, box(14, 7, 3), -84, -1, hz(-84) + 1.4);
-  for (let x = -90; x <= -78; x += 1) B.add(Wn, UB, x, 2.6, hz(x) + 0.1, 0, 0, 0, 0.4, 0.15, 0.1);
-  avoid.push({ x: -84, z: -(egW(-84, -1) * CORE + 10), r: 16 });
-  poi('Hangar sponson', 'A hangar sponson built out from the port flank aft, its bay lit: one of the things that makes the Exegesis lopsided on purpose.', V3(-84, 0, hz(-84)), V3(20, 6, -40));
-  B.add(G, loft(flank(-4, 70, 1, 5, 6, 3), { unit: 60 }));
-  for (let x = -2; x < 68; x += 0.9) for (const yy of [1.5, 4.5]) if (rng() < 0.7) B.add(Wn, WINQ, x, yy, egW(x, 1) * CORE + 10.04, 0, 0, 0, 0.3, 0.9, 1);
-  B.add(CR, loft(flank(-2, 68, 1, 5.2, 0.4, 9.3), { unit: 8 }));
-  for (let x = -2; x < 68; x += 8) avoid.push({ x, z: egW(x, 1) * CORE + 5, r: 6 });
-  poi('Starboard gallery', 'A long armoured gallery runs down the starboard flank forward, two decks of lit windows under a crimson roof line.', V3(34, 4, egW(34, 1) * CORE + 10), V3(16, 8, 36));
-
-  // Chapels: smaller cathedrals from the same generator, scattered over the plates, none alike
-  let chapels = 0;
-  for (let tries = 0; tries < 80 && chapels < 7; tries++) {
-    const x = rr(-92, 66), s = rng() < 0.5 ? -1 : 1, f = rr(0.18, 0.62), P = egTop(x, f, s), r = rr(5, 9);
-    if (!courseP(x - r) || !courseP(x + r) || blocked(x, P.z, r + 4)) continue;
-    const st = seed;
-    buildCathedral(B, { x, y: P.y + 0.8, z: P.z, hx: r, hz: r * rr(0.65, 0.95), tiers: 2 + Math.floor(rng() * 3), scale: 0.75, mats: CM });
-    seed = st + 17;
-    avoid.push({ x, z: P.z, r: r + 2.5 }); chapels++;
-    if (chapels === 1) poi('Chapel', 'One of the chapels scattered over the plates: each generated from the same rules as the citadel, so no two are alike.', V3(x, P.y + 8, P.z), V3(20, 14, 26 * s));
-  }
-
-  // Shield projectors: pylons on the plates, the spine and the keel; they light when it is up
+  // Shield projectors along the deck edges and under the keel; they light when the shield is up
   const proj = [];
   const projector = P => {
-    pl(GD, cbox(2.8, 2.6, 2.8, 0.3), P, 0, 2.4, 0); pl(GP, cbox(3.4, 0.5, 3.4, 0.12), P, 0, 3.7, 0); pl(GP, cyl(1.0, 1.3, 1.4, 32), P, 0, 4.5, 0);
-    pl(MAT.projector, new THREE.OctahedronGeometry(0.9, 0), P, 0, 5.7, 0);
-    proj.push(V3(P.x, P.y + Math.cos(P.th) * 5.7, P.z + Math.sin(P.th) * 5.7));
+    pl(GD, cbox(2.8, 2.6, 2.8, 0.3), P, 0, 1.3, 0); pl(GP, cbox(3.4, 0.5, 3.4, 0.12), P, 0, 2.6, 0); pl(GP, cyl(1.0, 1.3, 1.4, 32), P, 0, 3.4, 0);
+    pl(MAT.projector, new THREE.OctahedronGeometry(0.9, 0), P, 0, 4.6, 0);
+    proj.push(V3(P.x, P.y + Math.cos(P.th) * 4.6, P.z + Math.sin(P.th) * 4.6));
     avoid.push({ x: P.x, z: P.z, r: 3 });
   };
-  for (const [x, f, s] of [[-96, 0.5, 1], [-70, 0.7, -1], [-14, 0.8, 1], [10, 0.82, -1], [58, 0.58, 1], [54, 0.5, -1]]) if (courseP(x)) projector(egTop(x, f, s));
-  projector({ x: 116, y: egSpine(116) - 1, z: 0, th: 0 });
-  for (const x of [-40, 30]) projector({ x, y: keelY(x) - 0.2, z: 8, th: Math.PI });
+  for (const [x, s] of [[-80, 1], [-20, -1], [40, 1], [50, -1], [96, 1]]) projector({ x, y: egDeck(x), z: s * egW(x, s) * 0.42, th: 0 });
+  for (const x of [-50, 34]) projector({ x, y: -egDeck(x), z: 14, th: Math.PI });
   poi('Shield projector', 'One of the pylons that throw the shield over the hull. They glow when it is up. Press S to raise it and F to fire a test shot at it.', proj[2].clone(), V3(10, 9, 14));
 
-  // Engines: a broad housing across the stern and a row of great bells, a few smaller above
-  const e0 = egWH(-104);
-  B.add(GD, loft([{ x: -114, w: e0.w * 0.82, wn: e0.wn * 0.82, h: e0.h * 0.85 }, { x: -103, w: e0.w * 0.9, wn: e0.wn * 0.9, h: e0.h * 0.95 }], { pts: EG_PTS, unit: 40 }));
+  // Engines: across the stern face, a block of great bells and smaller ones round them
   const EM = { collar: GD, dark: GD, bell: GP, band: CR, throat: MAT.throatGold, core: MAT.emberCore };
   const glow = { hot: new THREE.Color('#fff0c8').multiplyScalar(2.2), cool: new THREE.Color('#ff6a2a').multiplyScalar(1.1) };
   const plumes = [], engines = [];
-  for (const [ey, ez, k] of [[0, 0, 1], [-0.5, 17, 1], [-0.5, -17, 1], [0, 34, 0.9], [0, -35, 0.95], [0.5, 50, 0.7], [0.5, -52, 0.75], [8.5, 9, 0.38], [8.5, -26, 0.38], [8, 40, 0.32]]) {
-    plumes.push(...makeEngine(B, ship, EM, -115.6, ey, ez, k, glow)); engines.push([-126 - 2 * k, ey, ez, k]);
+  for (const [ey, ez, k] of [[4, 0, 1.15], [4, 18, 1.15], [4, -18, 1.15], [-14, 9, 0.85], [-14, -9, 0.85], [-14, 24, 0.6], [-14, -24, 0.6], [19, 10, 0.5], [19, -10, 0.5]]) {
+    B.add(GD, cbox(6, 6, 16 * k, 0.5), -122.5, ey, ez, 0, Math.PI / 2, 0, 1, 1.9 * k, 1);
+    plumes.push(...makeEngine(B, ship, EM, -125.5, ey, ez, k, glow)); engines.push([-136 - 2 * k, ey, ez, k]);
   }
-  poi('Engines', 'A row of great bells across the stern, crimson-banded, their throats glowing white-hot, the exhaust burning gold and fading behind.', V3(-122, 2, 0), V3(-70, 24, 90));
+  poi('Engines', 'A block of great bells across the stern face, crimson-banded, their throats glowing white-hot, the exhaust burning gold and fading behind.', V3(-130, 2, 0), V3(-70, 24, 90));
 
-  // Procedural greebling, set into the plates all over: the courses above and below, the spine and the trenches
-  for (const [xa, xb] of COURSES) for (const up of [1, -1]) greebleField(B, {
-    surf: (x, f, s) => { const P = egTop(x, f, s); if (up < 0) { P.y = -P.y; P.th = Math.PI - P.th; } return P; },
-    span: (x, s) => egW(x, s) * (courseP(x) ?? 1), x0: xa + 0.5, x1: xb - 1.2, f0: 0.29, f1: 0.985, cell: 5, fn: 12, depth: 3, skin: 1.1, mats: GG,
-    avoid: (x, z) => (up > 0 && blocked(x, z, 1)) || egWH(x).h < 3 });
-  greebleField(B, { surf: (x, f) => ({ x, y: egSpine(x), z: f * 0.19 * egWH(x).w, th: 0 }), span: x => 0.19 * egWH(x).w, x0: -98, x1: 132, f0: -0.95, f1: 0.95, sides: [1], cell: 4.5, fn: 5, depth: 3, skin: 0.9, mats: GG, avoid: (x, z) => blocked(x, z, 1) });
-  greebleField(B, { surf: (x, f, s) => ({ x, y: (-0.22 + 0.44 * f) * CORE * egWH(x).h, z: s * (CORE * egW(x, s) + 0.02), th: s * Math.PI / 2 }), span: x => 0.44 * CORE * egWH(x).h,
-    x0: -100, x1: 130, f0: 0.04, f1: 0.96, cell: 3.5, fn: 2, depth: 2, skin: 0.7, mats: GG, avoid: (x, z) => blocked(x, z, 0.5) });
-  poi('Greebling', 'Set into the gold: the outer armour is cut away in pockets, generated cell by cell, and the machinery sits down inside them, never above the plates.', V3(74, egTop(74, 0.7, 1).y, egTop(74, 0.7, 1).z), V3(10, 14, 18));
+  // Procedural greebling, set into the deck and the keel where nothing else stands
+  const top = (x, f, s) => ({ x, y: egDeck(x), z: s * f * egW(x, s) * 0.5, th: 0 });
+  const bot = (x, f, s) => ({ x, y: -egDeck(x), z: s * f * egW(x, s) * 0.82, th: Math.PI });
+  greebleField(B, { surf: top, span: (x, s) => egW(x, s) * 0.5, x0: -118, x1: 92, f0: 0, f1: 0.98, cell: 5, fn: 4, depth: 3, skin: 1.0, mats: GG, avoid: (x, z) => blocked(x, z, 1) });
+  greebleField(B, { surf: bot, span: (x, s) => egW(x, s) * 0.82, x0: -118, x1: 100, f0: 0, f1: 0.98, cell: 5, fn: 6, depth: 3, skin: 1.0, mats: GG,
+    avoid: (x, z) => KEEL.some(([kx]) => Math.abs(x - kx) < 9) && Math.abs(z) < 12 || Math.abs(z) > 0 && false });
+  poi('Greebling', 'Set into the deck and the keel: the outer armour is cut away in pockets, generated cell by cell, with the machinery sitting down inside them.', V3(74, egDeck(74), -12), V3(10, 16, -20));
 
-  // The figurehead: a gold plinth on the bow, and her on it
-  const fx = 128, fy = egSpine(fx);
-  B.add(GP, cbox(6, 1.6, 4.4, 0.3), fx - 1, fy + 0.4, 0); B.add(CR, cbox(6.4, 0.5, 4.8, 0.1), fx - 1, fy - 0.1, 0); B.add(GD, cbox(4, 0.8, 3, 0.2), fx - 1, fy + 1.4, 0);
+  // The figurehead on the prow
+  const fx = 140, fy = prowTop(fx) + 1.2;
+  B.add(GP, cbox(7, 1.8, 5, 0.3), fx - 1, fy + 0.3, 0); B.add(CR, cbox(7.4, 0.5, 5.4, 0.1), fx - 1, fy - 0.2, 0); B.add(GD, cbox(4.4, 0.9, 3.4, 0.2), fx - 1, fy + 1.5, 0);
   const hull = B.build(); ship.add(hull);
-  const fig = buildFigurehead(); fig.position.set(fx, fy + 1.6, 0); ship.add(fig);
-  poi('The figurehead', 'All gold, at the bow: she leans out over the prow with one arm raised, reaching for the horizon, her hair and the ribbons of her robe streaming back along the hull.', V3(fx + 9, fy + 10, 0), V3(14, 3, 24));
+  const fig = buildFigurehead(); fig.position.set(fx, fy + 1.8, 0); ship.add(fig);
+  poi('The figurehead', 'All gold, on the armoured prow: she leans out over it with one arm raised, reaching for the horizon, her hair and the ribbons of her robe streaming back.', V3(fx + 9, fy + 10, 0), V3(14, 3, 24));
   ship.userData.drums = drums; ship.userData.plumes = plumes;
 
-  // Insignias: on the transept's ends and the citadel's first tier
+  // Insignias: on the transept's ends
   ship.userData.glows = []; ship.userData.insGlows = [];
   const ins = (pos, rot, size, out) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), MAT.insignia); m.position.copy(pos); m.rotation.copy(rot); ship.add(m);
     const s = glowSprite('#ffb84a', size * 1.6, 0.3); s.position.copy(pos).add(out); ship.add(s); ship.userData.insGlows.push(s);
   };
-  const iy = citBase + 7;
-  ins(V3(CIT.x + 4, iy, CIT.z + CIT.hz + 15.8), new THREE.Euler(0, 0, 0), 10, V3(0, 0, 2));
-  ins(V3(CIT.x + 4, iy, CIT.z - CIT.hz - 15.8), new THREE.Euler(0, Math.PI, 0), 10, V3(0, 0, -2));
-  ins(V3(CIT.x + CIT.hx + 0.5, citBase + 15, CIT.z), new THREE.Euler(0, Math.PI / 2, 0), 9, V3(2, 0, 0));
+  ins(V3(CIT.x + 4, citBase + 8, CIT.z + CIT.hz + 13.8), new THREE.Euler(0, 0, 0), 9, V3(0, 0, 2));
+  ins(V3(CIT.x + 4, citBase + 8, CIT.z - CIT.hz - 13.8), new THREE.Euler(0, Math.PI, 0), 9, V3(0, 0, -2));
   for (const [x, y2, z, k] of engines) { const a = glowSprite('#ffc46a', 36 * k, 0.6); a.position.set(x, y2, z); ship.add(a); ship.userData.glows.push(a); }
-  const plt = new THREE.PointLight('#ffb35a', 900, 180, 2); plt.position.set(-150, 0, 0); ship.add(plt); ship.userData.engineLight = plt; ship.userData.lightBase = 900;
+  const plt = new THREE.PointLight('#ffb35a', 900, 180, 2); plt.position.set(-160, 0, 0); ship.add(plt); ship.userData.engineLight = plt; ship.userData.lightBase = 900;
   ship.userData.projGlows = proj.map(p => { const s = glowSprite('#ffe2a0', 9, 0.9); s.position.copy(p); ship.add(s); return s; });
 
   const shield = buildShield(); ship.add(shield); ship.userData.shield = shield;
   ship.userData.turrets = turrets; ship.userData.hull = hull;
   ship.userData.info = {
-    name: 'EXEGESIS', cls: 'Ascendancy flagship · command dreadnought', side: 'them', pois,
-    stats: [['Length', `${Math.round(250 * W).toLocaleString('en')} m`], ['Beam', `${Math.round((EG.reduce((m, e) => Math.max(m, e[1] + e[2]), 0) + 36) * W).toLocaleString('en')} m`], ['Gun drums', '2, six ultra-heavy cannons each'], ['Turrets', '4 ultra-heavy'], ['Defence', 'hull-hugging shield'], ['Command', 'the cathedral citadel'], ['Bow', 'an all-gold figurehead']],
-    lore: 'Grandiose, broad, flat and lopsided, all polished gold: faceted plates in layered courses, deep trenches, a cathedral that towers over the hull, chapels, and two great gun drums turning at its flanks.',
+    name: 'EXEGESIS', cls: 'Ascendancy flagship · cathedral dreadnought', side: 'them', pois,
+    stats: [['Length', `${Math.round(298 * W).toLocaleString('en')} m`], ['Height', `${Math.round((CIT.top + Math.max(...KEEL.map(k => k[1])) + 25) * W).toLocaleString('en')} m, keel to spire`], ['Gun drums', '2, six ultra-heavy cannons each'], ['Turrets', '4 ultra-heavy'], ['Defence', 'hull-hugging shield'], ['Command', 'the cathedral'], ['Bow', 'an armoured prow, a gold figurehead']],
+    lore: 'A gothic cathedral-warship in polished gold: a long slab of a hull, buttressed bays down its flanks, a cathedral of spires and domes rising aft, towers hanging under the keel, an armoured prow, and two great gun drums turning at its flanks.',
   };
   return ship;
 }
 // The shield's skin: smooth sections that wrap the hull, the citadel, the drums and the figurehead
-const SHIELD_X0 = -150, SHIELD_X1 = 178;
+const SHIELD_X0 = -160, SHIELD_X1 = 188;
 function buildShield() {
   const secs = [], bump = (x, c, wdt) => Math.exp(-Math.pow((x - c) / wdt, 4));
-  const ch = CIT.top - CIT.base;                                     // the citadel's height above the spine
+  const ch = CIT.top - CIT.base;                                     // the cathedral's height above the deck
   for (let x = SHIELD_X0; x <= SHIELD_X1; x += 3) {
     const t = (x - (SHIELD_X0 + SHIELD_X1) / 2) / ((SHIELD_X1 - SHIELD_X0) / 2);
     const env = Math.pow(Math.max(0.0004, 1 - Math.pow(Math.abs(t), 5)), 0.32);
-    const { w, wn, h } = egWH(clamp(x, -104, 146));
-    const dr = 18 + 15 * DRUM_K;
-    const ws = Math.max(w + 12 + dr * bump(x, DRUMS[1][0], 44) + 10 * bump(x, 34, 40), 14), wp = Math.max(wn + 12 + dr * bump(x, DRUMS[0][0], 44) + 14 * bump(x, -84, 16), 14);
-    const top = Math.max(h * 1.06 + 12, 13) + (ch + 4) * bump(x, CIT.x, CIT.hx + 6) + 16 * bump(x, CIT.x - 8, CIT.hx + 34) + 9 * Math.exp(-Math.pow((x - 134) / 14, 2));
-    const bot = Math.max(h + 18, 12);
+    const { w, wn, h } = egWH(clamp(x, -122, 156));
+    const dr = 20 + 15 * DRUM_K, prow = 5 * bump(x, 104, 18);
+    const ws = Math.max(w + 12 + prow + dr * bump(x, DRUMS[1][0], 40), 14), wp = Math.max(wn + 12 + prow + dr * bump(x, DRUMS[0][0], 40), 14);
+    let keel = 0; for (const [kx, d] of KEEL) keel = Math.max(keel, (d + 4) * bump(x, kx, 14));
+    const top = h + 12 + (ch + 4) * bump(x, CIT.x, CIT.hx + 8) + 16 * bump(x, CIT.x + 4, 44) + 30 * bump(x, -110, 9) + 9 * Math.exp(-Math.pow((x - 141) / 12, 2));
+    const bot = Math.max(h + 14 + keel, 12) + 6 * bump(x, 150, 24);
     secs.push({ x, w: ws * env, wn: wp * env, h: (top + bot) / 2 * env, y: (top - bot) / 2 * env });
   }
   const geo = loft(secs, { p: 2.6, n: 112, smooth: true, unit: tune.shield_hex });
@@ -1359,7 +1446,7 @@ function showPoi(ship, k) {
 }
 const VIEWS = {
   exodus: { target: () => exodus.position.clone().add(V3(20, 6, 0).multiplyScalar(W)), dir: V3(1.0, 0.55, 1.1), dist: 300 * W },
-  exegesis: { target: () => exegesis.position.clone().add(V3(10, 14, 0).multiplyScalar(W)), dir: V3(0.9, 0.48, 1.05), dist: 470 * W },
+  exegesis: { target: () => exegesis.position.clone().add(V3(78, 6, 0).multiplyScalar(W)), dir: V3(0.85, 0.32, 1.1), dist: 470 * W },
   top: { target: () => exegesis.position.clone(), dir: V3(0.001, 1, 0.02), dist: 560 * W }, // the Exegesis from above: its width and lopsidedness
   exotop: { target: () => exodus.position.clone(), dir: V3(0.001, 1, 0.02), dist: 420 * W },
   both: { target: () => exodus.position.clone().lerp(exegesis.position, 0.5), dir: V3(0.25, 0.32, 1), dist: 780 * W },

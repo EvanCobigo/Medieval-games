@@ -1,0 +1,3 @@
+- pasted-1.png: take for the Exegesis: shape and detail (a long slab hull, a cathedral rising aft, towers hanging under the keel) · avoid: copying the ship or its emblems; keep the Exegesis' gold and its cannons
+- pasted-2.jpg: take for the Exegesis: shape and detail (rows of buttressed bays down the flanks, stepped superstructure aft, an armoured prow) · avoid: copying the ship or its emblems; keep the Exegesis' gold and its cannons
+- pasted-3.png: take for the Exegesis: shape and detail (layered gothic superstructure, domes, a clock-face, lit arched windows, hanging towers) · avoid: copying the ship or its emblems; keep the Exegesis' gold and its cannons
