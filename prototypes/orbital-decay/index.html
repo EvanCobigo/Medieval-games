@@ -116,10 +116,6 @@ function startAudio() {
     const dg = ac.createGain(); dg.gain.value = 0.045; dl.connect(dg); dg.connect(out); dg.connect(verb);
     for (const f of [41, 41.35, 82.1]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(dl); o.start(); }
     const sub = ac.createOscillator(), sg = ac.createGain(); sub.frequency.value = 30.8; sg.gain.value = 0.12; sub.connect(sg).connect(out); sub.start();
-    // a faint reactor whine, high up, with a slow vibrato
-    const wo = ac.createOscillator(), vib = ac.createOscillator(), vbg = ac.createGain(), wg = ac.createGain();
-    wo.frequency.value = 2380; vib.frequency.value = 0.3; vbg.gain.value = 9; vib.connect(vbg).connect(wo.frequency); wg.gain.value = 0.004;
-    wo.connect(wg).connect(out); wo.start(); vib.start();
   }
   if (audio.ac.state === 'suspended') audio.ac.resume();
 }
@@ -192,7 +188,9 @@ function makePost() {
   POST.down = []; POST.up = [];
   for (let i = 0; i < 6; i++) { POST.down.push(new THREE.WebGLRenderTarget(4, 4, HF)); POST.up.push(new THREE.WebGLRenderTarget(4, 4, HF)); }
   POST.bright = postPass(`uniform sampler2D src; uniform float th; varying vec2 vUv;
-    void main(){ vec3 c = texture2D(src, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th * 1.6 + 0.2, l), 1.); }`, { src: { value: null }, th: { value: 1 } });
+    vec3 finite(vec3 c){ return (any(isnan(c)) || any(isinf(c))) ? vec3(0.) : clamp(c, 0., 24.); } // an overflowed or broken pixel never reaches the blur
+    void main(){ vec3 c = finite(texture2D(src, vUv).rgb); float l = max(c.r, max(c.g, c.b));
+      c *= smoothstep(th, th * 1.6 + 0.2, l); gl_FragColor = vec4(c / (1. + max(c.r, max(c.g, c.b)) * 0.08), 1.); }`, { src: { value: null }, th: { value: 1 } });
   POST.downM = postPass(`uniform sampler2D src; uniform vec2 ts; varying vec2 vUv;
     void main(){ vec2 h = ts * 0.5; vec3 s = texture2D(src, vUv).rgb * 4. + texture2D(src, vUv - h).rgb + texture2D(src, vUv + h).rgb
       + texture2D(src, vUv + vec2(h.x, -h.y)).rgb + texture2D(src, vUv - vec2(h.x, -h.y)).rgb; gl_FragColor = vec4(s / 8., 1.); }`, { src: { value: null }, ts: { value: new THREE.Vector2() } });
@@ -206,8 +204,9 @@ function makePost() {
     vec3 aces(vec3 c){ const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
       const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
       c *= exposure / 0.6; c = I * c; c = odRrtFit(c); c = O * c; return clamp(c, 0., 1.); }
+    vec3 finite(vec3 c){ return (any(isnan(c)) || any(isinf(c))) ? vec3(0.) : clamp(c, 0., 64.); }
     void main(){
-      vec3 c = texture2D(scene, vUv).rgb + texture2D(bloom, vUv).rgb * strength;
+      vec3 c = finite(texture2D(scene, vUv).rgb) + finite(texture2D(bloom, vUv).rgb) * strength;
       c = aces(c);
       vec2 d = vUv - 0.5; c *= 1. - vig * pow(length(d) * 1.45, 2.6);
       c = mix(1.055 * pow(c, vec3(1. / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308)));

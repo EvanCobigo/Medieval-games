@@ -213,6 +213,8 @@ After play: Please make the exegis similar to this in its design. (Keep the colo
 
 After play (answers to the questions): Spires: Allow spires. Proportions: Long slab like refs. Prow: Armoured prow + figurehead. Flanks: Bays as facade only.
 
+After play: alright, the bloom effect is broken, yielding black boxes that block the screen. fit it. also remove the high pitched whining noise.
+
 **Pitch:** Two flagships in 3D over a dying world: the commander's battleship *Exodus* and the Ascendancy's golden *Exegesis*. The game is built up from here, together.
 
 **Genre:** space combat + real-time strategy (the gameplay is to be rebuilt, step by step)
@@ -287,6 +289,8 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 - A strategy layer that leaves the ships flying themselves: you pilot *(from your words)*
 - copying any known ship or its emblems from the reference images: principles only
 - markings on the Exodus, for now *(you said)*
+- black boxes from the bloom *(you said: fix it)*
+- a high-pitched whine in the sound *(you said: remove it)*
 - cyan accents on the Exodus *(you said: remove the accents)*
 - fades on the shield *(you said: no fades at all)*
 - guns pointing at the viewer *(you said)*
