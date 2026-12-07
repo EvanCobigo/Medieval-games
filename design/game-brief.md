@@ -207,6 +207,8 @@ After play: change the greebling to be the same tone as the ship for the exodus.
 
 After play (answers to the questions): the rings: replace the rings. The Exodus finish: plain gunmetal metal. The gold hull: plain polished gold. Gun count: a handful.
 
+After play: widen the exegesis more, make it more flat than tall. same for the exodus. add a better bloom effect on the engines, and also improve their design. make the greebling be inset into the hull instead of tiles on top of the surface of the hull. change the sound to sound like spaceships. make it so the guns no longer point at the spectator. Make everything look hyper-polished, less low-poly, improve the cathedral citadel to look actually massive, utilize procedural generation, not just design. use screenshots to adjust accordinginly.
+
 **Pitch:** Two flagships in 3D over a dying world: the commander's battleship *Exodus* and the Ascendancy's golden *Exegesis*. The game is built up from here, together.
 
 **Genre:** space combat + real-time strategy (the gameplay is to be rebuilt, step by step)
@@ -215,17 +217,17 @@ After play (answers to the questions): the rings: replace the rings. The Exodus 
 
 **Question:** Do the two flagships look and feel like the ships of this war, worth building a game around?
 
-**Hooks:** two kilometre-long flagships built around ultra-heavy guns: the Exodus, a scarred gunmetal dagger whose few huge turrets turn to follow you; the Exegesis, a broad, lopsided gold dreadnought with two rotating gun drums of ultra-heavy cannons, an all-gold figurehead and a shield that cracks where it is hit.
+**Hooks:** two kilometre-long flagships built around ultra-heavy guns: the Exodus, a wide, flat, scarred gunmetal dagger with a few huge turrets and blue-white engines; the Exegesis, a broad, flat, lopsided gold dreadnought under a massive generated cathedral, with two rotating gun drums of ultra-heavy cannons, an all-gold figurehead and a shield that cracks where it is hit.
 
 **Intent:**
 
 ## Look and references
-- Look: 3D, grounded sci-fi. A teal world below with an orange-teal atmosphere rim and a ring of decaying debris; deep space with a warm sun. Both ships are about seven times the size they were (the Exodus about 1.3 km, the Exegesis about 1.75 km), each built around a handful of ultra-heavy guns, with no tiles on either hull and procedurally generated greebling set into the hull everywhere. The Exodus: a dagger wedge in the principle of an Imperial-class Star Destroyer (not its silhouette), chamfered and armoured underneath; plain gunmetal metal with a soft wear in the finish, the greebling the same tone; battle damage; a superstructure stepping up to a low armoured citadel; no cyan accents, no markings; white-hot engines. The Exegesis: heavy, angular and industrial with elegance, the feel of an Imperial-class Star Destroyer (feel only); grandiose and broad rather than cigar-shaped, plain polished gold in faceted layered armour courses with deep trenches, crimson enamel; lopsided on purpose (wider to port amidships and to starboard aft, the citadel off centre, a hangar sponson on one flank and a long gallery on the other, a second citadel on one shoulder); a blocky cathedral citadel with flying buttresses and no spikes; two rotating gold gun drums of ultra-heavy cannons where the rings were; an all-gold figurehead at the bow reaching for the horizon; a shield that hugs the hull, barely there until hit. Warm key light, cool bounce from below.
+- Look: 3D, grounded sci-fi. A teal world below with an orange-teal atmosphere rim and a ring of decaying debris; deep space with a warm sun. Both ships are about seven times the size they were (the Exodus about 1.3 km, the Exegesis about 1.75 km), both wide and flat rather than tall, each built around a handful of ultra-heavy guns that rest along their arcs and sweep slowly (never at the viewer), with no tiles on either hull. Both hulls carry an outer armour skin cut away in generated pockets, with the greebling set down inside them, never on top. Hyper-polished: bevelled edges, smooth curves, clearcoat, HDR with bloom on the engines, a soft vignette. Engines with armoured collars, gimbal rams, cooling bands, white-hot throats and exhaust plumes with shock diamonds. Sound like spaceships: a deep engine rumble and drive drone, cannon booms that roll away, electric shield cracks, console chirps. The Exodus: a dagger wedge in the principle of an Imperial-class Star Destroyer (not its silhouette), chamfered and armoured underneath; plain gunmetal metal with a soft wear in the finish, the greebling the same tone; battle damage; a superstructure stepping up to a low armoured citadel; no cyan accents, no markings; white-hot engines. The Exegesis: heavy, angular and industrial with elegance, the feel of an Imperial-class Star Destroyer (feel only); grandiose and broad rather than cigar-shaped, plain polished gold in faceted layered armour courses with deep trenches, crimson enamel; lopsided on purpose (wider to port amidships and to starboard aft, the citadel off centre, a hangar sponson on one flank and a long gallery on the other, a second citadel on one shoulder); a massive cathedral citadel generated tier by tier (a nave and transept, setback on setback of pilastered walls with thousands of lit windows, corner towers, flying buttresses, a crown), blocky with no spikes, and smaller generated chapels scattered over the plates; the hull plan and armour courses generated from a seed; two rotating gold gun drums of ultra-heavy cannons where the rings were; an all-gold figurehead at the bow reaching for the horizon; a shield that hugs the hull, barely there until hit. Warm key light, cool bounce from below.
 - References: your Ascendant ship description (grand and majestic, sleek lines, elegant curves, intricate engravings, decorative patterns, glowing insignias, command and control).
 - View: 3D · Camera: free orbit around a chosen ship, gliding between ships.
 
 ## First minute
-The view opens on both flagships in orbit over the planet. You drag to turn around them, press 1 to glide to the Exodus and read its card, then I to fly in close to its guns, citadel and fighter bays, the huge turrets turning to follow you. Press 2 for the Exegesis, G to set its gun drums turning and firing, S to sweep its shield on from the bow, and F to fire a test shot that cracks it.
+The view opens on both flagships in orbit over the planet. You drag to turn around them, press 1 to glide to the Exodus and read its card, then I to fly in close to its guns, citadel, engines and fighter bays, the huge turrets sweeping slowly along their arcs. Press 2 for the Exegesis, G to set its gun drums turning and firing, S to sweep its shield on from the bow, and F to fire a test shot that cracks it.
 
 ## Challenge
 None yet: there is no gameplay in this build. The challenge comes back as the game is rebuilt together.
@@ -237,11 +239,14 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 - None yet: a viewer. *(the first build's goal, destroy the Exegesis, waits for the gameplay)*
 
 ## Features
-- [x] Both ships about seven times larger; procedurally generated greebling set into both hulls everywhere; no tiles
+- [x] Both ships about seven times larger, wide and flat; an outer armour skin cut into generated pockets with the greebling set inside them; no tiles
+- [x] Hyper-polished look: bevelled edges, smooth curves, clearcoat, HDR rendering with bloom and a vignette
+- [x] Engines rebuilt: armoured collars, gimbal rams, cooling bands, glowing throats, exhaust plumes with shock diamonds
+- [x] Spaceship sound: engine rumble and drive drone, cannon booms, shield cracks, console chirps, with reverb
 - [x] 3D Exodus: dagger-wedge hull of plain gunmetal, stepped superstructure, low armoured citadel, 6 ultra-heavy turrets (2 triples on the foredeck, 3 twins on the flank edges, 1 twin on the keel), 2 fighter bays, battle damage, 3 main and 4 small engines
-- [x] 3D Exegesis: a broad, lopsided hull of plain polished gold in layered armour courses with deep trenches, a blocky off-centre cathedral citadel with flying buttresses, a hangar sponson, a long gallery, a second citadel, insignias, an all-gold figurehead, 3 great and 6 small engines
+- [x] 3D Exegesis: a broad, flat, lopsided hull of plain polished gold generated from a seed, in layered armour courses of uneven length with deep trenches, a massive generated off-centre cathedral citadel, generated chapels over the plates, a hangar sponson, a long gallery, insignias, an all-gold figurehead, 7 great and 3 small engines
 - [x] The Exegesis' gun drums: two rotating gold drums of six ultra-heavy cannons each, which fire in turn with G; 4 ultra-heavy turrets (2 triples on the bow, 2 twins on the shoulders)
-- [x] Turrets on both ships turn to follow the camera
+- [x] Turrets on both ships rest along their arcs and sweep slowly, never at the viewer
 - [x] The Exegesis' shield: hugs the hull, sweeps on from the bow, faint hexagons, small ripples of its own, impact ripples and cracks, colour shifting with strength, 9 glowing projectors, a crack sound on impact; F fires a test shot
 - [x] Inspect mode: the camera flies close to each ship's details, each with a line on what it does
 - [x] A planet with atmosphere, a debris ring and a starfield, lit by a warm sun
@@ -279,6 +284,8 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 - markings on the Exodus, for now *(you said)*
 - cyan accents on the Exodus *(you said: remove the accents)*
 - fades on the shield *(you said: no fades at all)*
+- guns pointing at the viewer *(you said)*
+- greebling laid on top of the hull like tiles *(you said: inset into the hull)*
 
 ## Out of scope
 - The first build's 2D gameplay loop (flying, debris, raids, command view): removed after play, to be rebuilt together; it stays at the tag one-shot/orbital-decay
@@ -287,7 +294,7 @@ None yet: there is no gameplay in this build. The challenge comes back as the ga
 - Online: co-op and competitive matches with friends: needs a server, so not built
 
 ## Build order
-1. The two flagships in 3D, in orbit; refined with you in iterations 2 and 3 (this build).
+1. The two flagships in 3D, in orbit; refined with you in iterations 2, 3 and 4 (this build).
 2. Next, chosen together: the first piece of gameplay.
 
 ---

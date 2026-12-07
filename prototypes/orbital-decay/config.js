@@ -3,7 +3,7 @@
 // Date: 2026-12-06
 // Every tuning value lives here, each with value, min, max and step. The game reads them live
 // through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
-// Iteration 3: the game is a 3D ship viewer (no gameplay yet). Units are metres; ships are modelled
+// Iteration 4: the game is a 3D ship viewer (no gameplay yet). Units are metres; ships are modelled
 // at 1/world_scale and shown world_scale times larger.
 window.CONFIG = {
   seed: 1, // every procedural random call reads rng(), seeded from this (or ?seed= in the address)
@@ -21,7 +21,12 @@ window.CONFIG = {
   sun_intensity: { value: 3.2, min: 0, max: 10, step: 0.1 },     // warm key light
   fill_intensity: { value: 0.45, min: 0, max: 3, step: 0.05 },   // cool bounce from the planet
   env_intensity: { value: 0.9, min: 0, max: 3, step: 0.05 },     // reflections on metal hulls
-  engine_glow: { value: 1, min: 0, max: 3, step: 0.05 },         // engine bell and plume brightness
+  engine_glow: { value: 1, min: 0, max: 3, step: 0.05 },         // engine glow and plume brightness
+  plume: { value: 1, min: 0, max: 3, step: 0.05 },               // exhaust plume brightness, on top of engine_glow
+  bloom_strength: { value: 0.3,  min: 0, max: 2, step: 0.05 },   // how much the bright parts glow
+  bloom_threshold: { value: 1.6, min: 0.2, max: 4, step: 0.05 }, // how bright (HDR) a pixel must be to glow
+  bloom_radius: { value: 0.85, min: 0.2, max: 1.5, step: 0.05 }, // how far the glow spreads
+  vignette: { value: 0.3, min: 0, max: 1, step: 0.05 },          // darkening toward the corners
   insignia_glow: { value: 1, min: 0, max: 3, step: 0.05 },       // the Exegesis' glowing insignias
 
   // ---- Motion (a slow drift so the ships feel alive) ----
@@ -34,7 +39,8 @@ window.CONFIG = {
   drum_rate: { value: 0.6, min: 0.1, max: 4, step: 0.05 },       // seconds between shots from each drum
 
   // ---- Turrets ----
-  turret_track: { value: 0.7, min: 0, max: 4, step: 0.05 },      // how fast the turrets turn to follow you (rad/s)
+  turret_track: { value: 0.25, min: 0, max: 4, step: 0.05 },     // how fast the turrets turn (rad/s)
+  turret_sweep: { value: 0.35, min: 0, max: 1, step: 0.05 },     // how far the turrets sweep either side of their rest (share of their arc, at most 1 rad)
 
   // ---- Shields (the Exegesis, S to raise, F to fire a test shot) ----
   shield_opacity: { value: 1, min: 0, max: 3, step: 0.05 },      // overall brightness of the shield
