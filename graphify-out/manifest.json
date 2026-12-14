@@ -1,0 +1,3422 @@
+{
+  ".claude/docs/templates/one-shot-lean/config.js": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370667,
+    "ast_hash": "6d9ea02855d97ae3d09f35d17fc73550",
+    "semantic_hash": "6d9ea02855d97ae3d09f35d17fc73550"
+  },
+  ".claude/docs/templates/one-shot-lean/tune.js": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3706741,
+    "ast_hash": "8c3dea28b4a92b254a320011beb07ce5",
+    "semantic_hash": "8c3dea28b4a92b254a320011beb07ce5"
+  },
+  ".claude/docs/templates/sprint-status.yaml": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3706815,
+    "ast_hash": "0e7ac3d84325909403de1b145a0984e1",
+    "semantic_hash": "0e7ac3d84325909403de1b145a0984e1"
+  },
+  ".claude/docs/workflow-catalog.yaml": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370683,
+    "ast_hash": "14d94629f48028efc862e9fa155484a1",
+    "semantic_hash": "14d94629f48028efc862e9fa155484a1"
+  },
+  ".claude/engines/web/grow/config.js": {
+    "mtime": 1797143010.1827233,
+    "seen": 1797198894.3706841,
+    "ast_hash": "fccbe8a7979aaed6abe7670f09849692",
+    "semantic_hash": "fccbe8a7979aaed6abe7670f09849692"
+  },
+  ".claude/engines/web/grow/tune.ts": {
+    "mtime": 1797143010.182746,
+    "seen": 1797198894.3706853,
+    "ast_hash": "ab993edf474cf0af45330fd0c4c35971",
+    "semantic_hash": "ab993edf474cf0af45330fd0c4c35971"
+  },
+  ".claude/engines/web/scaffold/assets/provenance.yaml": {
+    "mtime": 1797143010.1827772,
+    "seen": 1797198894.370687,
+    "ast_hash": "48dd25c8f6101919336f07f2776152b0",
+    "semantic_hash": "48dd25c8f6101919336f07f2776152b0"
+  },
+  ".claude/engines/web/scaffold/data/config.json": {
+    "mtime": 1797143010.1827772,
+    "seen": 1797198894.3706882,
+    "ast_hash": "bf656af600e2e882c460ac248530933f",
+    "semantic_hash": "bf656af600e2e882c460ac248530933f"
+  },
+  ".claude/engines/web/scaffold/package.json": {
+    "mtime": 1797143010.1827772,
+    "seen": 1797198894.3706896,
+    "ast_hash": "1f42af62d9fd2bae8343af399096146f",
+    "semantic_hash": "1f42af62d9fd2bae8343af399096146f"
+  },
+  ".claude/engines/web/scaffold/playwright.config.ts": {
+    "mtime": 1797143010.1827772,
+    "seen": 1797198894.3706908,
+    "ast_hash": "5aa1b7167793ee6a061adee513d2be8b",
+    "semantic_hash": "5aa1b7167793ee6a061adee513d2be8b"
+  },
+  ".claude/engines/web/scaffold/src/game/rules.ts": {
+    "mtime": 1797143010.1836138,
+    "seen": 1797198894.3706918,
+    "ast_hash": "568f99573521de89bbdcc179f631585a",
+    "semantic_hash": "568f99573521de89bbdcc179f631585a"
+  },
+  ".claude/engines/web/scaffold/src/hook.ts": {
+    "mtime": 1797143010.1836138,
+    "seen": 1797198894.3706934,
+    "ast_hash": "e3cd57fd809f1dfae31f05be8512a9bc",
+    "semantic_hash": "e3cd57fd809f1dfae31f05be8512a9bc"
+  },
+  ".claude/engines/web/scaffold/src/main.ts": {
+    "mtime": 1797143010.1836138,
+    "seen": 1797198894.3706944,
+    "ast_hash": "eab60db596b8d53536d28dbbeba03d96",
+    "semantic_hash": "eab60db596b8d53536d28dbbeba03d96"
+  },
+  ".claude/engines/web/scaffold/tsconfig.json": {
+    "mtime": 1797143010.1838167,
+    "seen": 1797198894.3706956,
+    "ast_hash": "25ffdce7a01093558efa0d73f08dc500",
+    "semantic_hash": "25ffdce7a01093558efa0d73f08dc500"
+  },
+  ".claude/engines/web/scaffold/vite.config.ts": {
+    "mtime": 1797143010.1838167,
+    "seen": 1797198894.3706965,
+    "ast_hash": "61a245eca592d047c4e4a2bbea88343d",
+    "semantic_hash": "61a245eca592d047c4e4a2bbea88343d"
+  },
+  ".claude/engines/web/starters/phaser/package.json": {
+    "mtime": 1797143010.1839933,
+    "seen": 1797198894.3706977,
+    "ast_hash": "3da48c92dcc2cc3fa309b5fc12659eb5",
+    "semantic_hash": "3da48c92dcc2cc3fa309b5fc12659eb5"
+  },
+  ".claude/engines/web/starters/phaser/src/main.ts": {
+    "mtime": 1797143010.1839933,
+    "seen": 1797198894.3706987,
+    "ast_hash": "c69390fdc661cfa270adec3b1de56f2d",
+    "semantic_hash": "c69390fdc661cfa270adec3b1de56f2d"
+  },
+  ".claude/engines/web/starters/pixi/package.json": {
+    "mtime": 1797143010.184079,
+    "seen": 1797198894.3707,
+    "ast_hash": "63be86aa3a7109e810571b05291e5b8e",
+    "semantic_hash": "63be86aa3a7109e810571b05291e5b8e"
+  },
+  ".claude/engines/web/starters/pixi/src/main.ts": {
+    "mtime": 1797143010.184079,
+    "seen": 1797198894.3707013,
+    "ast_hash": "3ba1744510c5a1a28325feeace96cf2d",
+    "semantic_hash": "3ba1744510c5a1a28325feeace96cf2d"
+  },
+  ".claude/engines/web/starters/three/package.json": {
+    "mtime": 1797143010.1841555,
+    "seen": 1797198894.3707023,
+    "ast_hash": "00da281ff57704e9107164edf5ec395c",
+    "semantic_hash": "00da281ff57704e9107164edf5ec395c"
+  },
+  ".claude/engines/web/starters/three/src/main.ts": {
+    "mtime": 1797143010.1841555,
+    "seen": 1797198894.3707035,
+    "ast_hash": "70ba4f3ce24f51e11ef94a6c8f3e9260",
+    "semantic_hash": "70ba4f3ce24f51e11ef94a6c8f3e9260"
+  },
+  ".claude/genres/chipsets.yaml": {
+    "mtime": 1797143010.1843014,
+    "seen": 1797198894.3707044,
+    "ast_hash": "6f8f508ada9e97aaa16c2b07330af52c",
+    "semantic_hash": "6f8f508ada9e97aaa16c2b07330af52c"
+  },
+  ".claude/hooks/detect-gaps.sh": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3707058,
+    "ast_hash": "3d8787c8d7e8f1a2c3839913030cf899",
+    "semantic_hash": "3d8787c8d7e8f1a2c3839913030cf899"
+  },
+  ".claude/hooks/log-agent-stop.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.370707,
+    "ast_hash": "94fa213fc268fee949a86db013febc35",
+    "semantic_hash": "94fa213fc268fee949a86db013febc35"
+  },
+  ".claude/hooks/log-agent.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.370708,
+    "ast_hash": "2d01ed4016667a46b9f476ba306af8a0",
+    "semantic_hash": "2d01ed4016667a46b9f476ba306af8a0"
+  },
+  ".claude/hooks/log-instructions.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.370709,
+    "ast_hash": "0c3a0e91f0c98598aa97a626ab4ddff7",
+    "semantic_hash": "0c3a0e91f0c98598aa97a626ab4ddff7"
+  },
+  ".claude/hooks/notify.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707106,
+    "ast_hash": "9e36e5a066aa71dfe6fc8129a524eb0d",
+    "semantic_hash": "9e36e5a066aa71dfe6fc8129a524eb0d"
+  },
+  ".claude/hooks/pre-compact.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707116,
+    "ast_hash": "46222d5ce9a3a9c1290d72eb131e7b50",
+    "semantic_hash": "46222d5ce9a3a9c1290d72eb131e7b50"
+  },
+  ".claude/hooks/session-start.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707123,
+    "ast_hash": "d0691708caef879ec7fe1a84c753559b",
+    "semantic_hash": "d0691708caef879ec7fe1a84c753559b"
+  },
+  ".claude/hooks/session-stop.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707132,
+    "ast_hash": "5111adf33283f3c29fea58e08db99075",
+    "semantic_hash": "5111adf33283f3c29fea58e08db99075"
+  },
+  ".claude/hooks/update-check.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707142,
+    "ast_hash": "0d40de9b123f2d683e1c029069223367",
+    "semantic_hash": "0d40de9b123f2d683e1c029069223367"
+  },
+  ".claude/hooks/validate-agent-artifact.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707151,
+    "ast_hash": "7d0f5066079a187731c190573d9a014c",
+    "semantic_hash": "7d0f5066079a187731c190573d9a014c"
+  },
+  ".claude/hooks/validate-assets.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707159,
+    "ast_hash": "81aead5954577d25870361ae71637a24",
+    "semantic_hash": "81aead5954577d25870361ae71637a24"
+  },
+  ".claude/hooks/validate-commit.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707168,
+    "ast_hash": "9fb1337e3429e07a7e9cefc3161524b1",
+    "semantic_hash": "9fb1337e3429e07a7e9cefc3161524b1"
+  },
+  ".claude/hooks/validate-push.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707178,
+    "ast_hash": "b7ba8ab6c391bd21d4bc0277a85cf741",
+    "semantic_hash": "b7ba8ab6c391bd21d4bc0277a85cf741"
+  },
+  ".claude/hooks/validate-read.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707187,
+    "ast_hash": "797e0d262279204a0465f293dc65f52a",
+    "semantic_hash": "797e0d262279204a0465f293dc65f52a"
+  },
+  ".claude/hooks/validate-registry.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707197,
+    "ast_hash": "c290add28d3286b19b3e8694f0e46380",
+    "semantic_hash": "c290add28d3286b19b3e8694f0e46380"
+  },
+  ".claude/hooks/validate-skill-change.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707206,
+    "ast_hash": "ab321d92eb1328664358c91e02f711f9",
+    "semantic_hash": "ab321d92eb1328664358c91e02f711f9"
+  },
+  ".claude/hooks/validate-write.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707213,
+    "ast_hash": "67612c7a9eabaa3ed4f0c351570c8c16",
+    "semantic_hash": "67612c7a9eabaa3ed4f0c351570c8c16"
+  },
+  ".claude/hooks/yaml-helper.sh": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3707225,
+    "ast_hash": "73ca9bb2c8355b5bf977877f9e7dac16",
+    "semantic_hash": "73ca9bb2c8355b5bf977877f9e7dac16"
+  },
+  ".claude/scripts/adr-dep-graph.sh": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.370723,
+    "ast_hash": "b587ea861bc1f44bb55d9e7472d04d12",
+    "semantic_hash": "b587ea861bc1f44bb55d9e7472d04d12"
+  },
+  ".claude/scripts/adr-status.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707247,
+    "ast_hash": "977d81fba685119e90f0c6f88dad075f",
+    "semantic_hash": "977d81fba685119e90f0c6f88dad075f"
+  },
+  ".claude/scripts/agent-check.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707254,
+    "ast_hash": "2648ecd7966173c30279780aa3d72afa",
+    "semantic_hash": "2648ecd7966173c30279780aa3d72afa"
+  },
+  ".claude/scripts/artifact-check.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370728,
+    "ast_hash": "775076f63ca596bfb289447f2d4636dc",
+    "semantic_hash": "775076f63ca596bfb289447f2d4636dc"
+  },
+  ".claude/scripts/asset-scan.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370729,
+    "ast_hash": "90769637deb968b554e5a98551623f0e",
+    "semantic_hash": "90769637deb968b554e5a98551623f0e"
+  },
+  ".claude/scripts/bug-stats.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707297,
+    "ast_hash": "4b3f9af16388094de5153a7a06ebaaef",
+    "semantic_hash": "4b3f9af16388094de5153a7a06ebaaef"
+  },
+  ".claude/scripts/code-markers.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707304,
+    "ast_hash": "624a3905a0764610719858d06f94ed11",
+    "semantic_hash": "624a3905a0764610719858d06f94ed11"
+  },
+  ".claude/scripts/compat-inventory.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707318,
+    "ast_hash": "e3bd7d2b71d6694e1e70f8f5b071b90e",
+    "semantic_hash": "e3bd7d2b71d6694e1e70f8f5b071b90e"
+  },
+  ".claude/scripts/config-set.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707328,
+    "ast_hash": "9229301474b8685123f1686c7a726d58",
+    "semantic_hash": "9229301474b8685123f1686c7a726d58"
+  },
+  ".claude/scripts/content-count.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707337,
+    "ast_hash": "a39989a2f75fbd418f5a0d65bb85e3b1",
+    "semantic_hash": "a39989a2f75fbd418f5a0d65bb85e3b1"
+  },
+  ".claude/scripts/cut-apply.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707347,
+    "ast_hash": "deef75ad0db5f2c3312dc40bd0313365",
+    "semantic_hash": "deef75ad0db5f2c3312dc40bd0313365"
+  },
+  ".claude/scripts/cut-read.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707354,
+    "ast_hash": "b03499366ec466e92c42b4151d8a7f95",
+    "semantic_hash": "b03499366ec466e92c42b4151d8a7f95"
+  },
+  ".claude/scripts/debt-register.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707361,
+    "ast_hash": "1b1bfffda7ea6a61206bcdf8b599893d",
+    "semantic_hash": "1b1bfffda7ea6a61206bcdf8b599893d"
+  },
+  ".claude/scripts/door-in.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370737,
+    "ast_hash": "f34645d40a39f51f024760ed22a68e02",
+    "semantic_hash": "f34645d40a39f51f024760ed22a68e02"
+  },
+  ".claude/scripts/flaky-stats.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370738,
+    "ast_hash": "2001258c4924de04a70981de55bf2668",
+    "semantic_hash": "2001258c4924de04a70981de55bf2668"
+  },
+  ".claude/scripts/game-read.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370739,
+    "ast_hash": "18bc2a34cb5a4436a305051da9781866",
+    "semantic_hash": "18bc2a34cb5a4436a305051da9781866"
+  },
+  ".claude/scripts/gdd-structure-check.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707397,
+    "ast_hash": "cd480cd98b5a28e8179f191067c26803",
+    "semantic_hash": "cd480cd98b5a28e8179f191067c26803"
+  },
+  ".claude/scripts/hook-input.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707404,
+    "ast_hash": "53c91e9cf2d2770a7f20f145a9447205",
+    "semantic_hash": "53c91e9cf2d2770a7f20f145a9447205"
+  },
+  ".claude/scripts/inputs-check.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707416,
+    "ast_hash": "104b03f97a3d0d38ff1911776cc6d80f",
+    "semantic_hash": "104b03f97a3d0d38ff1911776cc6d80f"
+  },
+  ".claude/scripts/itch-zip.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370742,
+    "ast_hash": "c4e4cec4c26af51bbce665a2efd7796e",
+    "semantic_hash": "c4e4cec4c26af51bbce665a2efd7796e"
+  },
+  ".claude/scripts/md-section.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370743,
+    "ast_hash": "1dfab5453ce00bf2a63ac4e9be99a3b8",
+    "semantic_hash": "1dfab5453ce00bf2a63ac4e9be99a3b8"
+  },
+  ".claude/scripts/migrate-v1-config.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370744,
+    "ast_hash": "6d770b0eec9506b0c47de2778ee99a0a",
+    "semantic_hash": "6d770b0eec9506b0c47de2778ee99a0a"
+  },
+  ".claude/scripts/one-shot-check.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707452,
+    "ast_hash": "28d390399653a43299782ce5b400549b",
+    "semantic_hash": "28d390399653a43299782ce5b400549b"
+  },
+  ".claude/scripts/one-shot-driver.js": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370746,
+    "ast_hash": "464578d3676eab4407d9891c9ca075b9",
+    "semantic_hash": "464578d3676eab4407d9891c9ca075b9"
+  },
+  ".claude/scripts/one-shot-grow.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707469,
+    "ast_hash": "83e86d8ba467462785b15c1e7237d6c2",
+    "semantic_hash": "83e86d8ba467462785b15c1e7237d6c2"
+  },
+  ".claude/scripts/one-shot-new.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707478,
+    "ast_hash": "91b4f2227376894be32ae518976c184f",
+    "semantic_hash": "91b4f2227376894be32ae518976c184f"
+  },
+  ".claude/scripts/one-shot-run.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370749,
+    "ast_hash": "2d335926d48a45bb57cc98a96c5c2a43",
+    "semantic_hash": "2d335926d48a45bb57cc98a96c5c2a43"
+  },
+  ".claude/scripts/one-shot-share.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707497,
+    "ast_hash": "cbc7b0c7eb483f691fad964f49912b07",
+    "semantic_hash": "cbc7b0c7eb483f691fad964f49912b07"
+  },
+  ".claude/scripts/one-shot-tune.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707507,
+    "ast_hash": "068e891d4577c6d261dbf4cc9ce8c9ee",
+    "semantic_hash": "068e891d4577c6d261dbf4cc9ce8c9ee"
+  },
+  ".claude/scripts/page-shot.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707519,
+    "ast_hash": "757217a1d2837658cac3692950883e8d",
+    "semantic_hash": "757217a1d2837658cac3692950883e8d"
+  },
+  ".claude/scripts/plan-math.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707528,
+    "ast_hash": "de0c483fa7e691e0e8e86c03b7351bf5",
+    "semantic_hash": "de0c483fa7e691e0e8e86c03b7351bf5"
+  },
+  ".claude/scripts/project-coherence.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707535,
+    "ast_hash": "62eba0c3b4a8d7c78bd4da6901d8f285",
+    "semantic_hash": "62eba0c3b4a8d7c78bd4da6901d8f285"
+  },
+  ".claude/scripts/project-state.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707547,
+    "ast_hash": "b2aa97ee16e267df52e2b180281fcf17",
+    "semantic_hash": "b2aa97ee16e267df52e2b180281fcf17"
+  },
+  ".claude/scripts/read-guard.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707564,
+    "ast_hash": "9d5994f1f4ed765bb72b21fb7ab2187b",
+    "semantic_hash": "9d5994f1f4ed765bb72b21fb7ab2187b"
+  },
+  ".claude/scripts/references-save.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707576,
+    "ast_hash": "a3a79f3f99da1c0783e464f8c726da5b",
+    "semantic_hash": "a3a79f3f99da1c0783e464f8c726da5b"
+  },
+  ".claude/scripts/registry.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707588,
+    "ast_hash": "05140935fec3cace6ff6284210cd87bd",
+    "semantic_hash": "05140935fec3cace6ff6284210cd87bd"
+  },
+  ".claude/scripts/review-receipts.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.37076,
+    "ast_hash": "bd0532a18f25e6e2098f7c72975f7d77",
+    "semantic_hash": "bd0532a18f25e6e2098f7c72975f7d77"
+  },
+  ".claude/scripts/review-scope.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370761,
+    "ast_hash": "40be9d474a91a7ddc2c2910f18c7a59a",
+    "semantic_hash": "40be9d474a91a7ddc2c2910f18c7a59a"
+  },
+  ".claude/scripts/rotate-session-state.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707616,
+    "ast_hash": "a2696a47ff0b44dd59f9c7e36dc3e886",
+    "semantic_hash": "a2696a47ff0b44dd59f9c7e36dc3e886"
+  },
+  ".claude/scripts/session-state.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.370763,
+    "ast_hash": "928a245498dc104f790d1dc6d69bb7e0",
+    "semantic_hash": "928a245498dc104f790d1dc6d69bb7e0"
+  },
+  ".claude/scripts/set-stage.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707638,
+    "ast_hash": "a3337f54ebe09bb0da0013e8c8a2db92",
+    "semantic_hash": "a3337f54ebe09bb0da0013e8c8a2db92"
+  },
+  ".claude/scripts/skill-lint.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707645,
+    "ast_hash": "c0c82f0c2101d394fcbe018e36bd8854",
+    "semantic_hash": "c0c82f0c2101d394fcbe018e36bd8854"
+  },
+  ".claude/scripts/story-facts.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707657,
+    "ast_hash": "2f173e4babf799e849d68a19a26320a4",
+    "semantic_hash": "2f173e4babf799e849d68a19a26320a4"
+  },
+  ".claude/scripts/story-status.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707664,
+    "ast_hash": "da1310de6d5399ad4ab522457ff84dd3",
+    "semantic_hash": "da1310de6d5399ad4ab522457ff84dd3"
+  },
+  ".claude/scripts/test-run.sh": {
+    "mtime": 1797143010.1894917,
+    "seen": 1797198894.3707674,
+    "ast_hash": "97639971aaf6d96d845981eaf689e0fc",
+    "semantic_hash": "97639971aaf6d96d845981eaf689e0fc"
+  },
+  ".claude/scripts/test-scaffold.sh": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.370768,
+    "ast_hash": "4fdbb8caa16d803e193bea8dcba5ec72",
+    "semantic_hash": "4fdbb8caa16d803e193bea8dcba5ec72"
+  },
+  ".claude/scripts/vendor-three.sh": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.37077,
+    "ast_hash": "3a88181d93e856acd2597a572ebfcbd2",
+    "semantic_hash": "3a88181d93e856acd2597a572ebfcbd2"
+  },
+  ".claude/scripts/web-detect.sh": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.3707707,
+    "ast_hash": "aa05fdc9398fd665efbfc9261b5f0a39",
+    "semantic_hash": "aa05fdc9398fd665efbfc9261b5f0a39"
+  },
+  ".claude/scripts/web-scaffold.sh": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.3707716,
+    "ast_hash": "b152cc8bd534b9013534699dbcb4348d",
+    "semantic_hash": "b152cc8bd534b9013534699dbcb4348d"
+  },
+  ".claude/scripts/write-guard.sh": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.3707724,
+    "ast_hash": "f6df11997266eb5e542d6592f53a9a84",
+    "semantic_hash": "f6df11997266eb5e542d6592f53a9a84"
+  },
+  ".claude/settings.json": {
+    "mtime": 1797143010.1901767,
+    "seen": 1797198894.3707733,
+    "ast_hash": "48c578622af603032be3a560b0a23bbf",
+    "semantic_hash": "48c578622af603032be3a560b0a23bbf"
+  },
+  ".claude/statusline.sh": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.370774,
+    "ast_hash": "b4ea5df7560e412e9e6c9b201e4bbbd3",
+    "semantic_hash": "b4ea5df7560e412e9e6c9b201e4bbbd3"
+  },
+  ".claude/agents/accessibility-specialist.md": {
+    "mtime": 1797143010.1715598,
+    "seen": 1797198894.3707747,
+    "ast_hash": "8840eb6f2d8fdfbf17c5892153f4fa69",
+    "semantic_hash": "8840eb6f2d8fdfbf17c5892153f4fa69"
+  },
+  ".claude/agents/ai-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707755,
+    "ast_hash": "eb15660b04410d896fb85ee8750f36c0",
+    "semantic_hash": "eb15660b04410d896fb85ee8750f36c0"
+  },
+  ".claude/agents/analytics-engineer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707767,
+    "ast_hash": "d572a9792de6e99ab497dfb21023360e",
+    "semantic_hash": "d572a9792de6e99ab497dfb21023360e"
+  },
+  ".claude/agents/art-director.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707776,
+    "ast_hash": "822c276498a2d7e2bb591b059868f0a2",
+    "semantic_hash": "822c276498a2d7e2bb591b059868f0a2"
+  },
+  ".claude/agents/audio-director.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707783,
+    "ast_hash": "938597d165e3a988e4407d185fc2e4cb",
+    "semantic_hash": "938597d165e3a988e4407d185fc2e4cb"
+  },
+  ".claude/agents/community-manager.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370779,
+    "ast_hash": "2fc8967c70390af9ac012a484a949e56",
+    "semantic_hash": "2fc8967c70390af9ac012a484a949e56"
+  },
+  ".claude/agents/creative-director.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.37078,
+    "ast_hash": "9cffbe128f71d3681a2c2e111ecea1a5",
+    "semantic_hash": "9cffbe128f71d3681a2c2e111ecea1a5"
+  },
+  ".claude/agents/devops-engineer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370781,
+    "ast_hash": "1adebcc8d928eb8c9a5d06f98e15ff8d",
+    "semantic_hash": "1adebcc8d928eb8c9a5d06f98e15ff8d"
+  },
+  ".claude/agents/economy-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707817,
+    "ast_hash": "cc6a6c971b88646ec1c6b7d87e925709",
+    "semantic_hash": "cc6a6c971b88646ec1c6b7d87e925709"
+  },
+  ".claude/agents/engine-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707826,
+    "ast_hash": "62d2ffb9fc4e1c088afb594ea11d6d34",
+    "semantic_hash": "62d2ffb9fc4e1c088afb594ea11d6d34"
+  },
+  ".claude/agents/game-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707838,
+    "ast_hash": "91522105e05a33f5e130345b5e6bf3a2",
+    "semantic_hash": "91522105e05a33f5e130345b5e6bf3a2"
+  },
+  ".claude/agents/gameplay-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707848,
+    "ast_hash": "057c3cb06db16680bbe97b064856ea4d",
+    "semantic_hash": "057c3cb06db16680bbe97b064856ea4d"
+  },
+  ".claude/agents/godot-csharp-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707855,
+    "ast_hash": "3f54ae7e0a4564e0f6c42ed142af327f",
+    "semantic_hash": "3f54ae7e0a4564e0f6c42ed142af327f"
+  },
+  ".claude/agents/godot-gdextension-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707862,
+    "ast_hash": "514796764451e90442d1f9a1f5241170",
+    "semantic_hash": "514796764451e90442d1f9a1f5241170"
+  },
+  ".claude/agents/godot-gdscript-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707874,
+    "ast_hash": "d429ae23a9c576700e7f24a8b6a89690",
+    "semantic_hash": "d429ae23a9c576700e7f24a8b6a89690"
+  },
+  ".claude/agents/godot-shader-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370788,
+    "ast_hash": "85de86fa065528d29247d95bda729a60",
+    "semantic_hash": "85de86fa065528d29247d95bda729a60"
+  },
+  ".claude/agents/godot-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370789,
+    "ast_hash": "5cd182f7a120501772b5682a0f7e5b3c",
+    "semantic_hash": "5cd182f7a120501772b5682a0f7e5b3c"
+  },
+  ".claude/agents/lead-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.37079,
+    "ast_hash": "e3e7681e92168fbfb270a098ded54d9e",
+    "semantic_hash": "e3e7681e92168fbfb270a098ded54d9e"
+  },
+  ".claude/agents/level-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707907,
+    "ast_hash": "8650bd7480caccc9b578029132bd174a",
+    "semantic_hash": "8650bd7480caccc9b578029132bd174a"
+  },
+  ".claude/agents/live-ops-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707917,
+    "ast_hash": "301e98fc0289f533a38244269125f15d",
+    "semantic_hash": "301e98fc0289f533a38244269125f15d"
+  },
+  ".claude/agents/localization-lead.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707924,
+    "ast_hash": "b93be7481f3ba4c93a8a462de23dc2d6",
+    "semantic_hash": "b93be7481f3ba4c93a8a462de23dc2d6"
+  },
+  ".claude/agents/narrative-director.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707936,
+    "ast_hash": "a8fa91528d0a0c73775b52ea49de2baf",
+    "semantic_hash": "a8fa91528d0a0c73775b52ea49de2baf"
+  },
+  ".claude/agents/network-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707943,
+    "ast_hash": "2d7834b57058f5c470d0e63806605cd0",
+    "semantic_hash": "2d7834b57058f5c470d0e63806605cd0"
+  },
+  ".claude/agents/performance-analyst.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370795,
+    "ast_hash": "1f87034563c9d8d2914afcda899185b7",
+    "semantic_hash": "1f87034563c9d8d2914afcda899185b7"
+  },
+  ".claude/agents/producer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707957,
+    "ast_hash": "8950ef62d9c9683923fe7af25d0057ea",
+    "semantic_hash": "8950ef62d9c9683923fe7af25d0057ea"
+  },
+  ".claude/agents/prototyper.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707964,
+    "ast_hash": "371fda0bad625e251e001711de6003e3",
+    "semantic_hash": "371fda0bad625e251e001711de6003e3"
+  },
+  ".claude/agents/qa-lead.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707976,
+    "ast_hash": "bc366694c90480678d7f7f6aa9cac8e8",
+    "semantic_hash": "bc366694c90480678d7f7f6aa9cac8e8"
+  },
+  ".claude/agents/qa-tester.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707983,
+    "ast_hash": "4d4092d39e2d45a1ebc60073caacabcd",
+    "semantic_hash": "4d4092d39e2d45a1ebc60073caacabcd"
+  },
+  ".claude/agents/release-manager.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370799,
+    "ast_hash": "2b7b3c343e7627b44bfa22032567cc22",
+    "semantic_hash": "2b7b3c343e7627b44bfa22032567cc22"
+  },
+  ".claude/agents/security-engineer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3707998,
+    "ast_hash": "ffd3e6c1a24669bcb5c36c3f864358ff",
+    "semantic_hash": "ffd3e6c1a24669bcb5c36c3f864358ff"
+  },
+  ".claude/agents/sound-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370801,
+    "ast_hash": "10766dc7f46c4502f008d7a2e10896d5",
+    "semantic_hash": "10766dc7f46c4502f008d7a2e10896d5"
+  },
+  ".claude/agents/systems-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708017,
+    "ast_hash": "f87a6faaae3d8bf7386df4afa405a4aa",
+    "semantic_hash": "f87a6faaae3d8bf7386df4afa405a4aa"
+  },
+  ".claude/agents/technical-artist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708024,
+    "ast_hash": "4eb5ad61f55ffdd8fddf1b867f7750c9",
+    "semantic_hash": "4eb5ad61f55ffdd8fddf1b867f7750c9"
+  },
+  ".claude/agents/technical-director.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370803,
+    "ast_hash": "03b0234d521e4e3451eaba7c7dcaeb0a",
+    "semantic_hash": "03b0234d521e4e3451eaba7c7dcaeb0a"
+  },
+  ".claude/agents/tools-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370804,
+    "ast_hash": "1584a67aeba9288778bbfa00528a6272",
+    "semantic_hash": "1584a67aeba9288778bbfa00528a6272"
+  },
+  ".claude/agents/ue-blueprint-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370805,
+    "ast_hash": "ab3976c1f1117e8b35a2250f885a270b",
+    "semantic_hash": "ab3976c1f1117e8b35a2250f885a270b"
+  },
+  ".claude/agents/ue-gas-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708057,
+    "ast_hash": "e9e3f92c2f8e4a59b939c70662bd1c4e",
+    "semantic_hash": "e9e3f92c2f8e4a59b939c70662bd1c4e"
+  },
+  ".claude/agents/ue-replication-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370807,
+    "ast_hash": "4dc99ef483cb48243be69b515d9c6dd7",
+    "semantic_hash": "4dc99ef483cb48243be69b515d9c6dd7"
+  },
+  ".claude/agents/ue-umg-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370808,
+    "ast_hash": "edabaa0e56a176274b8f2fd244f20f11",
+    "semantic_hash": "edabaa0e56a176274b8f2fd244f20f11"
+  },
+  ".claude/agents/ui-programmer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708086,
+    "ast_hash": "614deda81dc62e4756f45d3c5975bb0c",
+    "semantic_hash": "614deda81dc62e4756f45d3c5975bb0c"
+  },
+  ".claude/agents/unity-addressables-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708093,
+    "ast_hash": "a0c02a85454e0c1220a0073572544291",
+    "semantic_hash": "a0c02a85454e0c1220a0073572544291"
+  },
+  ".claude/agents/unity-dots-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708105,
+    "ast_hash": "e6d2e18a9d6018e43f94fd9dd44ca44a",
+    "semantic_hash": "e6d2e18a9d6018e43f94fd9dd44ca44a"
+  },
+  ".claude/agents/unity-shader-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708115,
+    "ast_hash": "bcf34f37c9858a3c83e2408070281448",
+    "semantic_hash": "bcf34f37c9858a3c83e2408070281448"
+  },
+  ".claude/agents/unity-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708124,
+    "ast_hash": "2c8f7924a5826b5f5fc0aaf143396913",
+    "semantic_hash": "2c8f7924a5826b5f5fc0aaf143396913"
+  },
+  ".claude/agents/unity-ui-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708131,
+    "ast_hash": "36225d31c475110fb119b57b2fcc6ab7",
+    "semantic_hash": "36225d31c475110fb119b57b2fcc6ab7"
+  },
+  ".claude/agents/unreal-specialist.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708143,
+    "ast_hash": "42ab8aa5601f9e0ddb42de1f9eddb26b",
+    "semantic_hash": "42ab8aa5601f9e0ddb42de1f9eddb26b"
+  },
+  ".claude/agents/ux-designer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.370815,
+    "ast_hash": "ed37f35a8d41b00bfa1bad494eda6202",
+    "semantic_hash": "ed37f35a8d41b00bfa1bad494eda6202"
+  },
+  ".claude/agents/world-builder.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708158,
+    "ast_hash": "a7f1ddca8542d3bf780e10cbf696bb66",
+    "semantic_hash": "a7f1ddca8542d3bf780e10cbf696bb66"
+  },
+  ".claude/agents/writer.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708167,
+    "ast_hash": "ff80999da2161ecc461e4fe0e31a3c19",
+    "semantic_hash": "ff80999da2161ecc461e4fe0e31a3c19"
+  },
+  ".claude/docs/CLAUDE-local-template.md": {
+    "mtime": 1797143010.171907,
+    "seen": 1797198894.3708174,
+    "ast_hash": "9445c892d9efbe3cfbf8f6f7ca314872",
+    "semantic_hash": "9445c892d9efbe3cfbf8f6f7ca314872"
+  },
+  ".claude/docs/agent-roster.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708184,
+    "ast_hash": "e3f2bbcf941fb01e9d9fd10c60fa0573",
+    "semantic_hash": "e3f2bbcf941fb01e9d9fd10c60fa0573"
+  },
+  ".claude/docs/agent-teams.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.370819,
+    "ast_hash": "55b876f3ed2522fcb69a7f2af8c5ef4f",
+    "semantic_hash": "55b876f3ed2522fcb69a7f2af8c5ef4f"
+  },
+  ".claude/docs/automation-modes.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708198,
+    "ast_hash": "caf6f890d30f7275050fd3710840279c",
+    "semantic_hash": "caf6f890d30f7275050fd3710840279c"
+  },
+  ".claude/docs/code-root-resolution.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708205,
+    "ast_hash": "b8c34f665fd28e8926c8efdd698b6904",
+    "semantic_hash": "b8c34f665fd28e8926c8efdd698b6904"
+  },
+  ".claude/docs/coding-standards.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708217,
+    "ast_hash": "069cee9819ecf1d1c5a55475f4c86e6f",
+    "semantic_hash": "069cee9819ecf1d1c5a55475f4c86e6f"
+  },
+  ".claude/docs/config-resolution.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708224,
+    "ast_hash": "e283359fbd935a4774027f0c5179cabd",
+    "semantic_hash": "e283359fbd935a4774027f0c5179cabd"
+  },
+  ".claude/docs/context-management.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708231,
+    "ast_hash": "7def8fdbcd5fc11426758b8601f11dc3",
+    "semantic_hash": "7def8fdbcd5fc11426758b8601f11dc3"
+  },
+  ".claude/docs/coordination-rules.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708239,
+    "ast_hash": "1b7d77d45329fa7b4eb492dabf25d892",
+    "semantic_hash": "1b7d77d45329fa7b4eb492dabf25d892"
+  },
+  ".claude/docs/director-gates.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708248,
+    "ast_hash": "b03125e7b687d46c01d9681ea6755143",
+    "semantic_hash": "b03125e7b687d46c01d9681ea6755143"
+  },
+  ".claude/docs/director-gates/ad-art-bible.md": {
+    "mtime": 1797143010.175742,
+    "seen": 1797198894.3708255,
+    "ast_hash": "cdff71689314d4942f72c051453f81ef",
+    "semantic_hash": "cdff71689314d4942f72c051453f81ef"
+  },
+  ".claude/docs/director-gates/ad-concept-visual.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708265,
+    "ast_hash": "f24e7b1f7e9e2cc08e711aaf66c0d554",
+    "semantic_hash": "f24e7b1f7e9e2cc08e711aaf66c0d554"
+  },
+  ".claude/docs/director-gates/ad-phase-gate.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370827,
+    "ast_hash": "d35cdd62a9336d0de2009923152bad7f",
+    "semantic_hash": "d35cdd62a9336d0de2009923152bad7f"
+  },
+  ".claude/docs/director-gates/ad-visual.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708284,
+    "ast_hash": "30eb525a647544df0f75ebd4ade9419e",
+    "semantic_hash": "30eb525a647544df0f75ebd4ade9419e"
+  },
+  ".claude/docs/director-gates/cd-gdd-align.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708293,
+    "ast_hash": "896a5bb05334066ff6a736fecfbd57e5",
+    "semantic_hash": "896a5bb05334066ff6a736fecfbd57e5"
+  },
+  ".claude/docs/director-gates/cd-narrative.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.37083,
+    "ast_hash": "4cc66bd8b8612baa09f202a32e3eb49b",
+    "semantic_hash": "4cc66bd8b8612baa09f202a32e3eb49b"
+  },
+  ".claude/docs/director-gates/cd-phase-gate.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370831,
+    "ast_hash": "c61ce4d660756dec3860c2224ea63c8a",
+    "semantic_hash": "c61ce4d660756dec3860c2224ea63c8a"
+  },
+  ".claude/docs/director-gates/cd-pillars.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708322,
+    "ast_hash": "58abee60602740b8a8f215dfc9954e06",
+    "semantic_hash": "58abee60602740b8a8f215dfc9954e06"
+  },
+  ".claude/docs/director-gates/cd-playtest.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370833,
+    "ast_hash": "a00994fac99b29a0cc95a973159941c1",
+    "semantic_hash": "a00994fac99b29a0cc95a973159941c1"
+  },
+  ".claude/docs/director-gates/cd-systems.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708339,
+    "ast_hash": "460f5c6ae8e94f5be404f38166912f0f",
+    "semantic_hash": "460f5c6ae8e94f5be404f38166912f0f"
+  },
+  ".claude/docs/director-gates/lp-code-review.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708344,
+    "ast_hash": "216134b1961c0d2e56b24d9e582c20ab",
+    "semantic_hash": "216134b1961c0d2e56b24d9e582c20ab"
+  },
+  ".claude/docs/director-gates/lp-feasibility.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708353,
+    "ast_hash": "052277df6b001d848b09613f3bffd118",
+    "semantic_hash": "052277df6b001d848b09613f3bffd118"
+  },
+  ".claude/docs/director-gates/nd-consistency.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708363,
+    "ast_hash": "1c86392d8a39230fc84b01f6ff3a21fe",
+    "semantic_hash": "1c86392d8a39230fc84b01f6ff3a21fe"
+  },
+  ".claude/docs/director-gates/pr-epic.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370837,
+    "ast_hash": "17c3644e63707de06edd32952a394362",
+    "semantic_hash": "17c3644e63707de06edd32952a394362"
+  },
+  ".claude/docs/director-gates/pr-milestone.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370838,
+    "ast_hash": "ad54e439a010a40fdc75b082036774f4",
+    "semantic_hash": "ad54e439a010a40fdc75b082036774f4"
+  },
+  ".claude/docs/director-gates/pr-phase-gate.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708389,
+    "ast_hash": "5c9ad3865ebddf4c0cdeb97480d804dc",
+    "semantic_hash": "5c9ad3865ebddf4c0cdeb97480d804dc"
+  },
+  ".claude/docs/director-gates/pr-scope.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708398,
+    "ast_hash": "6df3117cb76a6bd5d4751de349d9ab83",
+    "semantic_hash": "6df3117cb76a6bd5d4751de349d9ab83"
+  },
+  ".claude/docs/director-gates/pr-sprint.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708405,
+    "ast_hash": "a26ab52db651f839aee985d2d74bea27",
+    "semantic_hash": "a26ab52db651f839aee985d2d74bea27"
+  },
+  ".claude/docs/director-gates/ql-story-ready.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708413,
+    "ast_hash": "fd58ba8e218ae7b22e344c70fd855418",
+    "semantic_hash": "fd58ba8e218ae7b22e344c70fd855418"
+  },
+  ".claude/docs/director-gates/ql-test-coverage.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708425,
+    "ast_hash": "1a61803f8b5df82e8b0e9d209424978b",
+    "semantic_hash": "1a61803f8b5df82e8b0e9d209424978b"
+  },
+  ".claude/docs/director-gates/td-adr.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370845,
+    "ast_hash": "32569d3b6160a8378831099c2a59c655",
+    "semantic_hash": "32569d3b6160a8378831099c2a59c655"
+  },
+  ".claude/docs/director-gates/td-architecture.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370846,
+    "ast_hash": "0ae15856be5b0cda2264102e9f9691e1",
+    "semantic_hash": "0ae15856be5b0cda2264102e9f9691e1"
+  },
+  ".claude/docs/director-gates/td-change-impact.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708467,
+    "ast_hash": "a36bd2d8238501382875596cf25dacfc",
+    "semantic_hash": "a36bd2d8238501382875596cf25dacfc"
+  },
+  ".claude/docs/director-gates/td-engine-risk.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708477,
+    "ast_hash": "0b6dea1c3deae1d4a1f8b2fe1369e6f0",
+    "semantic_hash": "0b6dea1c3deae1d4a1f8b2fe1369e6f0"
+  },
+  ".claude/docs/director-gates/td-feasibility.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708484,
+    "ast_hash": "7df6a63bb90cc594ce3f6d5d56f3d42a",
+    "semantic_hash": "7df6a63bb90cc594ce3f6d5d56f3d42a"
+  },
+  ".claude/docs/director-gates/td-manifest.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708494,
+    "ast_hash": "6baefe63caeb8d8bed61d1df355a7411",
+    "semantic_hash": "6baefe63caeb8d8bed61d1df355a7411"
+  },
+  ".claude/docs/director-gates/td-phase-gate.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708503,
+    "ast_hash": "0285ce07e062452b3f5a41cbec36da7e",
+    "semantic_hash": "0285ce07e062452b3f5a41cbec36da7e"
+  },
+  ".claude/docs/director-gates/td-system-boundary.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370851,
+    "ast_hash": "a5e818ddaa52441b76cc6440a6c120e4",
+    "semantic_hash": "a5e818ddaa52441b76cc6440a6c120e4"
+  },
+  ".claude/docs/directory-structure.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708518,
+    "ast_hash": "f8ae925147e361f2a51ea96facd245f1",
+    "semantic_hash": "f8ae925147e361f2a51ea96facd245f1"
+  },
+  ".claude/docs/effects-map.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708527,
+    "ast_hash": "3acf3933a0059d3022785ba4f0596151",
+    "semantic_hash": "3acf3933a0059d3022785ba4f0596151"
+  },
+  ".claude/docs/error-recovery-protocol.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708534,
+    "ast_hash": "172ad9fe6154640737b408835abc41a3",
+    "semantic_hash": "172ad9fe6154640737b408835abc41a3"
+  },
+  ".claude/docs/hooks-reference.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.3708541,
+    "ast_hash": "edd578eed05316108d0e7ed04da2f7b4",
+    "semantic_hash": "edd578eed05316108d0e7ed04da2f7b4"
+  },
+  ".claude/docs/hooks-reference/hook-input-schemas.md": {
+    "mtime": 1797143010.176285,
+    "seen": 1797198894.370855,
+    "ast_hash": "48c6b5a4ca84b5769792bd070896b84b",
+    "semantic_hash": "48c6b5a4ca84b5769792bd070896b84b"
+  },
+  ".claude/docs/hooks-reference/post-merge-asset-validation.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.370856,
+    "ast_hash": "1cabcb21f0aa32a6bedf3fe084153677",
+    "semantic_hash": "1cabcb21f0aa32a6bedf3fe084153677"
+  },
+  ".claude/docs/hooks-reference/post-sprint-retrospective.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708568,
+    "ast_hash": "89485b8b5c0766ebb2029ee5b50b6e10",
+    "semantic_hash": "89485b8b5c0766ebb2029ee5b50b6e10"
+  },
+  ".claude/docs/hooks-reference/pre-commit-code-quality.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708575,
+    "ast_hash": "a8970bb9e3335851426c09d128fcf1e7",
+    "semantic_hash": "a8970bb9e3335851426c09d128fcf1e7"
+  },
+  ".claude/docs/hooks-reference/pre-commit-design-check.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708582,
+    "ast_hash": "72bdd697f49d31fcb880271ff2b01cbb",
+    "semantic_hash": "72bdd697f49d31fcb880271ff2b01cbb"
+  },
+  ".claude/docs/hooks-reference/pre-push-test-gate.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708591,
+    "ast_hash": "e1e5d69cb4938f5e2071a51790c54dd1",
+    "semantic_hash": "e1e5d69cb4938f5e2071a51790c54dd1"
+  },
+  ".claude/docs/model-tiers.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.37086,
+    "ast_hash": "7e785be686273a1920b4b5d94e7c7207",
+    "semantic_hash": "7e785be686273a1920b4b5d94e7c7207"
+  },
+  ".claude/docs/quick-start.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.370861,
+    "ast_hash": "4549bbfd85765478e29b7c1ceb798701",
+    "semantic_hash": "4549bbfd85765478e29b7c1ceb798701"
+  },
+  ".claude/docs/rules-reference.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708615,
+    "ast_hash": "2aaa69d6feacef53ce38ecbd2fbd6fe7",
+    "semantic_hash": "2aaa69d6feacef53ce38ecbd2fbd6fe7"
+  },
+  ".claude/docs/run-and-observe.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708625,
+    "ast_hash": "7c62b2626c16eff4792d304f9a7bc088",
+    "semantic_hash": "7c62b2626c16eff4792d304f9a7bc088"
+  },
+  ".claude/docs/settings-guidance.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708634,
+    "ast_hash": "6c877af9a8cab17ab546050dc2561dc9",
+    "semantic_hash": "6c877af9a8cab17ab546050dc2561dc9"
+  },
+  ".claude/docs/settings-local-template.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708642,
+    "ast_hash": "da20b5a2fd58c6873e5038c90f088fc8",
+    "semantic_hash": "da20b5a2fd58c6873e5038c90f088fc8"
+  },
+  ".claude/docs/setup-requirements.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708649,
+    "ast_hash": "6c7f40c543addb42dae36c4d44b56021",
+    "semantic_hash": "6c7f40c543addb42dae36c4d44b56021"
+  },
+  ".claude/docs/share-link.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708656,
+    "ast_hash": "425503abbfbcd40fcce8f498b5b38e5c",
+    "semantic_hash": "425503abbfbcd40fcce8f498b5b38e5c"
+  },
+  ".claude/docs/skills-reference.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708668,
+    "ast_hash": "355a62e53628a8ba50573a436dd79bf1",
+    "semantic_hash": "355a62e53628a8ba50573a436dd79bf1"
+  },
+  ".claude/docs/technical-preferences.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.3708675,
+    "ast_hash": "19f2920d25f909d8d8d67c8c648946a2",
+    "semantic_hash": "19f2920d25f909d8d8d67c8c648946a2"
+  },
+  ".claude/docs/templates/SKILL-CONTRACT-TEMPLATE.md": {
+    "mtime": 1797143010.1777513,
+    "seen": 1797198894.370868,
+    "ast_hash": "936aec997d40937f967e982d4380d417",
+    "semantic_hash": "936aec997d40937f967e982d4380d417"
+  },
+  ".claude/docs/templates/accessibility-requirements.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708687,
+    "ast_hash": "4066c5c1f99675dca7dca2f4f5f6b363",
+    "semantic_hash": "4066c5c1f99675dca7dca2f4f5f6b363"
+  },
+  ".claude/docs/templates/adoption-plan.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708694,
+    "ast_hash": "414b628d61a6a0cc0eca9f5c6cfa7d30",
+    "semantic_hash": "414b628d61a6a0cc0eca9f5c6cfa7d30"
+  },
+  ".claude/docs/templates/adoption-summary.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708704,
+    "ast_hash": "99d6e5cf004b02c35f12d7d51d0c78f8",
+    "semantic_hash": "99d6e5cf004b02c35f12d7d51d0c78f8"
+  },
+  ".claude/docs/templates/architecture-decision-record.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.370871,
+    "ast_hash": "faeccf95ca0410d93836c8505c222eba",
+    "semantic_hash": "faeccf95ca0410d93836c8505c222eba"
+  },
+  ".claude/docs/templates/architecture-doc-from-code.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708718,
+    "ast_hash": "c9ad677e7fbaea67a409f7629640398c",
+    "semantic_hash": "c9ad677e7fbaea67a409f7629640398c"
+  },
+  ".claude/docs/templates/architecture-traceability.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708725,
+    "ast_hash": "127e08799a54c111eaad101ba49d552f",
+    "semantic_hash": "127e08799a54c111eaad101ba49d552f"
+  },
+  ".claude/docs/templates/art-bible.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708735,
+    "ast_hash": "60d23232adf8d81447a3bd3aef2af7f9",
+    "semantic_hash": "60d23232adf8d81447a3bd3aef2af7f9"
+  },
+  ".claude/docs/templates/bug-closure-record.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708744,
+    "ast_hash": "82d81be747b1e031cd02161fac5e8d87",
+    "semantic_hash": "82d81be747b1e031cd02161fac5e8d87"
+  },
+  ".claude/docs/templates/bug-report.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708751,
+    "ast_hash": "5529cfb5b931bfcc20aa8cf9a227e44c",
+    "semantic_hash": "5529cfb5b931bfcc20aa8cf9a227e44c"
+  },
+  ".claude/docs/templates/certification-console.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708758,
+    "ast_hash": "37a28146e8c12729882c40c8cbbe1bc1",
+    "semantic_hash": "37a28146e8c12729882c40c8cbbe1bc1"
+  },
+  ".claude/docs/templates/certification-itch.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708768,
+    "ast_hash": "cb9f35633b9c43f80094ed63adc425be",
+    "semantic_hash": "cb9f35633b9c43f80094ed63adc425be"
+  },
+  ".claude/docs/templates/certification-none.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708777,
+    "ast_hash": "773117e1cabb64a6ea5a439224f4728c",
+    "semantic_hash": "773117e1cabb64a6ea5a439224f4728c"
+  },
+  ".claude/docs/templates/certification-steam.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708785,
+    "ast_hash": "282babaabd3b64c8c11d01056e4c0e19",
+    "semantic_hash": "282babaabd3b64c8c11d01056e4c0e19"
+  },
+  ".claude/docs/templates/certification-unknown.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708792,
+    "ast_hash": "e6fa4af1507f314eb0d615321b0d6b36",
+    "semantic_hash": "e6fa4af1507f314eb0d615321b0d6b36"
+  },
+  ".claude/docs/templates/changelog-internal.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.37088,
+    "ast_hash": "fd652544ef85d9c63bc10625b9363c1e",
+    "semantic_hash": "fd652544ef85d9c63bc10625b9363c1e"
+  },
+  ".claude/docs/templates/changelog-template.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708808,
+    "ast_hash": "628c6db1b6b384adc15c8ad056ae767e",
+    "semantic_hash": "628c6db1b6b384adc15c8ad056ae767e"
+  },
+  ".claude/docs/templates/concept-doc-from-prototype.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708816,
+    "ast_hash": "84527bfb674733b25d61e0355421d019",
+    "semantic_hash": "84527bfb674733b25d61e0355421d019"
+  },
+  ".claude/docs/templates/design-doc-from-implementation.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708825,
+    "ast_hash": "543ea06a8ce6f871b979b594a626a213",
+    "semantic_hash": "543ea06a8ce6f871b979b594a626a213"
+  },
+  ".claude/docs/templates/difficulty-curve.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708835,
+    "ast_hash": "97af05ad93dd083a0de7b8a42bd3f6f1",
+    "semantic_hash": "97af05ad93dd083a0de7b8a42bd3f6f1"
+  },
+  ".claude/docs/templates/economy-model.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708844,
+    "ast_hash": "7c5c5866209d23990ef5f8b23092c405",
+    "semantic_hash": "7c5c5866209d23990ef5f8b23092c405"
+  },
+  ".claude/docs/templates/faction-design.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708854,
+    "ast_hash": "63fc62a8a39e33b921442469a0514340",
+    "semantic_hash": "63fc62a8a39e33b921442469a0514340"
+  },
+  ".claude/docs/templates/game-brief.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.370886,
+    "ast_hash": "c0d7c63e78a2d651f6983034ffa8b448",
+    "semantic_hash": "c0d7c63e78a2d651f6983034ffa8b448"
+  },
+  ".claude/docs/templates/game-concept.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708868,
+    "ast_hash": "e7ca8b1884e6e3a5e8a556e02a2bbe7c",
+    "semantic_hash": "e7ca8b1884e6e3a5e8a556e02a2bbe7c"
+  },
+  ".claude/docs/templates/game-design-document.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708878,
+    "ast_hash": "f2d2ed24196a97abfbff9d2c139338cb",
+    "semantic_hash": "f2d2ed24196a97abfbff9d2c139338cb"
+  },
+  ".claude/docs/templates/game-pillars.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708887,
+    "ast_hash": "e8d06fdf5e483f4f3a3181bef307635f",
+    "semantic_hash": "e8d06fdf5e483f4f3a3181bef307635f"
+  },
+  ".claude/docs/templates/guidance/accessibility-requirements-guide.md": {
+    "mtime": 1797143010.1786149,
+    "seen": 1797198894.3708897,
+    "ast_hash": "2d7036c8ed9a5e2cdc68966f2950a6df",
+    "semantic_hash": "2d7036c8ed9a5e2cdc68966f2950a6df"
+  },
+  ".claude/docs/templates/guidance/game-design-document-guide.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708904,
+    "ast_hash": "d0a7d23e5501714b3b5b898c84c18a25",
+    "semantic_hash": "d0a7d23e5501714b3b5b898c84c18a25"
+  },
+  ".claude/docs/templates/guidance/hud-design-guide.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708913,
+    "ast_hash": "5719aeb96fbdc3ad9587484295ee82c9",
+    "semantic_hash": "5719aeb96fbdc3ad9587484295ee82c9"
+  },
+  ".claude/docs/templates/guidance/interaction-pattern-library-guide-game-specific.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370892,
+    "ast_hash": "d877b9b10d00229e51a12809f34c9ce8",
+    "semantic_hash": "d877b9b10d00229e51a12809f34c9ce8"
+  },
+  ".claude/docs/templates/guidance/interaction-pattern-library-guide-navigation-feedback.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370893,
+    "ast_hash": "eb61f34cae86996d206ecdd2e18727a8",
+    "semantic_hash": "eb61f34cae86996d206ecdd2e18727a8"
+  },
+  ".claude/docs/templates/guidance/interaction-pattern-library-guide-standard-controls.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708937,
+    "ast_hash": "b54e5e667c862cdf55db82cfbe4b4012",
+    "semantic_hash": "b54e5e667c862cdf55db82cfbe4b4012"
+  },
+  ".claude/docs/templates/guidance/interaction-pattern-library-guide.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708947,
+    "ast_hash": "08cd8e7e8dd23bdef0125efd2a6e30b0",
+    "semantic_hash": "08cd8e7e8dd23bdef0125efd2a6e30b0"
+  },
+  ".claude/docs/templates/guidance/ux-spec-guide.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708954,
+    "ast_hash": "a85346a956ec601b13432885bd4415b4",
+    "semantic_hash": "a85346a956ec601b13432885bd4415b4"
+  },
+  ".claude/docs/templates/help-escalation.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370896,
+    "ast_hash": "5006f54fa37c249d7460f70160812bc6",
+    "semantic_hash": "5006f54fa37c249d7460f70160812bc6"
+  },
+  ".claude/docs/templates/help-where-you-are-minimal.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370897,
+    "ast_hash": "604c9246161bf59d5a4d722548520587",
+    "semantic_hash": "604c9246161bf59d5a4d722548520587"
+  },
+  ".claude/docs/templates/help-where-you-are.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370898,
+    "ast_hash": "45a9a849e58a1fa78ca273a3da42039f",
+    "semantic_hash": "45a9a849e58a1fa78ca273a3da42039f"
+  },
+  ".claude/docs/templates/hud-design.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370899,
+    "ast_hash": "655234e518acd989dca717bf83a0a9e8",
+    "semantic_hash": "655234e518acd989dca717bf83a0a9e8"
+  },
+  ".claude/docs/templates/incident-response.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3708997,
+    "ast_hash": "1bb4e70b5e72ef5608ec4b8f899fab16",
+    "semantic_hash": "1bb4e70b5e72ef5608ec4b8f899fab16"
+  },
+  ".claude/docs/templates/interaction-pattern-library.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3709004,
+    "ast_hash": "05c7a3c37773b29b774c7cc611a3d94a",
+    "semantic_hash": "05c7a3c37773b29b774c7cc611a3d94a"
+  },
+  ".claude/docs/templates/launch-checklist.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3709013,
+    "ast_hash": "af6c0d96a8e0ed4007c2ee0e9638ac59",
+    "semantic_hash": "af6c0d96a8e0ed4007c2ee0e9638ac59"
+  },
+  ".claude/docs/templates/level-design-document.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.370902,
+    "ast_hash": "3d90deb029f56a4ecaa389391589e65b",
+    "semantic_hash": "3d90deb029f56a4ecaa389391589e65b"
+  },
+  ".claude/docs/templates/milestone-definition.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3709028,
+    "ast_hash": "01c68249baef06b6e112fbe936cc143d",
+    "semantic_hash": "01c68249baef06b6e112fbe936cc143d"
+  },
+  ".claude/docs/templates/narrative-character-sheet.md": {
+    "mtime": 1797143010.1796584,
+    "seen": 1797198894.3709037,
+    "ast_hash": "51fda7f69a5a15dca6b8bd5db3739875",
+    "semantic_hash": "51fda7f69a5a15dca6b8bd5db3739875"
+  },
+  ".claude/docs/templates/one-shot-lean/index.html": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709047,
+    "ast_hash": "e749c5def2a236e1edfcb0fa79625f2a",
+    "semantic_hash": "e749c5def2a236e1edfcb0fa79625f2a"
+  },
+  ".claude/docs/templates/patch-notes-brief.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709054,
+    "ast_hash": "85e7a3f6f8f1c178a1bd4c9ce3296ee2",
+    "semantic_hash": "85e7a3f6f8f1c178a1bd4c9ce3296ee2"
+  },
+  ".claude/docs/templates/patch-notes-commentary.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370906,
+    "ast_hash": "f6f0369a9f79370e29b857c3965a7723",
+    "semantic_hash": "f6f0369a9f79370e29b857c3965a7723"
+  },
+  ".claude/docs/templates/pitch-document.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370907,
+    "ast_hash": "b9111a2afd09f481d9e636ddebdf2ff2",
+    "semantic_hash": "b9111a2afd09f481d9e636ddebdf2ff2"
+  },
+  ".claude/docs/templates/player-journey.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370908,
+    "ast_hash": "9937a3e1273fc7d1802e1329913a0384",
+    "semantic_hash": "9937a3e1273fc7d1802e1329913a0384"
+  },
+  ".claude/docs/templates/post-mortem.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370909,
+    "ast_hash": "cb84e7bde024f28b9b916ea5ff89fa27",
+    "semantic_hash": "cb84e7bde024f28b9b916ea5ff89fa27"
+  },
+  ".claude/docs/templates/project-stage-report.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709097,
+    "ast_hash": "8856046134b39f9613edf94cc34ec85a",
+    "semantic_hash": "8856046134b39f9613edf94cc34ec85a"
+  },
+  ".claude/docs/templates/prototype-report.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709104,
+    "ast_hash": "8b81c4711d754b471483241e9b5aa3de",
+    "semantic_hash": "8b81c4711d754b471483241e9b5aa3de"
+  },
+  ".claude/docs/templates/quick-design-change.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709116,
+    "ast_hash": "782a248f1941ac33484e83ae0c91272c",
+    "semantic_hash": "782a248f1941ac33484e83ae0c91272c"
+  },
+  ".claude/docs/templates/quick-design-new-system.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709123,
+    "ast_hash": "d9dfd7fa8cc352c99df9da8aed4567f7",
+    "semantic_hash": "d9dfd7fa8cc352c99df9da8aed4567f7"
+  },
+  ".claude/docs/templates/quick-design-tuning.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370913,
+    "ast_hash": "a262f82401d2d33884835586e4321ba7",
+    "semantic_hash": "a262f82401d2d33884835586e4321ba7"
+  },
+  ".claude/docs/templates/release-checklist-template.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370914,
+    "ast_hash": "c40336f8de5cbcee2bfcfad3e278a67b",
+    "semantic_hash": "c40336f8de5cbcee2bfcfad3e278a67b"
+  },
+  ".claude/docs/templates/release-notes.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709147,
+    "ast_hash": "95502e08bf2f7ed962a2472e0f115b84",
+    "semantic_hash": "95502e08bf2f7ed962a2472e0f115b84"
+  },
+  ".claude/docs/templates/release-platform-requirements.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709157,
+    "ast_hash": "acb3665fa6c605a4cf5b182ae498043a",
+    "semantic_hash": "acb3665fa6c605a4cf5b182ae498043a"
+  },
+  ".claude/docs/templates/risk-register-entry.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709166,
+    "ast_hash": "b2018f16b9ef7fd98d04ede5e6464fc4",
+    "semantic_hash": "b2018f16b9ef7fd98d04ede5e6464fc4"
+  },
+  ".claude/docs/templates/session-state.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709173,
+    "ast_hash": "b579f423c73846415634d2dc3d118c69",
+    "semantic_hash": "b579f423c73846415634d2dc3d118c69"
+  },
+  ".claude/docs/templates/soak-test-protocol.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709185,
+    "ast_hash": "031ccce5f650f4a7a515da87a73b57f3",
+    "semantic_hash": "031ccce5f650f4a7a515da87a73b57f3"
+  },
+  ".claude/docs/templates/sound-bible.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709192,
+    "ast_hash": "3747925fcceded3e20103c0b6d84009f",
+    "semantic_hash": "3747925fcceded3e20103c0b6d84009f"
+  },
+  ".claude/docs/templates/sprint-plan.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709202,
+    "ast_hash": "01f48e841beef55cd04b01179c28908e",
+    "semantic_hash": "01f48e841beef55cd04b01179c28908e"
+  },
+  ".claude/docs/templates/start-paths.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370921,
+    "ast_hash": "cc5e7dca9ef5f119ed73e201b37f7edc",
+    "semantic_hash": "cc5e7dca9ef5f119ed73e201b37f7edc"
+  },
+  ".claude/docs/templates/story.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370922,
+    "ast_hash": "d1ed62e9d959d0242ec6adaf1e693720",
+    "semantic_hash": "d1ed62e9d959d0242ec6adaf1e693720"
+  },
+  ".claude/docs/templates/systems-index.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709228,
+    "ast_hash": "bf26bcdf56bf9b046fc98273f0418d47",
+    "semantic_hash": "bf26bcdf56bf9b046fc98273f0418d47"
+  },
+  ".claude/docs/templates/technical-design-document.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709238,
+    "ast_hash": "6b6259b7d53895b2fe9766e301b30e62",
+    "semantic_hash": "6b6259b7d53895b2fe9766e301b30e62"
+  },
+  ".claude/docs/templates/test-evidence.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709242,
+    "ast_hash": "22109a711fb03f2142702a6b2c8544a0",
+    "semantic_hash": "22109a711fb03f2142702a6b2c8544a0"
+  },
+  ".claude/docs/templates/test-plan.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370925,
+    "ast_hash": "c4e07dfa9b2e1209d8c150e38137f077",
+    "semantic_hash": "c4e07dfa9b2e1209d8c150e38137f077"
+  },
+  ".claude/docs/templates/ux-spec.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.3709261,
+    "ast_hash": "82eae476b0a4238b2093f60445be379c",
+    "semantic_hash": "82eae476b0a4238b2093f60445be379c"
+  },
+  ".claude/docs/templates/vertical-slice-report.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370927,
+    "ast_hash": "d868db637ce2b63ad4cfe891d400cfb5",
+    "semantic_hash": "d868db637ce2b63ad4cfe891d400cfb5"
+  },
+  ".claude/docs/workflow-modes.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370928,
+    "ast_hash": "1de46869b658f07f899a9bf27a5f88cd",
+    "semantic_hash": "1de46869b658f07f899a9bf27a5f88cd"
+  },
+  ".claude/engines/README.md": {
+    "mtime": 1797143010.1812649,
+    "seen": 1797198894.370929,
+    "ast_hash": "c159f8ea365443871bac89c42af94b8b",
+    "semantic_hash": "c159f8ea365443871bac89c42af94b8b"
+  },
+  ".claude/engines/web/README.md": {
+    "mtime": 1797143010.1826632,
+    "seen": 1797198894.37093,
+    "ast_hash": "b24060ad732a1a343990df7f04d1f0be",
+    "semantic_hash": "b24060ad732a1a343990df7f04d1f0be"
+  },
+  ".claude/engines/web/scaffold/index.html": {
+    "mtime": 1797143010.1827772,
+    "seen": 1797198894.370931,
+    "ast_hash": "19001558c495eed462d8fc2ca4abf748",
+    "semantic_hash": "19001558c495eed462d8fc2ca4abf748"
+  },
+  ".claude/genres/art-direction.md": {
+    "mtime": 1797143010.1841555,
+    "seen": 1797198894.3709316,
+    "ast_hash": "e6dfba43c5a2dd8cfd7805af3f87d2c0",
+    "semantic_hash": "e6dfba43c5a2dd8cfd7805af3f87d2c0"
+  },
+  ".claude/genres/chipsets/action-adventure.md": {
+    "mtime": 1797143010.1843014,
+    "seen": 1797198894.3709328,
+    "ast_hash": "ce1813f1dd351887e735bbd000e62788",
+    "semantic_hash": "ce1813f1dd351887e735bbd000e62788"
+  },
+  ".claude/genres/chipsets/action-roguelite.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709335,
+    "ast_hash": "9304813463433dfc0045c7d2082f459c",
+    "semantic_hash": "9304813463433dfc0045c7d2082f459c"
+  },
+  ".claude/genres/chipsets/action-rpg.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709342,
+    "ast_hash": "81fbb106bcd701df4b36d89bfdcf9711",
+    "semantic_hash": "81fbb106bcd701df4b36d89bfdcf9711"
+  },
+  ".claude/genres/chipsets/arcade-classic.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370935,
+    "ast_hash": "69c0232035ac2e0a3d6c5950f242eaa1",
+    "semantic_hash": "69c0232035ac2e0a3d6c5950f242eaa1"
+  },
+  ".claude/genres/chipsets/arcade-sports.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709362,
+    "ast_hash": "4ae331cae46dce010c4eaca7b9105c77",
+    "semantic_hash": "4ae331cae46dce010c4eaca7b9105c77"
+  },
+  ".claude/genres/chipsets/async-multiplayer.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709369,
+    "ast_hash": "9193dc240f771eb9c86dd84d22fb03ed",
+    "semantic_hash": "9193dc240f771eb9c86dd84d22fb03ed"
+  },
+  ".claude/genres/chipsets/auto-battler.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709376,
+    "ast_hash": "8e38b29e17b80845fad5bc7992490dfb",
+    "semantic_hash": "8e38b29e17b80845fad5bc7992490dfb"
+  },
+  ".claude/genres/chipsets/battle-royale.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709383,
+    "ast_hash": "1e98e185169b1eda56bc7cc133ab780e",
+    "semantic_hash": "1e98e185169b1eda56bc7cc133ab780e"
+  },
+  ".claude/genres/chipsets/beat-em-up.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709395,
+    "ast_hash": "4fb362f8343cf38576f741a6aa67520e",
+    "semantic_hash": "4fb362f8343cf38576f741a6aa67520e"
+  },
+  ".claude/genres/chipsets/board-and-abstract.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709402,
+    "ast_hash": "fd2fc36b18c262cdcc905074549a6dfc",
+    "semantic_hash": "fd2fc36b18c262cdcc905074549a6dfc"
+  },
+  ".claude/genres/chipsets/card-battler.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370941,
+    "ast_hash": "825a08333daf8377115a2e5510d519bd",
+    "semantic_hash": "825a08333daf8377115a2e5510d519bd"
+  },
+  ".claude/genres/chipsets/character-action.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709419,
+    "ast_hash": "a6c25adea3e78049fce1dba891dc0345",
+    "semantic_hash": "a6c25adea3e78049fce1dba891dc0345"
+  },
+  ".claude/genres/chipsets/city-builder.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709428,
+    "ast_hash": "c3516c205043b7794001c7f98eb03c9f",
+    "semantic_hash": "c3516c205043b7794001c7f98eb03c9f"
+  },
+  ".claude/genres/chipsets/co-op.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709438,
+    "ast_hash": "c52b0602e9bd6f1fe98add94a6345ffe",
+    "semantic_hash": "c52b0602e9bd6f1fe98add94a6345ffe"
+  },
+  ".claude/genres/chipsets/colony-sim.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709447,
+    "ast_hash": "c225f02d810806237ee4ba621d2a2219",
+    "semantic_hash": "c225f02d810806237ee4ba621d2a2219"
+  },
+  ".claude/genres/chipsets/competitive-multiplayer.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709455,
+    "ast_hash": "2965537e4185397bb883b17f691d9317",
+    "semantic_hash": "2965537e4185397bb883b17f691d9317"
+  },
+  ".claude/genres/chipsets/cozy-cleanup.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709464,
+    "ast_hash": "dc37f65d6fea10fc42ee03dc1755185d",
+    "semantic_hash": "dc37f65d6fea10fc42ee03dc1755185d"
+  },
+  ".claude/genres/chipsets/creature-collector.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709474,
+    "ast_hash": "642ea998974109cab10a075a4f742bdb",
+    "semantic_hash": "642ea998974109cab10a075a4f742bdb"
+  },
+  ".claude/genres/chipsets/detective.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370948,
+    "ast_hash": "dda58bfb723d5bb225198401ac6f2f4b",
+    "semantic_hash": "dda58bfb723d5bb225198401ac6f2f4b"
+  },
+  ".claude/genres/chipsets/dungeon-crawler.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709488,
+    "ast_hash": "8f4681d0b5db626026a5a22b994d0900",
+    "semantic_hash": "8f4681d0b5db626026a5a22b994d0900"
+  },
+  ".claude/genres/chipsets/endless-runner.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.37095,
+    "ast_hash": "11b8cbf25149c43a40b45b494254e40c",
+    "semantic_hash": "11b8cbf25149c43a40b45b494254e40c"
+  },
+  ".claude/genres/chipsets/extraction.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709507,
+    "ast_hash": "f3e676d395331c95cd55f4c7f342fb16",
+    "semantic_hash": "f3e676d395331c95cd55f4c7f342fb16"
+  },
+  ".claude/genres/chipsets/factory-automation.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709514,
+    "ast_hash": "00aae739836de86348f5a6163f55876a",
+    "semantic_hash": "00aae739836de86348f5a6163f55876a"
+  },
+  ".claude/genres/chipsets/falling-block-puzzle.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709524,
+    "ast_hash": "a04bc0ce5eb10a215e76d3f0420f3922",
+    "semantic_hash": "a04bc0ce5eb10a215e76d3f0420f3922"
+  },
+  ".claude/genres/chipsets/farming-life-sim.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709533,
+    "ast_hash": "26f5e2db86ef26a6ad9d8945fd4fd62b",
+    "semantic_hash": "26f5e2db86ef26a6ad9d8945fd4fd62b"
+  },
+  ".claude/genres/chipsets/fighting.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709602,
+    "ast_hash": "1c48813ed03e315b4a93519317f41d0a",
+    "semantic_hash": "1c48813ed03e315b4a93519317f41d0a"
+  },
+  ".claude/genres/chipsets/first-person-shooter.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709612,
+    "ast_hash": "d4f26fd0c1a1e391a650f4f20ebbdff1",
+    "semantic_hash": "d4f26fd0c1a1e391a650f4f20ebbdff1"
+  },
+  ".claude/genres/chipsets/fishing.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709621,
+    "ast_hash": "c5ec1a0340df3f8d3cb866bfefe457b3",
+    "semantic_hash": "c5ec1a0340df3f8d3cb866bfefe457b3"
+  },
+  ".claude/genres/chipsets/flight.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709629,
+    "ast_hash": "d1563986a3ddd74c30a89b3507977278",
+    "semantic_hash": "d1563986a3ddd74c30a89b3507977278"
+  },
+  ".claude/genres/chipsets/grid-puzzle.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370964,
+    "ast_hash": "a42ba4cf66fa390716dabd885be8f5a9",
+    "semantic_hash": "a42ba4cf66fa390716dabd885be8f5a9"
+  },
+  ".claude/genres/chipsets/hidden-object.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709652,
+    "ast_hash": "a7d3d176581ef1dfcdbb140247008606",
+    "semantic_hash": "a7d3d176581ef1dfcdbb140247008606"
+  },
+  ".claude/genres/chipsets/idle-incremental.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370966,
+    "ast_hash": "a9a4649155bd15fcc44bde9f3c8a113b",
+    "semantic_hash": "a9a4649155bd15fcc44bde9f3c8a113b"
+  },
+  ".claude/genres/chipsets/level-maker.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709671,
+    "ast_hash": "f67801d69f3301eb828629abe85fe1e7",
+    "semantic_hash": "f67801d69f3301eb828629abe85fe1e7"
+  },
+  ".claude/genres/chipsets/logic-puzzle.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709679,
+    "ast_hash": "59af86cb298e8bc87295c89cb9db1a36",
+    "semantic_hash": "59af86cb298e8bc87295c89cb9db1a36"
+  },
+  ".claude/genres/chipsets/management-tycoon.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709688,
+    "ast_hash": "935758db2fa788b41635d0723e9189cc",
+    "semantic_hash": "935758db2fa788b41635d0723e9189cc"
+  },
+  ".claude/genres/chipsets/metroidvania.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709698,
+    "ast_hash": "542f09ebd5001bf3bdd87871d0a104eb",
+    "semantic_hash": "542f09ebd5001bf3bdd87871d0a104eb"
+  },
+  ".claude/genres/chipsets/mining.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709707,
+    "ast_hash": "2d7182c507a6882e2cc3b7126b689b1a",
+    "semantic_hash": "2d7182c507a6882e2cc3b7126b689b1a"
+  },
+  ".claude/genres/chipsets/mmo.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709717,
+    "ast_hash": "aafd979b8d6c094a79af0ad51cc14b21",
+    "semantic_hash": "aafd979b8d6c094a79af0ad51cc14b21"
+  },
+  ".claude/genres/chipsets/moba.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709724,
+    "ast_hash": "d728a70191c4ab247b214082805049c6",
+    "semantic_hash": "d728a70191c4ab247b214082805049c6"
+  },
+  ".claude/genres/chipsets/parkour.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709733,
+    "ast_hash": "18c400bb4d4bf2d117ca5be78dc664f2",
+    "semantic_hash": "18c400bb4d4bf2d117ca5be78dc664f2"
+  },
+  ".claude/genres/chipsets/party-game.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709743,
+    "ast_hash": "5c06e7e26087ae00cae55bbfa7ca30ff",
+    "semantic_hash": "5c06e7e26087ae00cae55bbfa7ca30ff"
+  },
+  ".claude/genres/chipsets/pet-raising.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370975,
+    "ast_hash": "fb7b839ec65247d2cc04b643adb409fd",
+    "semantic_hash": "fb7b839ec65247d2cc04b643adb409fd"
+  },
+  ".claude/genres/chipsets/physics-puzzle.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370976,
+    "ast_hash": "dfe20fc5b0a17b9a886e23058a17e9ad",
+    "semantic_hash": "dfe20fc5b0a17b9a886e23058a17e9ad"
+  },
+  ".claude/genres/chipsets/platformer.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709772,
+    "ast_hash": "ac45e830e1654c32456e147c47ca9f64",
+    "semantic_hash": "ac45e830e1654c32456e147c47ca9f64"
+  },
+  ".claude/genres/chipsets/point-and-click.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709784,
+    "ast_hash": "d8b6b6b2b1b0f437935a2b79ef60eb71",
+    "semantic_hash": "d8b6b6b2b1b0f437935a2b79ef60eb71"
+  },
+  ".claude/genres/chipsets/puzzle-platformer.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709793,
+    "ast_hash": "da8576cfd0cfc6289be1a64774e37a7e",
+    "semantic_hash": "da8576cfd0cfc6289be1a64774e37a7e"
+  },
+  ".claude/genres/chipsets/racing.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709803,
+    "ast_hash": "1404feb8f9f5052a2117241776a89f32",
+    "semantic_hash": "1404feb8f9f5052a2117241776a89f32"
+  },
+  ".claude/genres/chipsets/real-time-strategy.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709812,
+    "ast_hash": "87cbfeb60efedb69b3db8430580d50ee",
+    "semantic_hash": "87cbfeb60efedb69b3db8430580d50ee"
+  },
+  ".claude/genres/chipsets/rhythm.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709822,
+    "ast_hash": "8094d29f08754885dffeee6f518f787b",
+    "semantic_hash": "8094d29f08754885dffeee6f518f787b"
+  },
+  ".claude/genres/chipsets/roguelike-deckbuilder.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370983,
+    "ast_hash": "ac29b58b297f9ed2ae8c05e32f43768d",
+    "semantic_hash": "ac29b58b297f9ed2ae8c05e32f43768d"
+  },
+  ".claude/genres/chipsets/sailing.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709836,
+    "ast_hash": "0e27a89ad8fd51709f306fa2e8cce0fc",
+    "semantic_hash": "0e27a89ad8fd51709f306fa2e8cce0fc"
+  },
+  ".claude/genres/chipsets/sandbox.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709846,
+    "ast_hash": "69e5e735d8b4c1e5f0878a057f93ae86",
+    "semantic_hash": "69e5e735d8b4c1e5f0878a057f93ae86"
+  },
+  ".claude/genres/chipsets/shoot-em-up.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709855,
+    "ast_hash": "dd08c9c7c671434feb9a50131f3b7e14",
+    "semantic_hash": "dd08c9c7c671434feb9a50131f3b7e14"
+  },
+  ".claude/genres/chipsets/skate-and-surf.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709865,
+    "ast_hash": "5cdebba6cff091c25b697aae10d3a9ad",
+    "semantic_hash": "5cdebba6cff091c25b697aae10d3a9ad"
+  },
+  ".claude/genres/chipsets/soulslike.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709872,
+    "ast_hash": "0f7d0a6a7ecff5562a240dec6b07e34c",
+    "semantic_hash": "0f7d0a6a7ecff5562a240dec6b07e34c"
+  },
+  ".claude/genres/chipsets/stealth.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709884,
+    "ast_hash": "9693eb313726599d7e2c6c204a326b23",
+    "semantic_hash": "9693eb313726599d7e2c6c204a326b23"
+  },
+  ".claude/genres/chipsets/survival-crafting.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370989,
+    "ast_hash": "57132ac3f86ebe669656d001e83068c0",
+    "semantic_hash": "57132ac3f86ebe669656d001e83068c0"
+  },
+  ".claude/genres/chipsets/survival-horror.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.37099,
+    "ast_hash": "4825511a84f37082196713aa6906eb89",
+    "semantic_hash": "4825511a84f37082196713aa6906eb89"
+  },
+  ".claude/genres/chipsets/survivors-like.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709908,
+    "ast_hash": "4100c3db74a240ac5bef7373529ec491",
+    "semantic_hash": "4100c3db74a240ac5bef7373529ec491"
+  },
+  ".claude/genres/chipsets/tactical-rpg.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370992,
+    "ast_hash": "10cafd1bb065b390924fc3e9b1e1d25b",
+    "semantic_hash": "10cafd1bb065b390924fc3e9b1e1d25b"
+  },
+  ".claude/genres/chipsets/tower-defense.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709927,
+    "ast_hash": "dcceaacbf44931b78456f39f306bf8b1",
+    "semantic_hash": "dcceaacbf44931b78456f39f306bf8b1"
+  },
+  ".claude/genres/chipsets/traditional-roguelike.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709934,
+    "ast_hash": "ad67dadf291ba29955386dff77a6d792",
+    "semantic_hash": "ad67dadf291ba29955386dff77a6d792"
+  },
+  ".claude/genres/chipsets/trivia-quiz.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709943,
+    "ast_hash": "5aaae9df97d8d6abee65b19749891b01",
+    "semantic_hash": "5aaae9df97d8d6abee65b19749891b01"
+  },
+  ".claude/genres/chipsets/turn-based-jrpg.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709953,
+    "ast_hash": "9feceab52c348f1606ba573367c9f2e4",
+    "semantic_hash": "9feceab52c348f1606ba573367c9f2e4"
+  },
+  ".claude/genres/chipsets/turn-based-strategy.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.370996,
+    "ast_hash": "e3ecb8ef3f310e7eb8e954b227b23fde",
+    "semantic_hash": "e3ecb8ef3f310e7eb8e954b227b23fde"
+  },
+  ".claude/genres/chipsets/twin-stick-shooter.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709967,
+    "ast_hash": "62a35c5f08a678fbbdeecd70cbc3fbaf",
+    "semantic_hash": "62a35c5f08a678fbbdeecd70cbc3fbaf"
+  },
+  ".claude/genres/chipsets/visual-novel.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3709974,
+    "ast_hash": "d31a77e576949d49b999d816ec2d1dfc",
+    "semantic_hash": "d31a77e576949d49b999d816ec2d1dfc"
+  },
+  ".claude/genres/chipsets/walking-sim.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3710022,
+    "ast_hash": "150fef539f68ffaf9cc28f47ae3605c4",
+    "semantic_hash": "150fef539f68ffaf9cc28f47ae3605c4"
+  },
+  ".claude/genres/chipsets/word-game.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.371003,
+    "ast_hash": "f157ab85515dc7392bc2effd20d1ac52",
+    "semantic_hash": "f157ab85515dc7392bc2effd20d1ac52"
+  },
+  ".claude/genres/mashups.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3710039,
+    "ast_hash": "43da93ced67b04a6c895a63c753e93f1",
+    "semantic_hash": "43da93ced67b04a6c895a63c753e93f1"
+  },
+  ".claude/genres/online-and-devices.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3710048,
+    "ast_hash": "185fe1321800d358a73631a75b56631f",
+    "semantic_hash": "185fe1321800d358a73631a75b56631f"
+  },
+  ".claude/genres/sources.md": {
+    "mtime": 1797143010.1844313,
+    "seen": 1797198894.3710058,
+    "ast_hash": "f394acd6f4c93cee00ac4c45e0997849",
+    "semantic_hash": "f394acd6f4c93cee00ac4c45e0997849"
+  },
+  ".claude/rules/agent-memory.md": {
+    "mtime": 1797143010.187138,
+    "seen": 1797198894.3710067,
+    "ast_hash": "8e535ce747d004537148dfe8dc9e66f6",
+    "semantic_hash": "8e535ce747d004537148dfe8dc9e66f6"
+  },
+  ".claude/rules/ai-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710074,
+    "ast_hash": "7c3f0f26ac555a81b588a047d250bf9c",
+    "semantic_hash": "7c3f0f26ac555a81b588a047d250bf9c"
+  },
+  ".claude/rules/data-files.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710082,
+    "ast_hash": "8a22384ae589167f2fb04ccfbb1a59fb",
+    "semantic_hash": "8a22384ae589167f2fb04ccfbb1a59fb"
+  },
+  ".claude/rules/design-docs.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.371009,
+    "ast_hash": "5304d00727d55295a9308af5b6efe16d",
+    "semantic_hash": "5304d00727d55295a9308af5b6efe16d"
+  },
+  ".claude/rules/engine-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.37101,
+    "ast_hash": "5a0d816b14a9a294df170a9d3fd39a33",
+    "semantic_hash": "5a0d816b14a9a294df170a9d3fd39a33"
+  },
+  ".claude/rules/gameplay-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710108,
+    "ast_hash": "132112b5168b216ff51e5ea923012963",
+    "semantic_hash": "132112b5168b216ff51e5ea923012963"
+  },
+  ".claude/rules/narrative.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710117,
+    "ast_hash": "66cc7ec36bcad1a4e814d1ddd208a5c3",
+    "semantic_hash": "66cc7ec36bcad1a4e814d1ddd208a5c3"
+  },
+  ".claude/rules/network-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710127,
+    "ast_hash": "90b3f6ed8aa4f4d7b9255294cca40357",
+    "semantic_hash": "90b3f6ed8aa4f4d7b9255294cca40357"
+  },
+  ".claude/rules/prototype-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710134,
+    "ast_hash": "e661b40ac105010e31a1518b0fc8026a",
+    "semantic_hash": "e661b40ac105010e31a1518b0fc8026a"
+  },
+  ".claude/rules/scene-files.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710144,
+    "ast_hash": "ce9eaa8ab27c2ceaecd33ddb3116cb3c",
+    "semantic_hash": "ce9eaa8ab27c2ceaecd33ddb3116cb3c"
+  },
+  ".claude/rules/shader-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.371015,
+    "ast_hash": "887898d458728844a44f2cc1bd573f3d",
+    "semantic_hash": "887898d458728844a44f2cc1bd573f3d"
+  },
+  ".claude/rules/skill-authoring.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.3710163,
+    "ast_hash": "50d42fe628166350cf6d24c4764dcd95",
+    "semantic_hash": "50d42fe628166350cf6d24c4764dcd95"
+  },
+  ".claude/rules/test-standards.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.371017,
+    "ast_hash": "e0117c8b57cdce837e933b8ffa95e90e",
+    "semantic_hash": "e0117c8b57cdce837e933b8ffa95e90e"
+  },
+  ".claude/rules/ui-code.md": {
+    "mtime": 1797143010.1891065,
+    "seen": 1797198894.371018,
+    "ast_hash": "1b900f367c19c808f216a8f37697b86c",
+    "semantic_hash": "1b900f367c19c808f216a8f37697b86c"
+  },
+  ".claude/skills/adopt/SKILL.md": {
+    "mtime": 1797143010.1944354,
+    "seen": 1797198894.3710194,
+    "ast_hash": "2037234d6d44e58190cdf6d7e41423be",
+    "semantic_hash": "2037234d6d44e58190cdf6d7e41423be"
+  },
+  ".claude/skills/adopt/references/1-detect.md": {
+    "mtime": 1797143010.1944845,
+    "seen": 1797198894.3710203,
+    "ast_hash": "268a259b173e06945f37515516bb5898",
+    "semantic_hash": "268a259b173e06945f37515516bb5898"
+  },
+  ".claude/skills/adopt/references/2-format-audit.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.371021,
+    "ast_hash": "f781b48e6fb2a05f65459fda852c9af5",
+    "semantic_hash": "f781b48e6fb2a05f65459fda852c9af5"
+  },
+  ".claude/skills/adopt/references/3-classify.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.3710217,
+    "ast_hash": "8381c25f8287b44b4454fc3c274026de",
+    "semantic_hash": "8381c25f8287b44b4454fc3c274026de"
+  },
+  ".claude/skills/adopt/references/4-migration-plan.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.371023,
+    "ast_hash": "10877b7a03498cf36f51645c7404f3b5",
+    "semantic_hash": "10877b7a03498cf36f51645c7404f3b5"
+  },
+  ".claude/skills/adopt/references/5-summary.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.3710237,
+    "ast_hash": "cc7945e631e6334d29bec3fcff055769",
+    "semantic_hash": "cc7945e631e6334d29bec3fcff055769"
+  },
+  ".claude/skills/adopt/references/6-write.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.3710244,
+    "ast_hash": "7c1f549663b7839b0148e9f1c549a5dc",
+    "semantic_hash": "7c1f549663b7839b0148e9f1c549a5dc"
+  },
+  ".claude/skills/adopt/references/7-first-action.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.3710253,
+    "ast_hash": "86bc9ac4fb237ee05863356e9e2811f6",
+    "semantic_hash": "86bc9ac4fb237ee05863356e9e2811f6"
+  },
+  ".claude/skills/architecture-decision/CONTRACT.md": {
+    "mtime": 1797143010.1945431,
+    "seen": 1797198894.3710265,
+    "ast_hash": "10b284ad64a90c394dee13f8b5f61b2f",
+    "semantic_hash": "10b284ad64a90c394dee13f8b5f61b2f"
+  },
+  ".claude/skills/architecture-decision/SKILL.md": {
+    "mtime": 1797143010.194783,
+    "seen": 1797198894.3710272,
+    "ast_hash": "331b30190a059b495b4078971f782b25",
+    "semantic_hash": "331b30190a059b495b4078971f782b25"
+  },
+  ".claude/skills/architecture-decision/references/0-accept.md": {
+    "mtime": 1797143010.194783,
+    "seen": 1797198894.371028,
+    "ast_hash": "2a98cf742f43fe2d91c9c06a4e4d9000",
+    "semantic_hash": "2a98cf742f43fe2d91c9c06a4e4d9000"
+  },
+  ".claude/skills/architecture-decision/references/0-retrofit.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710287,
+    "ast_hash": "02762426d47e5b83932813dbeb45f2cf",
+    "semantic_hash": "02762426d47e5b83932813dbeb45f2cf"
+  },
+  ".claude/skills/architecture-decision/references/1-engine-context.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710299,
+    "ast_hash": "e54015d4f1a19c0c5caa7d8e631297a8",
+    "semantic_hash": "e54015d4f1a19c0c5caa7d8e631297a8"
+  },
+  ".claude/skills/architecture-decision/references/3-gather-context.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710308,
+    "ast_hash": "231675c6b759e13236ea0f8c06a82e5f",
+    "semantic_hash": "231675c6b759e13236ea0f8c06a82e5f"
+  },
+  ".claude/skills/architecture-decision/references/4-decide.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710315,
+    "ast_hash": "86585336c124d52f319d5e6936ffddb4",
+    "semantic_hash": "86585336c124d52f319d5e6936ffddb4"
+  },
+  ".claude/skills/architecture-decision/references/5-generate.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710322,
+    "ast_hash": "6352fb14b7103832a7bdd01dd19f48e3",
+    "semantic_hash": "6352fb14b7103832a7bdd01dd19f48e3"
+  },
+  ".claude/skills/architecture-review/SKILL.md": {
+    "mtime": 1797143010.1948798,
+    "seen": 1797198894.3710332,
+    "ast_hash": "a0e95d8079d292d6420a07f36c5d222f",
+    "semantic_hash": "a0e95d8079d292d6420a07f36c5d222f"
+  },
+  ".claude/skills/architecture-review/references/1-load.md": {
+    "mtime": 1797143010.1951194,
+    "seen": 1797198894.371034,
+    "ast_hash": "78c6fef6042ad2fb73c847e82ede84af",
+    "semantic_hash": "78c6fef6042ad2fb73c847e82ede84af"
+  },
+  ".claude/skills/architecture-review/references/2-extract-requirements.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710349,
+    "ast_hash": "a57b163d2a36513400c0c4ffbf70c0b2",
+    "semantic_hash": "a57b163d2a36513400c0c4ffbf70c0b2"
+  },
+  ".claude/skills/architecture-review/references/3-traceability.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710358,
+    "ast_hash": "7fa540503bbc7db4b6166fce9be38f77",
+    "semantic_hash": "7fa540503bbc7db4b6166fce9be38f77"
+  },
+  ".claude/skills/architecture-review/references/4-conflicts.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710368,
+    "ast_hash": "69f1b6a2d4c56625d970d7f93b90a108",
+    "semantic_hash": "69f1b6a2d4c56625d970d7f93b90a108"
+  },
+  ".claude/skills/architecture-review/references/5-engine.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710377,
+    "ast_hash": "3c88dcb0442271e5cf50bca0689423ab",
+    "semantic_hash": "3c88dcb0442271e5cf50bca0689423ab"
+  },
+  ".claude/skills/architecture-review/references/6-document-coverage.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710387,
+    "ast_hash": "6742c6906ad590dcd2d6152ba2bc0fc5",
+    "semantic_hash": "6742c6906ad590dcd2d6152ba2bc0fc5"
+  },
+  ".claude/skills/architecture-review/references/7-report.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710394,
+    "ast_hash": "5ddb754a141e46cd44aecf6286549b21",
+    "semantic_hash": "5ddb754a141e46cd44aecf6286549b21"
+  },
+  ".claude/skills/architecture-review/references/8-write.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710403,
+    "ast_hash": "74d318e9246845ca92f3a0baa07d4465",
+    "semantic_hash": "74d318e9246845ca92f3a0baa07d4465"
+  },
+  ".claude/skills/architecture-review/references/9-handoff.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.371041,
+    "ast_hash": "693c160ee809bb58ded24611aa856470",
+    "semantic_hash": "693c160ee809bb58ded24611aa856470"
+  },
+  ".claude/skills/architecture-review/references/lens-engine.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710418,
+    "ast_hash": "bf552d966d62848d39248569129042af",
+    "semantic_hash": "bf552d966d62848d39248569129042af"
+  },
+  ".claude/skills/art-bible/SKILL.md": {
+    "mtime": 1797143010.1951802,
+    "seen": 1797198894.3710427,
+    "ast_hash": "b58449c8041d34bcaadfa7267605af1d",
+    "semantic_hash": "b58449c8041d34bcaadfa7267605af1d"
+  },
+  ".claude/skills/art-bible/references/lens-art-director.md": {
+    "mtime": 1797143010.1959717,
+    "seen": 1797198894.3710437,
+    "ast_hash": "b407f2f5990eb774936476e4757af069",
+    "semantic_hash": "b407f2f5990eb774936476e4757af069"
+  },
+  ".claude/skills/art-bible/references/lens-technical-artist.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.3710444,
+    "ast_hash": "0c10d62deec0fba86422129bc711968f",
+    "semantic_hash": "0c10d62deec0fba86422129bc711968f"
+  },
+  ".claude/skills/art-bible/references/lens-ux-designer.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.3710454,
+    "ast_hash": "e592c1ba70be5238989d19b928bd46d4",
+    "semantic_hash": "e592c1ba70be5238989d19b928bd46d4"
+  },
+  ".claude/skills/asset-audit/SKILL.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.371046,
+    "ast_hash": "9c92bdacd205e321df312acb70762b68",
+    "semantic_hash": "9c92bdacd205e321df312acb70762b68"
+  },
+  ".claude/skills/asset-spec/SKILL.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.371047,
+    "ast_hash": "25a726d781845800b47f42901d51a29a",
+    "semantic_hash": "25a726d781845800b47f42901d51a29a"
+  },
+  ".claude/skills/balance-check/SKILL.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.3710477,
+    "ast_hash": "90d41cdf44f60e13a8a6d214e6f9efb2",
+    "semantic_hash": "90d41cdf44f60e13a8a6d214e6f9efb2"
+  },
+  ".claude/skills/brainstorm/SKILL.md": {
+    "mtime": 1797143010.1960235,
+    "seen": 1797198894.3710487,
+    "ast_hash": "9269e9490ddf31d5e34b6770fa974b6f",
+    "semantic_hash": "9269e9490ddf31d5e34b6770fa974b6f"
+  },
+  ".claude/skills/brainstorm/references/full-concept.md": {
+    "mtime": 1797143010.1963913,
+    "seen": 1797198894.3710494,
+    "ast_hash": "14d9d5c312e2371bce1d6ff78a1eaabe",
+    "semantic_hash": "14d9d5c312e2371bce1d6ff78a1eaabe"
+  },
+  ".claude/skills/bug-report/SKILL.md": {
+    "mtime": 1797143010.1963913,
+    "seen": 1797198894.3710504,
+    "ast_hash": "d9b81a13e02e59ae6a0dbd0f3ef23811",
+    "semantic_hash": "d9b81a13e02e59ae6a0dbd0f3ef23811"
+  },
+  ".claude/skills/bug-triage/SKILL.md": {
+    "mtime": 1797143010.1963913,
+    "seen": 1797198894.3710513,
+    "ast_hash": "bfd16940085cb824ebcda9fe82404f12",
+    "semantic_hash": "bfd16940085cb824ebcda9fe82404f12"
+  },
+  ".claude/skills/changelog/SKILL.md": {
+    "mtime": 1797143010.1963913,
+    "seen": 1797198894.371052,
+    "ast_hash": "9a6e1721be9865a8e03fdb88f546e7f0",
+    "semantic_hash": "9a6e1721be9865a8e03fdb88f546e7f0"
+  },
+  ".claude/skills/code-review/SKILL.md": {
+    "mtime": 1797143010.1963913,
+    "seen": 1797198894.3710527,
+    "ast_hash": "561137bb495c18652ad6ea8a2eec7522",
+    "semantic_hash": "561137bb495c18652ad6ea8a2eec7522"
+  },
+  ".claude/skills/code-review/references/lens-engine.md": {
+    "mtime": 1797143010.1968145,
+    "seen": 1797198894.3710535,
+    "ast_hash": "230df4575379ccac5bc40725c4de5459",
+    "semantic_hash": "230df4575379ccac5bc40725c4de5459"
+  },
+  ".claude/skills/consistency-check/SKILL.md": {
+    "mtime": 1797143010.1968145,
+    "seen": 1797198894.3710546,
+    "ast_hash": "20325b4af10dd683ecdf05c54e1d43de",
+    "semantic_hash": "20325b4af10dd683ecdf05c54e1d43de"
+  },
+  ".claude/skills/content-audit/SKILL.md": {
+    "mtime": 1797143010.1968145,
+    "seen": 1797198894.3710554,
+    "ast_hash": "3c0e20ca184fc38756e987b36955aed0",
+    "semantic_hash": "3c0e20ca184fc38756e987b36955aed0"
+  },
+  ".claude/skills/create-architecture/SKILL.md": {
+    "mtime": 1797143010.1968145,
+    "seen": 1797198894.371056,
+    "ast_hash": "5c89f5481adcea6e3dae8a92d4fa74ae",
+    "semantic_hash": "5c89f5481adcea6e3dae8a92d4fa74ae"
+  },
+  ".claude/skills/create-architecture/references/0-load-context.md": {
+    "mtime": 1797143010.1970997,
+    "seen": 1797198894.3710568,
+    "ast_hash": "91f19744a5d5448c3c61364bda89c5b7",
+    "semantic_hash": "91f19744a5d5448c3c61364bda89c5b7"
+  },
+  ".claude/skills/create-architecture/references/1-layers.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710577,
+    "ast_hash": "7103fc36efdff389ed1b9484f6f8653a",
+    "semantic_hash": "7103fc36efdff389ed1b9484f6f8653a"
+  },
+  ".claude/skills/create-architecture/references/2-module-ownership.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710587,
+    "ast_hash": "78306fa8f365b7db93805a5252c0792d",
+    "semantic_hash": "78306fa8f365b7db93805a5252c0792d"
+  },
+  ".claude/skills/create-architecture/references/3-data-flow.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710594,
+    "ast_hash": "39af69df90ff523b4fec85737de042c6",
+    "semantic_hash": "39af69df90ff523b4fec85737de042c6"
+  },
+  ".claude/skills/create-architecture/references/4-api-boundaries.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710601,
+    "ast_hash": "0eb6bbc7df8fe9e27d6601a27d000161",
+    "semantic_hash": "0eb6bbc7df8fe9e27d6601a27d000161"
+  },
+  ".claude/skills/create-architecture/references/5-adr-audit.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710613,
+    "ast_hash": "f3ca26273a0d536fa5de896f3b0a2625",
+    "semantic_hash": "f3ca26273a0d536fa5de896f3b0a2625"
+  },
+  ".claude/skills/create-architecture/references/6-missing-adrs.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710623,
+    "ast_hash": "770de5f09dfdb319fcd1a2a284977964",
+    "semantic_hash": "770de5f09dfdb319fcd1a2a284977964"
+  },
+  ".claude/skills/create-architecture/references/7-write.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710632,
+    "ast_hash": "0188202eb823baeb85616cf6384e7970",
+    "semantic_hash": "0188202eb823baeb85616cf6384e7970"
+  },
+  ".claude/skills/create-architecture/references/8-handoff.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710644,
+    "ast_hash": "d0b1da412b86160222216464bae8c237",
+    "semantic_hash": "d0b1da412b86160222216464bae8c237"
+  },
+  ".claude/skills/create-control-manifest/SKILL.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710651,
+    "ast_hash": "545b555af7f061299791149dd501c4d9",
+    "semantic_hash": "545b555af7f061299791149dd501c4d9"
+  },
+  ".claude/skills/create-epics/CONTRACT.md": {
+    "mtime": 1797143010.1971648,
+    "seen": 1797198894.3710659,
+    "ast_hash": "a0e7c89a83c403ddf1eed785812ea9fe",
+    "semantic_hash": "a0e7c89a83c403ddf1eed785812ea9fe"
+  },
+  ".claude/skills/create-epics/SKILL.md": {
+    "mtime": 1797143010.197438,
+    "seen": 1797198894.3710666,
+    "ast_hash": "f88f516f66dadbcdfbc0ec774b6668e9",
+    "semantic_hash": "f88f516f66dadbcdfbc0ec774b6668e9"
+  },
+  ".claude/skills/create-epics/references/pr-epic-gate.md": {
+    "mtime": 1797143010.197438,
+    "seen": 1797198894.3710673,
+    "ast_hash": "230f97bb2f505c4fd66aee1b6c69052c",
+    "semantic_hash": "230f97bb2f505c4fd66aee1b6c69052c"
+  },
+  ".claude/skills/create-stories/CONTRACT.md": {
+    "mtime": 1797143010.197438,
+    "seen": 1797198894.3710685,
+    "ast_hash": "de7ff26748f1a460596a1f715fa7783e",
+    "semantic_hash": "de7ff26748f1a460596a1f715fa7783e"
+  },
+  ".claude/skills/create-stories/SKILL.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.371069,
+    "ast_hash": "7ea84dfd7ef545ba3a7d99a45778e96b",
+    "semantic_hash": "7ea84dfd7ef545ba3a7d99a45778e96b"
+  },
+  ".claude/skills/create-stories/references/qa-lead-gate.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.37107,
+    "ast_hash": "e048443b7464b3bb2a0d3aebfbfdaa7b",
+    "semantic_hash": "e048443b7464b3bb2a0d3aebfbfdaa7b"
+  },
+  ".claude/skills/cut/SKILL.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.3710706,
+    "ast_hash": "6a2c93354bfa1cc2a45af31c7d970a02",
+    "semantic_hash": "6a2c93354bfa1cc2a45af31c7d970a02"
+  },
+  ".claude/skills/day-one-patch/SKILL.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.3710716,
+    "ast_hash": "1b8f56230cbed6bb35f671d94645bc7f",
+    "semantic_hash": "1b8f56230cbed6bb35f671d94645bc7f"
+  },
+  ".claude/skills/design-review/SKILL.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.3710723,
+    "ast_hash": "b713cdcd90f96df37814c0c2b6449a16",
+    "semantic_hash": "b713cdcd90f96df37814c0c2b6449a16"
+  },
+  ".claude/skills/design-system/SKILL.md": {
+    "mtime": 1797143010.1976252,
+    "seen": 1797198894.371073,
+    "ast_hash": "8dfcc12f273a542ad3bba18fd6291f04",
+    "semantic_hash": "8dfcc12f273a542ad3bba18fd6291f04"
+  },
+  ".claude/skills/design-system/references/1-parse-arguments.md": {
+    "mtime": 1797143010.19832,
+    "seen": 1797198894.371074,
+    "ast_hash": "5e2b61f898d246b0ee7bbe4ff2be2776",
+    "semantic_hash": "5e2b61f898d246b0ee7bbe4ff2be2776"
+  },
+  ".claude/skills/design-system/references/2-gather-context.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.371075,
+    "ast_hash": "7cdd8a7d6c9014bd974686b6a20913a8",
+    "semantic_hash": "7cdd8a7d6c9014bd974686b6a20913a8"
+  },
+  ".claude/skills/design-system/references/3-file-skeleton.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710756,
+    "ast_hash": "0e87f6ed713ef69d324eb001b8c483a6",
+    "semantic_hash": "0e87f6ed713ef69d324eb001b8c483a6"
+  },
+  ".claude/skills/design-system/references/4-section-design.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710768,
+    "ast_hash": "f3d1fef2fd75baf9ba599f77731cb5ce",
+    "semantic_hash": "f3d1fef2fd75baf9ba599f77731cb5ce"
+  },
+  ".claude/skills/design-system/references/5-post-design.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710775,
+    "ast_hash": "8d91e2e6ac50004f0a29894109f5e5fb",
+    "semantic_hash": "8d91e2e6ac50004f0a29894109f5e5fb"
+  },
+  ".claude/skills/design-system/references/lens-creative-director.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710785,
+    "ast_hash": "945a1c36b65fca14a6c713a2276e708f",
+    "semantic_hash": "945a1c36b65fca14a6c713a2276e708f"
+  },
+  ".claude/skills/design-system/references/lens-qa-lead.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710794,
+    "ast_hash": "9e7fff39b43c23afafa806c4cd61da76",
+    "semantic_hash": "9e7fff39b43c23afafa806c4cd61da76"
+  },
+  ".claude/skills/design-system/references/lens-specialists.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710802,
+    "ast_hash": "7ca1dad5727db37d9813c1ee26ab8e16",
+    "semantic_hash": "7ca1dad5727db37d9813c1ee26ab8e16"
+  },
+  ".claude/skills/design-system/references/lens-systems-designer.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710809,
+    "ast_hash": "45c23463ff269476f86a3ef7bd85444a",
+    "semantic_hash": "45c23463ff269476f86a3ef7bd85444a"
+  },
+  ".claude/skills/dev-story/CONTRACT.md": {
+    "mtime": 1797143010.1983697,
+    "seen": 1797198894.3710818,
+    "ast_hash": "b9464afdb33b7499e627e9fdfcd2abd4",
+    "semantic_hash": "b9464afdb33b7499e627e9fdfcd2abd4"
+  },
+  ".claude/skills/dev-story/SKILL.md": {
+    "mtime": 1797143010.1988819,
+    "seen": 1797198894.3710825,
+    "ast_hash": "9dc209be997deab792f206da2899c3ac",
+    "semantic_hash": "9dc209be997deab792f206da2899c3ac"
+  },
+  ".claude/skills/dev-story/references/engine-checks.md": {
+    "mtime": 1797143010.1988819,
+    "seen": 1797198894.3710833,
+    "ast_hash": "6327b0ea528259fecb1f19ff7bd56251",
+    "semantic_hash": "6327b0ea528259fecb1f19ff7bd56251"
+  },
+  ".claude/skills/dev-story/references/version-mismatch.md": {
+    "mtime": 1797143010.19903,
+    "seen": 1797198894.3710842,
+    "ast_hash": "4699089196135ea74f52879212a38a0d",
+    "semantic_hash": "4699089196135ea74f52879212a38a0d"
+  },
+  ".claude/skills/estimate/SKILL.md": {
+    "mtime": 1797143010.19903,
+    "seen": 1797198894.3710852,
+    "ast_hash": "1438ca73bf96c83bde4220455d1c24ac",
+    "semantic_hash": "1438ca73bf96c83bde4220455d1c24ac"
+  },
+  ".claude/skills/gate-check/CONTRACT.md": {
+    "mtime": 1797143010.19903,
+    "seen": 1797198894.3710861,
+    "ast_hash": "334f80f00f32c9b5ed78234142e2961f",
+    "semantic_hash": "334f80f00f32c9b5ed78234142e2961f"
+  },
+  ".claude/skills/gate-check/SKILL.md": {
+    "mtime": 1797143010.1991923,
+    "seen": 1797198894.3710868,
+    "ast_hash": "f72dba2e064a5f9182030fbef0934146",
+    "semantic_hash": "f72dba2e064a5f9182030fbef0934146"
+  },
+  ".claude/skills/gate-check/references/2b-workflow-tier.md": {
+    "mtime": 1797143010.1991923,
+    "seen": 1797198894.3710876,
+    "ast_hash": "c5b9ec6f73b1c52f66cb52b37e3fed0e",
+    "semantic_hash": "c5b9ec6f73b1c52f66cb52b37e3fed0e"
+  },
+  ".claude/skills/gate-check/references/3-run-gate-check.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710887,
+    "ast_hash": "3f4859a1911893c6b5478b49d95c8551",
+    "semantic_hash": "3f4859a1911893c6b5478b49d95c8551"
+  },
+  ".claude/skills/gate-check/references/4-assessment.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710897,
+    "ast_hash": "eed431afb1b49c56b1a53a1b1d7fe7b1",
+    "semantic_hash": "eed431afb1b49c56b1a53a1b1d7fe7b1"
+  },
+  ".claude/skills/gate-check/references/5-verdict.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710904,
+    "ast_hash": "2faa0061dbb376125a9cd00ee1d27104",
+    "semantic_hash": "2faa0061dbb376125a9cd00ee1d27104"
+  },
+  ".claude/skills/gate-check/references/6-update-stage.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710914,
+    "ast_hash": "96f25b5d4700dd6552003f5801f2e026",
+    "semantic_hash": "96f25b5d4700dd6552003f5801f2e026"
+  },
+  ".claude/skills/gate-check/references/7-next-steps.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710923,
+    "ast_hash": "da780d291d45bd6d3f1c8b1cfeed3193",
+    "semantic_hash": "da780d291d45bd6d3f1c8b1cfeed3193"
+  },
+  ".claude/skills/gate-check/references/gate-polish.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371093,
+    "ast_hash": "f63fe5d272833e387bfac0fae7268b11",
+    "semantic_hash": "f63fe5d272833e387bfac0fae7268b11"
+  },
+  ".claude/skills/gate-check/references/gate-pre-production.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710938,
+    "ast_hash": "3a15a0b98a20d49fa68ea5f28a440e19",
+    "semantic_hash": "3a15a0b98a20d49fa68ea5f28a440e19"
+  },
+  ".claude/skills/gate-check/references/gate-production.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371095,
+    "ast_hash": "434edd8b89461340d615d5f3874824c5",
+    "semantic_hash": "434edd8b89461340d615d5f3874824c5"
+  },
+  ".claude/skills/gate-check/references/gate-release.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710961,
+    "ast_hash": "7b43df6ce236711119f701130994499e",
+    "semantic_hash": "7b43df6ce236711119f701130994499e"
+  },
+  ".claude/skills/gate-check/references/gate-systems-design.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371097,
+    "ast_hash": "60878a5235e6c357c7e680d0cc761094",
+    "semantic_hash": "60878a5235e6c357c7e680d0cc761094"
+  },
+  ".claude/skills/gate-check/references/gate-technical-setup.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710978,
+    "ast_hash": "ae714e681c1f962d11ec1ced0abc8f74",
+    "semantic_hash": "ae714e681c1f962d11ec1ced0abc8f74"
+  },
+  ".claude/skills/help/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3710985,
+    "ast_hash": "31b6377657694636fe3f3671688b2489",
+    "semantic_hash": "31b6377657694636fe3f3671688b2489"
+  },
+  ".claude/skills/hotfix/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711,
+    "ast_hash": "3c2964d4156c15a80622912f09d39802",
+    "semantic_hash": "3c2964d4156c15a80622912f09d39802"
+  },
+  ".claude/skills/launch-checklist/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711007,
+    "ast_hash": "90b316c5dba43a340453d20b7daad5ad",
+    "semantic_hash": "90b316c5dba43a340453d20b7daad5ad"
+  },
+  ".claude/skills/localize/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711014,
+    "ast_hash": "188508b90701d8663874330239e22421",
+    "semantic_hash": "188508b90701d8663874330239e22421"
+  },
+  ".claude/skills/map-systems/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371102,
+    "ast_hash": "9fc629726a96c416770613bee8297f5d",
+    "semantic_hash": "9fc629726a96c416770613bee8297f5d"
+  },
+  ".claude/skills/milestone-review/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711033,
+    "ast_hash": "26c8296d59bb6ddc3cc481943f7ce5cf",
+    "semantic_hash": "26c8296d59bb6ddc3cc481943f7ce5cf"
+  },
+  ".claude/skills/next-step/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371104,
+    "ast_hash": "cf9931cd8426a486187ebe621950733c",
+    "semantic_hash": "cf9931cd8426a486187ebe621950733c"
+  },
+  ".claude/skills/onboard/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711047,
+    "ast_hash": "d2ce28ff885e0f16cad934eddad2937d",
+    "semantic_hash": "d2ce28ff885e0f16cad934eddad2937d"
+  },
+  ".claude/skills/patch-notes/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711054,
+    "ast_hash": "9e30b7cd62920228cc46d2775b5a566e",
+    "semantic_hash": "9e30b7cd62920228cc46d2775b5a566e"
+  },
+  ".claude/skills/perf-profile/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711064,
+    "ast_hash": "964b03b50bca14a4a0c0b8fbd8a2803f",
+    "semantic_hash": "964b03b50bca14a4a0c0b8fbd8a2803f"
+  },
+  ".claude/skills/playtest-report/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.371107,
+    "ast_hash": "4123501415848d7e657f1d81857e8d7b",
+    "semantic_hash": "4123501415848d7e657f1d81857e8d7b"
+  },
+  ".claude/skills/project-settings/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711078,
+    "ast_hash": "49c51fa061eb2ef8476bab23ec789734",
+    "semantic_hash": "49c51fa061eb2ef8476bab23ec789734"
+  },
+  ".claude/skills/project-stage-detect/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711085,
+    "ast_hash": "99911d56b2a51be1db997a31ee134b48",
+    "semantic_hash": "99911d56b2a51be1db997a31ee134b48"
+  },
+  ".claude/skills/propagate-design-change/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711097,
+    "ast_hash": "e7fa53afb14f7b96beb0343aac00b6d4",
+    "semantic_hash": "e7fa53afb14f7b96beb0343aac00b6d4"
+  },
+  ".claude/skills/prototype/SKILL.md": {
+    "mtime": 1797143010.1992927,
+    "seen": 1797198894.3711104,
+    "ast_hash": "b5ce1698ec65dfd9d00ae45b729b6512",
+    "semantic_hash": "b5ce1698ec65dfd9d00ae45b729b6512"
+  },
+  ".claude/skills/prototype/references/1-question.md": {
+    "mtime": 1797143010.2010026,
+    "seen": 1797198894.3711114,
+    "ast_hash": "c0f08e26004269bfc25891d668a4d639",
+    "semantic_hash": "c0f08e26004269bfc25891d668a4d639"
+  },
+  ".claude/skills/prototype/references/2-load-context.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371112,
+    "ast_hash": "c7330abcabbc2a006e5d4c4edf31f44c",
+    "semantic_hash": "c7330abcabbc2a006e5d4c4edf31f44c"
+  },
+  ".claude/skills/prototype/references/3-choose-path.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371113,
+    "ast_hash": "fb920a19462aed69cb75938e329bc82f",
+    "semantic_hash": "fb920a19462aed69cb75938e329bc82f"
+  },
+  ".claude/skills/prototype/references/4-plan.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711138,
+    "ast_hash": "48065678aafe271fba1ea6a72435620a",
+    "semantic_hash": "48065678aafe271fba1ea6a72435620a"
+  },
+  ".claude/skills/prototype/references/5-implement.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711147,
+    "ast_hash": "acb48d1b66c85468684f99a513c4043e",
+    "semantic_hash": "acb48d1b66c85468684f99a513c4043e"
+  },
+  ".claude/skills/prototype/references/6-debrief.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711154,
+    "ast_hash": "04e9115fd3430ecaac8f8f25f34a2655",
+    "semantic_hash": "04e9115fd3430ecaac8f8f25f34a2655"
+  },
+  ".claude/skills/prototype/references/7-report.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711166,
+    "ast_hash": "0533ba51954d4c32646944905a727277",
+    "semantic_hash": "0533ba51954d4c32646944905a727277"
+  },
+  ".claude/skills/prototype/references/8-cd-review.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711174,
+    "ast_hash": "9af301150858ff4128b1aec266496e65",
+    "semantic_hash": "9af301150858ff4128b1aec266496e65"
+  },
+  ".claude/skills/prototype/references/9-summary.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711183,
+    "ast_hash": "ccbefa375b221ed921e5d5b761de82c7",
+    "semantic_hash": "ccbefa375b221ed921e5d5b761de82c7"
+  },
+  ".claude/skills/prototype/references/one-shot-0-door.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371119,
+    "ast_hash": "2cf7accc1d58f740654ab55bd1f5accb",
+    "semantic_hash": "2cf7accc1d58f740654ab55bd1f5accb"
+  },
+  ".claude/skills/prototype/references/one-shot-1-card.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711202,
+    "ast_hash": "ae282ad349cecbbce6911dff2b92f62b",
+    "semantic_hash": "ae282ad349cecbbce6911dff2b92f62b"
+  },
+  ".claude/skills/prototype/references/one-shot-2-build.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371121,
+    "ast_hash": "868cf8a886da3e2281cc02251f5de1e2",
+    "semantic_hash": "868cf8a886da3e2281cc02251f5de1e2"
+  },
+  ".claude/skills/prototype/references/one-shot-2c-self-check.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371122,
+    "ast_hash": "363d2af7317068356fd7a02e3d0bf551",
+    "semantic_hash": "363d2af7317068356fd7a02e3d0bf551"
+  },
+  ".claude/skills/prototype/references/one-shot-3-handover.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711226,
+    "ast_hash": "6e4c31d8063ea8f8ac164ba53aad1ab6",
+    "semantic_hash": "6e4c31d8063ea8f8ac164ba53aad1ab6"
+  },
+  ".claude/skills/prototype/references/one-shot-4-change.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711238,
+    "ast_hash": "a91e6b63dcabe7be09bdfe08835e598a",
+    "semantic_hash": "a91e6b63dcabe7be09bdfe08835e598a"
+  },
+  ".claude/skills/prototype/references/one-shot-5-grow.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711245,
+    "ast_hash": "f592a8e62984209b347e00429e9eebf0",
+    "semantic_hash": "f592a8e62984209b347e00429e9eebf0"
+  },
+  ".claude/skills/prototype/references/one-shot-files.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711252,
+    "ast_hash": "878e1e5c300ee25120d4c6542c01eeb5",
+    "semantic_hash": "878e1e5c300ee25120d4c6542c01eeb5"
+  },
+  ".claude/skills/prototype/references/spike-mode.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371126,
+    "ast_hash": "a7c4dbb94735e65e22062c698967289e",
+    "semantic_hash": "a7c4dbb94735e65e22062c698967289e"
+  },
+  ".claude/skills/qa-plan/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371127,
+    "ast_hash": "cd1f5d197fb3ed0c6e030cbfeed3c66a",
+    "semantic_hash": "cd1f5d197fb3ed0c6e030cbfeed3c66a"
+  },
+  ".claude/skills/quick-design/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711276,
+    "ast_hash": "cb10b560e8cba6ea3c310d30130849e8",
+    "semantic_hash": "cb10b560e8cba6ea3c310d30130849e8"
+  },
+  ".claude/skills/regression-suite/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711283,
+    "ast_hash": "9a4a09a4dc5d809c2b69aad64f4da4c1",
+    "semantic_hash": "9a4a09a4dc5d809c2b69aad64f4da4c1"
+  },
+  ".claude/skills/release-checklist/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.371129,
+    "ast_hash": "c3ea94973184f05ba0fce781b26e8a63",
+    "semantic_hash": "c3ea94973184f05ba0fce781b26e8a63"
+  },
+  ".claude/skills/retrospective/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711298,
+    "ast_hash": "8fa87f9d16b2ae96f07a6cb53cd764f6",
+    "semantic_hash": "8fa87f9d16b2ae96f07a6cb53cd764f6"
+  },
+  ".claude/skills/reverse-document/SKILL.md": {
+    "mtime": 1797143010.201036,
+    "seen": 1797198894.3711307,
+    "ast_hash": "8522cef78a2148883f512108b80f5b1c",
+    "semantic_hash": "8522cef78a2148883f512108b80f5b1c"
+  },
+  ".claude/skills/reverse-document/references/from-a-game.md": {
+    "mtime": 1797143010.202422,
+    "seen": 1797198894.3711314,
+    "ast_hash": "364ec233e20a52a987bc6ebf2fd56f09",
+    "semantic_hash": "364ec233e20a52a987bc6ebf2fd56f09"
+  },
+  ".claude/skills/review-all-gdds/SKILL.md": {
+    "mtime": 1797143010.202422,
+    "seen": 1797198894.3711324,
+    "ast_hash": "cfd4dd73d42de58f1b599ce6983ae570",
+    "semantic_hash": "cfd4dd73d42de58f1b599ce6983ae570"
+  },
+  ".claude/skills/review-all-gdds/references/1-load.md": {
+    "mtime": 1797143010.2025387,
+    "seen": 1797198894.371133,
+    "ast_hash": "b78ae3502246c11f4346ebbc441a04c4",
+    "semantic_hash": "b78ae3502246c11f4346ebbc441a04c4"
+  },
+  ".claude/skills/review-all-gdds/references/2-consistency.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.371134,
+    "ast_hash": "dc3caf88c80b9a738380a941910c0d5b",
+    "semantic_hash": "dc3caf88c80b9a738380a941910c0d5b"
+  },
+  ".claude/skills/review-all-gdds/references/3-design-holism.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711348,
+    "ast_hash": "2c5aa9afbe7c0b0116503ce85c9996e8",
+    "semantic_hash": "2c5aa9afbe7c0b0116503ce85c9996e8"
+  },
+  ".claude/skills/review-all-gdds/references/4-scenarios.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711357,
+    "ast_hash": "fbce07e33383c1f7fa7441d3ab83abe8",
+    "semantic_hash": "fbce07e33383c1f7fa7441d3ab83abe8"
+  },
+  ".claude/skills/review-all-gdds/references/5-report.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711364,
+    "ast_hash": "5f25f56133d33fc5d07d07a849b03626",
+    "semantic_hash": "5f25f56133d33fc5d07d07a849b03626"
+  },
+  ".claude/skills/review-all-gdds/references/6-write.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711374,
+    "ast_hash": "b76425b7dbfcc19e3afe782e59692f61",
+    "semantic_hash": "b76425b7dbfcc19e3afe782e59692f61"
+  },
+  ".claude/skills/review-all-gdds/references/7-handoff.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.371138,
+    "ast_hash": "7bb7768bd082d190927123d60373199a",
+    "semantic_hash": "7bb7768bd082d190927123d60373199a"
+  },
+  ".claude/skills/scope-check/SKILL.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711388,
+    "ast_hash": "e98f00d5f3ed7b01a71b69d761b276ba",
+    "semantic_hash": "e98f00d5f3ed7b01a71b69d761b276ba"
+  },
+  ".claude/skills/security-audit/SKILL.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711398,
+    "ast_hash": "0dc8eaca33b701fbadc1f512ee0654be",
+    "semantic_hash": "0dc8eaca33b701fbadc1f512ee0654be"
+  },
+  ".claude/skills/settings/SKILL.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711407,
+    "ast_hash": "c19006841d75d5b6fa6fe929725ecc13",
+    "semantic_hash": "c19006841d75d5b6fa6fe929725ecc13"
+  },
+  ".claude/skills/setup-engine/SKILL.md": {
+    "mtime": 1797143010.2025805,
+    "seen": 1797198894.3711414,
+    "ast_hash": "527a43066b55b562ec3796d936429223",
+    "semantic_hash": "527a43066b55b562ec3796d936429223"
+  },
+  ".claude/skills/setup-engine/references/11-upgrade.md": {
+    "mtime": 1797143010.2030487,
+    "seen": 1797198894.3711421,
+    "ast_hash": "c91edf4336040480de2ccb890a5268d0",
+    "semantic_hash": "c91edf4336040480de2ccb890a5268d0"
+  },
+  ".claude/skills/setup-engine/references/12-output-summary.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711429,
+    "ast_hash": "db4738270c3d84314abdb2a9a83ee6e3",
+    "semantic_hash": "db4738270c3d84314abdb2a9a83ee6e3"
+  },
+  ".claude/skills/setup-engine/references/2-guided-mode.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711436,
+    "ast_hash": "11ae76facf807c0f5157a9b429e2df89",
+    "semantic_hash": "11ae76facf807c0f5157a9b429e2df89"
+  },
+  ".claude/skills/setup-engine/references/3-version.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711448,
+    "ast_hash": "7946385461c30a192841ca9e332a2451",
+    "semantic_hash": "7946385461c30a192841ca9e332a2451"
+  },
+  ".claude/skills/setup-engine/references/4-claude-md-stack.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711455,
+    "ast_hash": "e8d75a9d382b4e1d09875fbd3b680ccc",
+    "semantic_hash": "e8d75a9d382b4e1d09875fbd3b680ccc"
+  },
+  ".claude/skills/setup-engine/references/5-technical-preferences.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711462,
+    "ast_hash": "d5392c6232fe9af442df28e13472abee",
+    "semantic_hash": "d5392c6232fe9af442df28e13472abee"
+  },
+  ".claude/skills/setup-engine/references/5.5-project-yaml.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711472,
+    "ast_hash": "b8eabe64049afd10e9ed776ba08ecf4b",
+    "semantic_hash": "b8eabe64049afd10e9ed776ba08ecf4b"
+  },
+  ".claude/skills/setup-engine/references/6-knowledge-gap.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.371148,
+    "ast_hash": "ddea5e4dbec7d90856f6668621289a86",
+    "semantic_hash": "ddea5e4dbec7d90856f6668621289a86"
+  },
+  ".claude/skills/setup-engine/references/7-reference-docs.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711488,
+    "ast_hash": "351d401ba359845b04459ac77ab75dbd",
+    "semantic_hash": "351d401ba359845b04459ac77ab75dbd"
+  },
+  ".claude/skills/setup-engine/references/7.5-scaffold.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711498,
+    "ast_hash": "9c0efdbc9df2042a89bdd71e8d02c131",
+    "semantic_hash": "9c0efdbc9df2042a89bdd71e8d02c131"
+  },
+  ".claude/skills/setup-engine/references/8-verify.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711505,
+    "ast_hash": "e0aa559856cd45046f54a4ed791b8077",
+    "semantic_hash": "e0aa559856cd45046f54a4ed791b8077"
+  },
+  ".claude/skills/setup-engine/references/godot-language-config.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711514,
+    "ast_hash": "c906047b219d8946e89055f04c6298d3",
+    "semantic_hash": "c906047b219d8946e89055f04c6298d3"
+  },
+  ".claude/skills/setup-engine/references/web.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711522,
+    "ast_hash": "4baa4d0df3ce4804db2579265a6799ba",
+    "semantic_hash": "4baa4d0df3ce4804db2579265a6799ba"
+  },
+  ".claude/skills/skill-improve/SKILL.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.371153,
+    "ast_hash": "c9bbe67e176662b4ab473986d34d1268",
+    "semantic_hash": "c9bbe67e176662b4ab473986d34d1268"
+  },
+  ".claude/skills/skill-test/SKILL.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711538,
+    "ast_hash": "a9c19a635fbb810b454596ceff4f4bfc",
+    "semantic_hash": "a9c19a635fbb810b454596ceff4f4bfc"
+  },
+  ".claude/skills/smoke-check/SKILL.md": {
+    "mtime": 1797143010.2030845,
+    "seen": 1797198894.3711548,
+    "ast_hash": "ba1b7618f8c5a163bdd8578a8106553e",
+    "semantic_hash": "ba1b7618f8c5a163bdd8578a8106553e"
+  },
+  ".claude/skills/smoke-check/references/1-detect-setup.md": {
+    "mtime": 1797143010.2039793,
+    "seen": 1797198894.3711555,
+    "ast_hash": "ddd245644349e9ff417de1327428122d",
+    "semantic_hash": "ddd245644349e9ff417de1327428122d"
+  },
+  ".claude/skills/smoke-check/references/2-run-tests.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711565,
+    "ast_hash": "98b454a17f80a93b67c1927283b2854d",
+    "semantic_hash": "98b454a17f80a93b67c1927283b2854d"
+  },
+  ".claude/skills/smoke-check/references/3-coverage.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711572,
+    "ast_hash": "4a9184d96c4397f1a3bd22a6aaf8c1e4",
+    "semantic_hash": "4a9184d96c4397f1a3bd22a6aaf8c1e4"
+  },
+  ".claude/skills/smoke-check/references/4-manual-checks.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711581,
+    "ast_hash": "9f6c4de8e0b8fb4e03d497193e17e0b2",
+    "semantic_hash": "9f6c4de8e0b8fb4e03d497193e17e0b2"
+  },
+  ".claude/skills/smoke-check/references/5-report.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.371159,
+    "ast_hash": "0508a821eca6a365ca2d5a1ddb19fece",
+    "semantic_hash": "0508a821eca6a365ca2d5a1ddb19fece"
+  },
+  ".claude/skills/smoke-check/references/6-write-gate.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711598,
+    "ast_hash": "c0fce8f1cf18e1cc868c1577016618c0",
+    "semantic_hash": "c0fce8f1cf18e1cc868c1577016618c0"
+  },
+  ".claude/skills/soak-test/SKILL.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711605,
+    "ast_hash": "35e4f152ca340fcb4e20dce38f437053",
+    "semantic_hash": "35e4f152ca340fcb4e20dce38f437053"
+  },
+  ".claude/skills/sprint-plan/SKILL.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711615,
+    "ast_hash": "5cc664eafc86081bb335123cb1850691",
+    "semantic_hash": "5cc664eafc86081bb335123cb1850691"
+  },
+  ".claude/skills/sprint-status/SKILL.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711627,
+    "ast_hash": "23dd8b1107d39741da7c466b6865160c",
+    "semantic_hash": "23dd8b1107d39741da7c466b6865160c"
+  },
+  ".claude/skills/start/SKILL.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711634,
+    "ast_hash": "b5d43d11aa7e82c320ba8631ef8776b0",
+    "semantic_hash": "b5d43d11aa7e82c320ba8631ef8776b0"
+  },
+  ".claude/skills/story-done/CONTRACT.md": {
+    "mtime": 1797143010.20402,
+    "seen": 1797198894.3711643,
+    "ast_hash": "a3214ad430dfeca5df8b8881424c6ce0",
+    "semantic_hash": "a3214ad430dfeca5df8b8881424c6ce0"
+  },
+  ".claude/skills/story-done/SKILL.md": {
+    "mtime": 1797143010.20475,
+    "seen": 1797198894.3711653,
+    "ast_hash": "149968a7d1bbfc98e02edad0edb749a7",
+    "semantic_hash": "149968a7d1bbfc98e02edad0edb749a7"
+  },
+  ".claude/skills/story-done/references/review-gates.md": {
+    "mtime": 1797143010.20475,
+    "seen": 1797198894.3711662,
+    "ast_hash": "801213b62dc72492763be70f9ed854ac",
+    "semantic_hash": "801213b62dc72492763be70f9ed854ac"
+  },
+  ".claude/skills/story-done/references/sprint-next.md": {
+    "mtime": 1797143010.2049022,
+    "seen": 1797198894.371167,
+    "ast_hash": "c7d18379adc6b42ad7226bb3a9f75540",
+    "semantic_hash": "c7d18379adc6b42ad7226bb3a9f75540"
+  },
+  ".claude/skills/story-done/references/tech-debt-row.md": {
+    "mtime": 1797143010.2049022,
+    "seen": 1797198894.371168,
+    "ast_hash": "596913347ee5b9d0a655dea5cc97e3ce",
+    "semantic_hash": "596913347ee5b9d0a655dea5cc97e3ce"
+  },
+  ".claude/skills/story-readiness/CONTRACT.md": {
+    "mtime": 1797143010.2049022,
+    "seen": 1797198894.3711689,
+    "ast_hash": "8e981331a3b8dc4a15957a7823493ece",
+    "semantic_hash": "8e981331a3b8dc4a15957a7823493ece"
+  },
+  ".claude/skills/story-readiness/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711698,
+    "ast_hash": "d8e5bebb605503f74d1bdf0ac7571dc7",
+    "semantic_hash": "d8e5bebb605503f74d1bdf0ac7571dc7"
+  },
+  ".claude/skills/story-readiness/references/qa-lead-gate.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711708,
+    "ast_hash": "812ca31d8947ec40ccd67cf3067bda86",
+    "semantic_hash": "812ca31d8947ec40ccd67cf3067bda86"
+  },
+  ".claude/skills/team-audio/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711715,
+    "ast_hash": "e723a1dc2e13210daae004898e59d66c",
+    "semantic_hash": "e723a1dc2e13210daae004898e59d66c"
+  },
+  ".claude/skills/team-combat/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711727,
+    "ast_hash": "effb49076bb8e99ba05967d0d178e9a2",
+    "semantic_hash": "effb49076bb8e99ba05967d0d178e9a2"
+  },
+  ".claude/skills/team-level/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711736,
+    "ast_hash": "b64e55b7ccdd244f939b2899734668f3",
+    "semantic_hash": "b64e55b7ccdd244f939b2899734668f3"
+  },
+  ".claude/skills/team-live-ops/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711743,
+    "ast_hash": "9877b2323db992cd0b818f484beea42a",
+    "semantic_hash": "9877b2323db992cd0b818f484beea42a"
+  },
+  ".claude/skills/team-narrative/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711755,
+    "ast_hash": "d61956600a8ed9b0495068c15e0c05bb",
+    "semantic_hash": "d61956600a8ed9b0495068c15e0c05bb"
+  },
+  ".claude/skills/team-polish/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711762,
+    "ast_hash": "64c383ec76aae3b97803d4e199e57159",
+    "semantic_hash": "64c383ec76aae3b97803d4e199e57159"
+  },
+  ".claude/skills/team-qa/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.371177,
+    "ast_hash": "fc8322afd41acadc719b34bf35bea1a8",
+    "semantic_hash": "fc8322afd41acadc719b34bf35bea1a8"
+  },
+  ".claude/skills/team-release/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711777,
+    "ast_hash": "24b9d61cd8e5da51f06d526f6a745a3d",
+    "semantic_hash": "24b9d61cd8e5da51f06d526f6a745a3d"
+  },
+  ".claude/skills/team-ui/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711784,
+    "ast_hash": "e9ceefb05b974181a4b21ed6c6d7a014",
+    "semantic_hash": "e9ceefb05b974181a4b21ed6c6d7a014"
+  },
+  ".claude/skills/tech-debt/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711793,
+    "ast_hash": "7894f73a96b7fe63158bc76e5ae24e15",
+    "semantic_hash": "7894f73a96b7fe63158bc76e5ae24e15"
+  },
+  ".claude/skills/test-evidence-review/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711803,
+    "ast_hash": "36d2e2b203dd556572282611b5676694",
+    "semantic_hash": "36d2e2b203dd556572282611b5676694"
+  },
+  ".claude/skills/test-flakiness/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.371181,
+    "ast_hash": "6bd96c14c64aae376856d6adfe0fe63a",
+    "semantic_hash": "6bd96c14c64aae376856d6adfe0fe63a"
+  },
+  ".claude/skills/test-helpers/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711817,
+    "ast_hash": "7ff08ec444c3c6e387fa377e54998979",
+    "semantic_hash": "7ff08ec444c3c6e387fa377e54998979"
+  },
+  ".claude/skills/test-setup/SKILL.md": {
+    "mtime": 1797143010.2049887,
+    "seen": 1797198894.3711827,
+    "ast_hash": "36f9a3c1f4f1f2174025f5f2e9b7f509",
+    "semantic_hash": "36f9a3c1f4f1f2174025f5f2e9b7f509"
+  },
+  ".claude/skills/test-setup/references/1-detect.md": {
+    "mtime": 1797143010.2065568,
+    "seen": 1797198894.3711834,
+    "ast_hash": "4373adc2f4c63bfdf3a00c9058a57306",
+    "semantic_hash": "4373adc2f4c63bfdf3a00c9058a57306"
+  },
+  ".claude/skills/test-setup/references/2-plan.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.371184,
+    "ast_hash": "ae0bba1befa49e6d1acf362f5a146802",
+    "semantic_hash": "ae0bba1befa49e6d1acf362f5a146802"
+  },
+  ".claude/skills/test-setup/references/3-directories.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.3711848,
+    "ast_hash": "21ac0c51d8883794ba66e8d9b5b75d13",
+    "semantic_hash": "21ac0c51d8883794ba66e8d9b5b75d13"
+  },
+  ".claude/skills/test-setup/references/4-ci.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.3711858,
+    "ast_hash": "f1fa66f438e85390fe100edcaee754c8",
+    "semantic_hash": "f1fa66f438e85390fe100edcaee754c8"
+  },
+  ".claude/skills/test-setup/references/5-smoke-seed.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.3711865,
+    "ast_hash": "6819c9965eedb14c57f5626cc245606b",
+    "semantic_hash": "6819c9965eedb14c57f5626cc245606b"
+  },
+  ".claude/skills/test-setup/references/6-summary.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.3711872,
+    "ast_hash": "ecba7c49073e0a47a88d7cf04452022c",
+    "semantic_hash": "ecba7c49073e0a47a88d7cf04452022c"
+  },
+  ".claude/skills/ux-design/SKILL.md": {
+    "mtime": 1797143010.2065833,
+    "seen": 1797198894.3711882,
+    "ast_hash": "f799493cdaba968b74d0a2281f12cbff",
+    "semantic_hash": "f799493cdaba968b74d0a2281f12cbff"
+  },
+  ".claude/skills/ux-design/references/2-gather-context.md": {
+    "mtime": 1797143010.2068453,
+    "seen": 1797198894.3711889,
+    "ast_hash": "c6cc04f82895391dbd607422392a66ef",
+    "semantic_hash": "c6cc04f82895391dbd607422392a66ef"
+  },
+  ".claude/skills/ux-design/references/3-file-skeleton.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711898,
+    "ast_hash": "5cf138bdc7d3a3e333da22ef1218fa59",
+    "semantic_hash": "5cf138bdc7d3a3e333da22ef1218fa59"
+  },
+  ".claude/skills/ux-design/references/4-authoring.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711908,
+    "ast_hash": "4490da30a536a74713e5d2123d3e39a3",
+    "semantic_hash": "4490da30a536a74713e5d2123d3e39a3"
+  },
+  ".claude/skills/ux-design/references/5-crossref-handoff.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711915,
+    "ast_hash": "7e589cb5258e8d3b6558ccca5d37f424",
+    "semantic_hash": "7e589cb5258e8d3b6558ccca5d37f424"
+  },
+  ".claude/skills/ux-design/references/sections-hud.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711922,
+    "ast_hash": "180c4243f273cd6272a785b11b707d33",
+    "semantic_hash": "180c4243f273cd6272a785b11b707d33"
+  },
+  ".claude/skills/ux-design/references/sections-patterns.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711932,
+    "ast_hash": "9cccb9ac74910840c9ff339d06df8c88",
+    "semantic_hash": "9cccb9ac74910840c9ff339d06df8c88"
+  },
+  ".claude/skills/ux-design/references/sections-ux-spec.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.371194,
+    "ast_hash": "d5357ea2a91d629e3c95257ad734c6de",
+    "semantic_hash": "d5357ea2a91d629e3c95257ad734c6de"
+  },
+  ".claude/skills/ux-review/SKILL.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711946,
+    "ast_hash": "ddfb5c903d9b03ac75f3702443a6ee59",
+    "semantic_hash": "ddfb5c903d9b03ac75f3702443a6ee59"
+  },
+  ".claude/skills/vertical-slice/SKILL.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711953,
+    "ast_hash": "322465d3325891390d8c0b7885b2ead0",
+    "semantic_hash": "322465d3325891390d8c0b7885b2ead0"
+  },
+  ".claude/skills/write-changelog/SKILL.md": {
+    "mtime": 1797143010.2068975,
+    "seen": 1797198894.3711963,
+    "ast_hash": "1a6107c1ad98ec1851e8b0d96089bdec",
+    "semantic_hash": "1a6107c1ad98ec1851e8b0d96089bdec"
+  }
+}
