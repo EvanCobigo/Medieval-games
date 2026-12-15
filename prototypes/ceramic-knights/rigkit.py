@@ -84,6 +84,9 @@ def underlayer():
     return K.merge(*parts)
 
 
+extra_underlayers = None   # () -> [(node name, mesh, node extras)]: more underlayer nodes, see export_knight
+
+
 EXTRA_BONES = ['prop_sword', 'ik_foot_root', 'ik_foot_l', 'ik_foot_r', 'ik_hand_root', 'ik_hand_r', 'ik_hand_l',
                'ik_sword']
 
@@ -196,6 +199,10 @@ def export_knight(pieces, sword, path, animations=None, scene_extras=None):
     u = underlayer()
     mi = g.mesh('underlayer', u, joint='mesh', crease=50)
     g.node('underlayer', mesh=mi, skin=0, extras={'underlayer': True})
+    # body parts that show only once an armour piece is gone (the arm under a pauldron)
+    for nm, m, ex in (extra_underlayers() if extra_underlayers else []):
+        mi = g.mesh(nm, m, joint='mesh', crease=50)
+        g.node(nm, mesh=mi, skin=0, extras=dict({'underlayer': True}, **ex))
     # animations
     if animations:
         g.j['animations'] = []

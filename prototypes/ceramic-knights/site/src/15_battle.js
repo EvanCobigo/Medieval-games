@@ -97,7 +97,7 @@ class CrowdModel {
     const v = new T.Vector3(), nrm = new T.Vector3(), m3 = new T.Matrix3();
     const colorsFor = (name, under, mat) => {
       let key = CROWD_COLOR[name];
-      if (under && name !== 'leather') key = 'gamb';
+      if (under && name !== 'leather' && name !== 'bisque') key = 'gamb';
       if (key) return [new T.Color(HOUSES.aurel[key]), new T.Color(HOUSES.vesper[key])];
       if (name === 'edge') return [new T.Color(0xfbf9f4), new T.Color(0xfbf9f4)];
       const c = mat && mat.color ? mat.color.clone() : new T.Color(0.8, 0.8, 0.8);
@@ -111,7 +111,7 @@ class CrowdModel {
       const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
       const base = P.length / 3;
       const [ca, cb] = colorsFor(matName, under, mat);
-      const surf = CROWD_SURF[under && matName !== 'leather' ? 'gambeson' : matName] || [mat && mat.roughness != null ? mat.roughness : 0.6, mat && mat.metalness != null ? mat.metalness : 0];
+      const surf = CROWD_SURF[under && matName !== 'leather' && matName !== 'bisque' ? 'gambeson' : matName] || [mat && mat.roughness != null ? mat.roughness : 0.6, mat && mat.metalness != null ? mat.metalness : 0];
       m3.getNormalMatrix(pre);
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i).applyMatrix4(pre); P.push(v.x, v.y, v.z);
@@ -132,6 +132,8 @@ class CrowdModel {
     k.traverse((o) => {
       if (!o.isMesh || isCollider(o)) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      // battle units keep their armour: skip the arm under a pauldron and the mannequin inside the plates
+      if (flag(o, 'shown_without') || flag(o, 'covered')) return;
       const name = (mat && mat.name) || '', under = !!flag(o, 'underlayer');
       if (o.isSkinnedMesh) {
         const sk = o.skeleton;

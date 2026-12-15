@@ -21,6 +21,11 @@ cheaply enough to tile many pairs side by side and run hundreds of units in a ba
 - Feet slid because lunges carried the hips past the (very short) legs' reach; a reach
   clamp on the hips plus a forced recovery step fixes it (14% → <1% of planted frames).
 - Battle mode with baked clips runs 200 instanced units at ~0.3 ms CPU a frame.
+- A body under the plates (a rigid bisque mannequin with ball joints) fits every baked pose
+  without showing through the armour, except where the arms already swing through the knight's
+  own plates. The one place no body part fits is the upper arm under the pauldron, whose cop
+  follows only 30% of the arm: that stretch is drawn only once the pauldron is gone
+  (`body_fit.py`). The mannequin costs ~1,250 tris; battle units skip the ~750 always covered.
 
 ## Run the fight page
 
@@ -51,6 +56,9 @@ exported as glTF 2.0 binary with rigging and physics data.
 | `assemble.py` | Build every piece, mirror the left ones, check pairwise interpenetration, export the rigged knight |
 | `preview.html`, `preview.js` | Headless contact-sheet renderer (Playwright + three.js) |
 | `BRIEF.md` | The brief each piece was modelled to |
+| `rts.py` | The low-poly RTS knight the fight page uses: armour, mannequin head and body, sword |
+| `body_fit.py`, `body_shots.js` | Mannequin-vs-armour fit check over the baked clips; before/after render sheet |
+| `extract_clips.py` | Pull the baked clips out of a GLB to re-export the mesh without re-baking |
 
 ## Run
 

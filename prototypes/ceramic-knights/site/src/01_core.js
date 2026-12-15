@@ -387,6 +387,7 @@ class Rig {
       const out = [];
       if (root) root.traverse((m) => {
         if (!m.isMesh || !m.geometry || (m.userData && m.userData.collider)) return;
+        if (m.material && m.material.name === 'bisque') return;   // the mannequin lies inside the plates and skirt
         const g = m.geometry, A = g.attributes.position, SI = g.attributes.skinIndex, SWt = g.attributes.skinWeight, bones = m.skeleton && m.skeleton.bones;
         for (let i = 0; i < A.count; i++) {
           if (keep) {
@@ -414,7 +415,8 @@ class Rig {
       }
       return R;
     };
-    let under = null; scene.traverse((o) => { if (o.userData && o.userData.underlayer) under = o; });
+    // the main underlayer node (skirt, boots, fists): not the mannequin's other nodes
+    let under = null; scene.traverse((o) => { if (o.userData && o.userData.underlayer && (o.name === 'underlayer' || !under)) under = o; });
     const B = this.body = { torso: { rows: this.hull, bone: (P.breastplate && this.bones[P.breastplate.ex.parent_bone]) ? P.breastplate.ex.parent_bone : 'spine_02' } };
     if (under) B.skirt = { rows: rows(verts(under, (n) => n === 'pelvis' || n === 'spine_01'), 0.03), bone: 'pelvis' };
     if (P.helmet) B.helm = { rows: rows(verts(P.helmet.node), 0.03), bone: this.bones[P.helmet.ex.parent_bone] ? P.helmet.ex.parent_bone : 'head' };

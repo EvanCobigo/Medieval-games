@@ -567,6 +567,7 @@ class Rig {
       const out = [];
       if (root) root.traverse((m) => {
         if (!m.isMesh || !m.geometry || (m.userData && m.userData.collider)) return;
+        if (m.material && m.material.name === 'bisque') return;   // the mannequin lies inside the plates and skirt
         const g = m.geometry, A = g.attributes.position, SI = g.attributes.skinIndex, SWt = g.attributes.skinWeight, bones = m.skeleton && m.skeleton.bones;
         for (let i = 0; i < A.count; i++) {
           if (keep) {
@@ -594,7 +595,8 @@ class Rig {
       }
       return R;
     };
-    let under = null; scene.traverse((o) => { if (o.userData && o.userData.underlayer) under = o; });
+    // the main underlayer node (skirt, boots, fists): not the mannequin's other nodes
+    let under = null; scene.traverse((o) => { if (o.userData && o.userData.underlayer && (o.name === 'underlayer' || !under)) under = o; });
     const B = this.body = { torso: { rows: this.hull, bone: (P.breastplate && this.bones[P.breastplate.ex.parent_bone]) ? P.breastplate.ex.parent_bone : 'spine_02' } };
     if (under) B.skirt = { rows: rows(verts(under, (n) => n === 'pelvis' || n === 'spine_01'), 0.03), bone: 'pelvis' };
     if (P.helmet) B.helm = { rows: rows(verts(P.helmet.node), 0.03), bone: this.bones[P.helmet.ex.parent_bone] ? P.helmet.ex.parent_bone : 'head' };
@@ -3764,7 +3766,7 @@ const pieceSide = (n) => (/_l$/.test(n) ? 'left ' : /_r$/.test(n) ? 'right ' : '
 const pieceName = (n) => pieceSide(n) + PIECE_LABEL[pieceBase(n)];
 // [name, bone, from, toBone, to, radius, piece, zone]; from/to are metres along the bone's Y
 const HURT = [];
-HURT.push(['head', 'head', 0.055, 'head', 0.055, 0.125, 'helmet', 'head']);
+HURT.push(['head', 'head', 0.105, 'head', 0.105, 0.118, 'helmet', 'head']);
 HURT.push(['neck', 'neck', 0.02, 'head', 0.0, 0.078, 'helmet', 'neck']);
 HURT.push(['chest', 'spine_02', 0.04, 'spine_02', 0.17, 0.178, 'torso', 'chest']);
 HURT.push(['belly', 'pelvis', 0.05, 'spine_02', 0.0, 0.165, 'torso', 'belly']);
@@ -3858,7 +3860,7 @@ class Combat {
     for (const n in f.pieces) {
       const p = f.pieces[n], max = ARMOR_PTS[pieceBase(n)];
       f.armor[n] = { hp: max, max, broken: false };
-      p.meshes.forEach((m) => (m.visible = true)); p.charges.forEach((c) => (c.visible = true));
+      p.meshes.forEach((m) => (m.visible = true)); p.charges.forEach((c) => (c.visible = true)); (p.reveal || []).forEach((m) => (m.visible = false));
       p.glaze.userData.u.uCrack.value = 0; p.glaze.userData.u.uFlash.value = 0;
     }
   }
@@ -5965,9 +5967,12 @@ class FX {
     app.shake = 0;
     for (const f of app.fighters) this.makeHood(f);
   }
-  // a padded arming cap with a shadowed face opening, seen only when the helmet is gone
+  // the helmet's loss now shows the bare bisque mannequin head of the underlayer; the old
+  // padded hood is kept only for a model without one
   makeHood(f) {
     const head = f.rig.bones.head; if (!head) return;
+    let bare = false; f.under && f.under.forEach((m) => { if (m.material && m.material.name === 'bisque') bare = true; });
+    if (bare) return;
     const g = new T.Group();
     const cap = new T.Mesh(new T.SphereGeometry(1, 18, 14), f.M.gambeson); cap.scale.set(0.088, 0.108, 0.1); cap.position.set(0, 0.07, -0.004);
     // the shadowed opening faces +Z (anterior in the head bone frame)
@@ -6124,6 +6129,7 @@ class FX {
     for (let i = 0; i < (isPad ? 10 : 30); i++) this.chips.emit(point, dirW.clone().multiplyScalar(rr(0.5, 2.5)).add(v3(rr(-2, 2), rr(0.4, 3), rr(-2, 2))), rr(0.005, 0.014), isPad ? HOUSES[D.house].padding : (i % 2 ? HOUSES[D.house].glaze : HOUSES[D.house].bisque));
     // hide the piece (and what rode on it)
     P.meshes.forEach((m) => (m.visible = false)); P.charges.forEach((c) => (c !== P.plume) && (c.visible = false));
+    (P.reveal || []).forEach((m) => (m.visible = true));
     if (pieceBase(piece) === 'helmet' && D.hood) D.hood.visible = true;
     this.app.shake = Math.max(this.app.shake, 0.05);
     this.app.sound && this.app.sound.shatter(isPad, point);
@@ -6720,7 +6726,7 @@ class ArmorView {
         const p = this.pieces[ex.armor_part] = { name: ex.armor_part, ex, meshes: [], bone: null };
         o.traverse((m) => { if (m.isMesh && !(m.userData && m.userData.collider)) { p.meshes.push(m); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.matName = m.material.name; m.material = M[m.material.name] || M.glaze; } });
       }
-      if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { this.under.push(m); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material = m.material.name === 'leather' ? M.leather : M.gambeson; } });
+      if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { this.under.push(m); m.userData.without = ex.shown_without || null; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material = m.material.name === 'leather' ? M.leather : m.material.name === 'bisque' ? M.bisque : M.gambeson; } });
       if (ex.prop === 'sword') o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; m.material = M[m.material.name] && M[m.material.name].isMaterial ? M[m.material.name] : M.trim; this.swordMeshes.push(m); } });
       if (ex.socket) this.sockets[ex.part + ':' + ex.socket] = o;
     });
@@ -6839,7 +6845,7 @@ class ArmorView {
     for (const m of clipMats) m.clippingPlanes = sec ? [this.plane] : null;
     for (const k of [...this.ARM, 'gambeson', 'blade', 'edge', 'rune']) for (const m of [M[k], this.HL[k]]) { if (!m) continue; const side = sec ? T.DoubleSide : T.FrontSide; if (m.side !== side) { m.side = side; m.needsUpdate = true; } m.wireframe = S.wire; }
     const on = this.root.visible;
-    this.under.forEach((m) => (m.visible = S.under));
+    this.under.forEach((m) => (m.visible = S.under && (!m.userData.without || S.hidden.includes(m.userData.without))));
     this.colliders.forEach((m) => (m.visible = on && S.colliders));
     this.skel.visible = on && S.skeleton; this.axes.forEach((a) => (a.visible = S.skeleton));
     for (const p of Object.values(this.pieces)) p.meshes.forEach((m) => (m.visible = !S.hidden.includes(p.name)));
@@ -7005,7 +7011,7 @@ class CrowdModel {
     const v = new T.Vector3(), nrm = new T.Vector3(), m3 = new T.Matrix3();
     const colorsFor = (name, under, mat) => {
       let key = CROWD_COLOR[name];
-      if (under && name !== 'leather') key = 'gamb';
+      if (under && name !== 'leather' && name !== 'bisque') key = 'gamb';
       if (key) return [new T.Color(HOUSES.aurel[key]), new T.Color(HOUSES.vesper[key])];
       if (name === 'edge') return [new T.Color(0xfbf9f4), new T.Color(0xfbf9f4)];
       const c = mat && mat.color ? mat.color.clone() : new T.Color(0.8, 0.8, 0.8);
@@ -7019,7 +7025,7 @@ class CrowdModel {
       const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
       const base = P.length / 3;
       const [ca, cb] = colorsFor(matName, under, mat);
-      const surf = CROWD_SURF[under && matName !== 'leather' ? 'gambeson' : matName] || [mat && mat.roughness != null ? mat.roughness : 0.6, mat && mat.metalness != null ? mat.metalness : 0];
+      const surf = CROWD_SURF[under && matName !== 'leather' && matName !== 'bisque' ? 'gambeson' : matName] || [mat && mat.roughness != null ? mat.roughness : 0.6, mat && mat.metalness != null ? mat.metalness : 0];
       m3.getNormalMatrix(pre);
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i).applyMatrix4(pre); P.push(v.x, v.y, v.z);
@@ -7040,6 +7046,8 @@ class CrowdModel {
     k.traverse((o) => {
       if (!o.isMesh || isCollider(o)) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      // battle units keep their armour: skip the arm under a pauldron and the mannequin inside the plates
+      if (flag(o, 'shown_without') || flag(o, 'covered')) return;
       const name = (mat && mat.name) || '', under = !!flag(o, 'underlayer');
       if (o.isSkinnedMesh) {
         const sk = o.skeleton;
@@ -8314,7 +8322,7 @@ function mergeGeos(list) {
 function dressKnight(scene3d, house) {
   const M = houseMaterials(house);
   const pieces = {};
-  const under = [], swordMeshes = [];
+  const under = [], swordMeshes = [], reveal = {};
   scene3d.traverse((o) => {
     const ex = o.userData || {};
     if (ex.collider) { o.visible = false; return; }
@@ -8328,9 +8336,11 @@ function dressKnight(scene3d, house) {
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false; p.meshes.push(m);
       });
     }
-    if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { m.material = m.material.name === 'leather' ? M.leather : M.gambeson; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; under.push(m); } });
+    if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { m.material = m.material.name === 'leather' ? M.leather : m.material.name === 'bisque' ? M.bisque : M.gambeson; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; under.push(m); if (ex.shown_without) { m.visible = false; (reveal[ex.shown_without] = reveal[ex.shown_without] || []).push(m); } } });
     if (ex.prop === 'sword') o.traverse((m) => { if (m.isMesh) { const n = m.material.name; m.material = M[n] && M[n].isMaterial ? M[n] : M.trim; m.castShadow = true; m.frustumCulled = false; swordMeshes.push(m); } });
   });
+  // body parts that show once a piece is gone (the arm under a pauldron)
+  for (const k in reveal) if (pieces[k]) pieces[k].reveal = reveal[k];
   // charges on the sockets
   const H = HOUSES[house];
   scene3d.traverse((o) => {

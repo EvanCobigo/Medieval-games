@@ -120,7 +120,6 @@ ANK = np.array([0.104, 0.074, -0.010])
 TOE = np.array([0.104, 0.017, 0.112])
 HELM_TOP = 0.235                       # helm crown above the head joint
 PLUME = False                          # the feather plume on the helm (the page hangs it on the 'plume' socket)
-HELM_W, HELM_Z = 0.90, 0.90           # helm bowl scale, half width and depth (arms clear it in the oberhau wind-up)
 TORSO_W, TORSO_Z = 0.91, 0.95          # torso slimming: half width, depth (of TORSO_D and the padded skirt)
 
 
@@ -162,34 +161,41 @@ OCT = deg(*(22.5 + 45 * np.arange(8)))   # flat face straight ahead (+Z)
 HEX = deg(*(30 + 60 * np.arange(6)))
 
 
+# The head is a mannequin's: a featureless egg, chin a little forward, on a plain neck.
+# HEAD_EGG rows (dy above the head joint, half width, z centre, half depth) of the bare
+# bisque head; the helmet is the same egg grown by HELM_GAP, a snug glazed shell.
+HEAD_EGG = [(-0.030, 0.036, 0.018, 0.038), (-0.003, 0.072, 0.013, 0.083), (0.039, 0.094, 0.006, 0.106),
+            (0.093, 0.103, 0.000, 0.115), (0.149, 0.097, -0.006, 0.109), (0.196, 0.076, -0.010, 0.085),
+            (0.225, 0.045, -0.011, 0.050), (0.237, 0.013, -0.011, 0.016)]
+HELM_GAP = 0.010                          # helmet shell stands this far off the bare head
+SEG12 = deg(*(15 + 30 * np.arange(12)))    # flat facet straight ahead (+Z)
+
+
+def egg_rings(rows, hy, seg=SEG12):
+    return [np.stack([rx * np.sin(seg), np.full(len(seg), hy + dy), zc + rz * np.cos(seg)], 1)
+            for dy, rx, zc, rz in rows]
+
+
+def helm_rows():
+    """The bare-head egg grown by HELM_GAP, with a rim under the chin round the neck."""
+    g = HELM_GAP
+    rows = [(HEAD_EGG[0][0] - 0.014, 0.050, 0.014, 0.054)]     # the gilt rim round the neck
+    rows += [(dy, rx + g, zc, rz + g) for dy, rx, zc, rz in HEAD_EGG[1:-1]]
+    rows.append((HEAD_EGG[-1][0] + 0.008, 0.016, -0.010, 0.018))
+    return rows
+
+
 def helmet():
     hy = bone('head').head[1]
-    # (dy, half width, front, back): a flat-topped bucket, oversized for the cartoon read
-    # the gorget rim sits high and narrow so the pauldron cops clear it (was -0.085/0.086, -0.048/0.120)
-    rows = [(-0.075, 0.084, 0.096, 0.086), (-0.042, 0.114, 0.132, 0.114), (0.068, 0.150, 0.164, 0.142),
-            (0.100, 0.151, 0.165, 0.143), (HELM_TOP, 0.138, 0.150, 0.130)]
-    # the bowl is scaled by HELM_W/HELM_Z; the gorget rim (row 0) keeps its size so it still closes on the neck
-    rows = rows[:1] + [(dy, rx * HELM_W, zf * HELM_Z, zb * HELM_Z) for dy, rx, zf, zb in rows[1:]]
-    R = []
-    for dy, rx, zf, zb in rows:
-        s, c = np.sin(OCT), np.cos(OCT)
-        R.append(np.stack([rx * s, np.full(8, hy + dy), np.where(c > 0, zf, zb) * c], 1))
-    G = np.full((len(rows) - 1, 8), 'glaze', object)
-    G[0, :] = 'trim'                      # gorget rim
-    for j in (6, 7, 0):                   # quads 6, 7, 0 face forward: the sight slit
-        G[2, j] = 'leather'
-    shell = loft(R, G, cap0='glaze', cap1='cloth')     # the crown in house colour
-    # crest: a gilt fin fore and aft over the crown
-    yt = hy + HELM_TOP
-    st = [(0.118 * HELM_Z, 0.000, 0.022), (0.010, 0.000, 0.060), (-0.110 * HELM_Z, 0.000, 0.030)]
-    C = [np.array([[-0.017, yt - 0.006, z], [0.0, yt + h, z], [0.017, yt - 0.006, z]]) for z, _, h in st]
-    crest = loft(C, 'trim', 'trim', 'trim')
-    mesh = K.merge(shell, crest)
-    cols = [np.concatenate(R[:3]), np.concatenate(R[2:] + C)]
-    sock = {'plume': (np.array([0.0, yt + 0.004, -0.095 * HELM_Z]), K.unit(np.array([0.0, 0.88, -0.48])))} if PLUME else {}
-    p = K.Part('helmet', mesh, 'head', bone('head').head, orient='head', colliders=cols, sockets=sock,
-               hit_zone='head', notes='chibi bucket helm, house-colour crown, gilt crest')
-    p.phys_mesh = K.merge(hollow(R, 0.004), crest)     # a 4 mm shell: the bucket is oversized
+    R = egg_rings(helm_rows(), hy)
+    G = np.full((len(R) - 1, len(SEG12)), 'glaze', object)
+    G[0, :] = 'trim'                      # gilt rim under the chin
+    shell = loft(R, G, cap0='trim', cap1='glaze')
+    cols = [np.concatenate(R[:4]), np.concatenate(R[3:])]
+    sock = {'plume': (np.array([0.0, R[-1][0, 1] - 0.004, -0.040]), K.unit(np.array([0.0, 0.88, -0.48])))} if PLUME else {}
+    p = K.Part('helmet', shell, 'head', bone('head').head, orient='head', colliders=cols, sockets=sock,
+               hit_zone='head', notes='mannequin-head helm: a snug glazed egg over the bare head, gilt rim')
+    p.phys_mesh = hollow(R, 0.004)
     return [p]
 
 
@@ -325,8 +331,114 @@ def _skin_to(mesh, bname):
     return skin_rigid(mesh, BIDX[bname])
 
 
-def underlayer_rts():
-    """Only what shows between plates: the padded skirt, short boots, stubby sabatons."""
+# The body under the plates: a bisque artist's mannequin. Rigid segments, one bone
+# each, meet at ball joints (shoulder, elbow, hip, knee), so bending a joint never
+# opens a gap or stretches a face. Every segment stays inside the plate that covers
+# it (fit checked by body_fit.py); between plates (elbows, knees, neck) it shows.
+# Rows: (d along the bone, half width on `lateral`, half depth on `z`).
+UA_ROWS = [(0.088, 0.034, 0.033), (0.140, 0.033, 0.032), (UA - 0.012, 0.029, 0.028)]   # inside the rerebrace
+UA_ROOT = [(0.010, 0.029, 0.029), (0.095, 0.034, 0.033)]   # shoulder to rerebrace: shown only without the pauldron
+FA_ROWS = [(0.020, 0.031, 0.030), (0.100, 0.029, 0.028), (LA - 0.010, 0.023, 0.022)]
+TH_ROWS = [(0.030, 0.048, 0.050), (0.110, 0.045, 0.047), (THIGH - 0.020, 0.040, 0.041)]
+BALL = {'shoulder': 0.030, 'elbow': 0.034, 'hip': 0.050, 'knee': 0.043}
+NECK_R = 0.034
+NECK_Y = [0.930, 0.966, 0.990]       # neck rings (real m, rest) below the one inside the head
+NECK_HEAD_W = [0.0, 0.5, 1.0, 1.0]   # each ring's weight on the head (the rest on the neck bone): the
+                                     # neck rides with the head from just under the helm rim up
+# The shoulder ball sits on the joint pivot, which the pauldron also turns about, so the
+# cop and lame never cut it. The cop follows only 30% of the arm's swing: a rigid arm root
+# showed through it (body_fit.py), even skinned like the lame. So the arm between the ball and
+# the rerebrace is its own node, `arm_roots`, hidden while the pauldron is on and shown once
+# it shatters.
+SHOULDER_OUT = 0.0
+# trunk rows (y, half width, front, back), real metres at rest: chest on spine_02, waist on
+# spine_01, hips on pelvis
+CHEST = [(0.600, 0.108, 0.080, 0.076), (0.700, 0.124, 0.098, 0.090), (0.820, 0.140, 0.110, 0.100),
+         (0.895, 0.128, 0.090, 0.084), (0.932, 0.080, 0.060, 0.056)]
+WAIST = [(0.560, 0.112, 0.082, 0.078), (0.640, 0.104, 0.078, 0.072), (0.700, 0.110, 0.082, 0.076)]
+HIPS = [(0.452, 0.118, 0.082, 0.080), (0.510, 0.128, 0.090, 0.086), (0.560, 0.112, 0.082, 0.076)]
+OCT8 = OCT
+
+
+def ball(c, r, n=8, lat=3):
+    """A low-poly sphere: `lat` rings between the poles."""
+    th = np.linspace(0, np.pi, lat + 2)[1:-1]
+    R = [ring([c[0], c[1] + r * np.cos(t), c[2]], [1, 0, 0], [0, 0, 1], r * np.sin(t), r * np.sin(t), deg(*(360 / n * np.arange(n))))
+         for t in th]
+    m = loft(R[::-1], 'bisque', 'bisque', 'bisque')
+    return m
+
+
+def trunk(rows):
+    R = [np.stack([w * np.sin(OCT8), np.full(8, y), np.where(np.cos(OCT8) > 0, zf, zb) * np.cos(OCT8)], 1)
+         for y, w, zf, zb in rows]
+    return loft(R, 'bisque', 'bisque', 'bisque')
+
+
+def seg(bname, rows, n=OCT8):
+    b = bone(bname)
+    R = [ring(b.head + b.y * d, b.lateral, b.z, ru, rv, n) for d, ru, rv in rows]
+    return loft(R, 'bisque', 'bisque', 'bisque')
+
+
+def mannequin_parts():
+    """The bisque mannequin as named parts: egg head, neck, trunk, limbs and ball joints.
+    Rigid per bone except the neck, whose top ring rides with the head."""
+    out = []
+    hd = bone('head')
+    out.append(('head', _skin_to(loft(egg_rings(HEAD_EGG, hd.head[1]), 'bisque', 'bisque', 'bisque'), 'head')))
+    nk = bone('neck')
+    ys = NECK_Y + [hd.head[1] + 0.030]
+    neck = loft([ring([0, y, nk.head[2]], [1, 0, 0], [0, 0, 1], NECK_R, NECK_R * 1.05, OCT8) for y in ys],
+                'bisque', 'bisque', 'bisque')
+    k = np.abs(neck.v[:, 1][:, None] - np.array(ys)[None]).argmin(1)
+    wh = np.array(NECK_HEAD_W)[k]                  # weight on the head, per ring
+    neck.vj = np.zeros((len(neck.v), 4), np.int64)
+    neck.vw = np.zeros((len(neck.v), 4))
+    neck.vj[:, 0], neck.vj[:, 1] = BIDX['neck'], BIDX['head']
+    neck.vw[:, 0], neck.vw[:, 1] = 1 - wh, wh
+    out.append(('neck', neck))
+    out.append(('chest', _skin_to(trunk(CHEST), 'spine_02')))
+    out.append(('waist', _skin_to(trunk(WAIST), 'spine_01')))
+    out.append(('hips', _skin_to(trunk(HIPS), 'pelvis')))
+    for s in ('l', 'r'):
+        ua = bone('upperarm_' + s)
+        out.append(('shoulder_' + s, _skin_to(ball(ua.head + ua.y * SHOULDER_OUT, BALL['shoulder']), 'upperarm_' + s)))
+        out.append(('upperarm_' + s, _skin_to(seg('upperarm_' + s, UA_ROWS), 'upperarm_' + s)))
+        out.append(('elbow_' + s, _skin_to(ball(bone('lowerarm_' + s).head, BALL['elbow']), 'lowerarm_' + s)))
+        out.append(('forearm_' + s, _skin_to(seg('lowerarm_' + s, FA_ROWS), 'lowerarm_' + s)))
+        out.append(('hip_' + s, _skin_to(ball(bone('thigh_' + s).head, BALL['hip']), 'thigh_' + s)))
+        out.append(('thigh_' + s, _skin_to(seg('thigh_' + s, TH_ROWS), 'thigh_' + s)))
+        out.append(('knee_' + s, _skin_to(ball(bone('calf_' + s).head, BALL['knee']), 'calf_' + s)))
+    return out
+
+
+# Mannequin parts always inside a plate (or the skirt) while the armour is whole: their own
+# node, flagged `covered`, which the battle crowd (whose units keep their armour) leaves out.
+COVERED = ('head', 'chest', 'waist', 'hips', 'shoulder_l', 'shoulder_r', 'upperarm_l', 'upperarm_r',
+           'forearm_l', 'forearm_r', 'hip_l', 'hip_r')
+
+
+def mannequin(covered=None):
+    """The mannequin merged: all of it, or only the covered (True) / open (False) parts."""
+    return K.merge(*[m for n, m in mannequin_parts() if covered is None or (n in COVERED) == covered])
+
+
+def arm_roots():
+    """[(node name, mesh, piece)]: the upper arm from the shoulder ball to the rerebrace,
+    shown only once `piece` (the pauldron over it) is gone."""
+    return [('underlayer_armroot_' + s, _skin_to(seg('upperarm_' + s, UA_ROOT), 'upperarm_' + s), 'pauldron_' + s)
+            for s in ('l', 'r')]
+
+
+def extra_underlayers():
+    """rigkit hook: the covered mannequin and the two arm roots, each its own underlayer node."""
+    out = [('underlayer_mannequin', mannequin(covered=True), {'covered': True})]
+    return out + [(n, m, {'shown_without': p}) for n, m, p in arm_roots()]
+
+
+def underlayer_parts():
+    """The padded skirt, short boots and stubby sabatons, named."""
     parts = []
     py = bone('pelvis').head[1]
     rows = [(-0.105, 0.192, 0.146, 0.136), (0.060, 0.156, 0.112, 0.104)]
@@ -338,18 +450,24 @@ def underlayer_rts():
     sk.vw = np.zeros((len(sk.v), 4))
     sk.vj[:, 0] = np.where(sk.v[:, 1] < py + 0.03, BIDX['pelvis'], BIDX['spine_01'])
     sk.vw[:, 0] = 1
-    parts.append(sk)
+    parts.append(('skirt', sk))
     for side in ('l', 'r'):
         c = bone('calf_' + side)
         R = [ring(c.head + c.y * d, c.lateral, c.z, ro, rf, HEX)
              for d, ro, rf in [(0.030, 0.054, 0.058), (SHIN + 0.004, 0.050, 0.056)]]
-        parts.append(_skin_to(loft(R, 'leather', 'leather', 'leather'), 'calf_' + side))
+        parts.append(('boot_' + side, _skin_to(loft(R, 'leather', 'leather', 'leather'), 'calf_' + side)))
         f = bone('foot_' + side)
         x = f.head[0]
         st = [(-0.055, 0.050, 0.052, 0.042), (0.105, 0.030, 0.046, 0.026)]
         R = [ring([x, y, z], [1, 0, 0], [0, 1, 0], hw, hh, HEX) for z, y, hw, hh in st]
-        parts.append(_skin_to(loft(R, 'leather', 'leather', 'leather'), 'foot_' + side))
-    return K.merge(*parts)
+        parts.append(('sabaton_' + side, _skin_to(loft(R, 'leather', 'leather', 'leather'), 'foot_' + side)))
+    return parts
+
+
+def underlayer_rts():
+    """The padded skirt, short boots, stubby sabatons and the mannequin's open parts (neck,
+    elbows, thighs, knees); the covered parts and the arm roots are their own nodes."""
+    return K.merge(*[m for _, m in underlayer_parts()], mannequin(covered=False))
 
 
 def fist_rts(side):
@@ -432,6 +550,7 @@ def apply():
         K.MATERIALS['cloth'] = ('8e2a22', 0.0, 0.85)
     BIDX = {n: i for i, n in enumerate(K.BONE_ORDER)}
     rigkit.underlayer = rig_underlayer
+    rigkit.extra_underlayers = extra_underlayers
     global FIRST
     if FIRST:
         FIRST = False
@@ -473,6 +592,8 @@ def torso_hull(step=0.02):
 def tri_report(ps, sw, under):
     rep = {p.full_name: p.mesh.tris for p in ps}
     rep['underlayer'] = under.tris
+    for n, m, _ in extra_underlayers():
+        rep[n] = m.tris
     rep['sword'] = sw['mesh'].tris
     rep['TOTAL'] = sum(rep.values())
     return rep

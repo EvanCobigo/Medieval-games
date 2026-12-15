@@ -8,6 +8,7 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
 - **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
   2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
   version (`1797292053-85af`) drew walking battle units metres away from their shadows.
+  **Not yet republished** with the mannequin body and head (this round): `site/` holds the new build.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
   with `site/knight.json` built from `site/knight.glb`). Battle mode test build:
   `battle_build.py` → `out/battle/index.html`.
@@ -20,8 +21,46 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
   `node bake.js out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`.
   Check the bake with an upper-arm snap scan (worst direction change per baked frame; every clip
   should be under ~60°, b_walk under ~15°).
+- **Mesh-only change, no re-bake:** `out/` is not in git. When the bones do not change, pull the
+  baked clips back out of the shipped GLB and re-export the mesh with them:
+  `python3 extract_clips.py site/knight.glb out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`
+  (an unchanged mesh round-trips byte-identical).
 
-## What changed in this round
+## This round: a mannequin body under the plates, and a mannequin head
+
+| Change | Where | Knob |
+|---|---|---|
+| **Body under the armour:** a bisque (matte unglazed ceramic) artist's mannequin: egg head, neck, chest, waist, hips, upper arms, forearms, thighs, and ball joints at shoulders, elbows, hips and knees. Rigid per bone, so a bent joint never opens a gap or stretches a face; only the neck blends into the head, so it rides with the helm just under its rim. Every segment sits inside the plate over it (clearance at rest: head 4 mm in the helm, chest 24 mm, upper arm 11 mm, forearm 12 mm, thigh 6 mm, hips/waist 26 mm in the skirt) | `rts.py` `mannequin_parts` | `HEAD_EGG`, `NECK_R`, `NECK_Y`, `NECK_HEAD_W`, `CHEST`, `WAIST`, `HIPS`, `UA_ROWS`, `FA_ROWS`, `TH_ROWS`, `BALL` |
+| **Head is a mannequin head:** the bucket helm (the "space helmet") is gone. The helm is now the same egg as the bare head grown by 10 mm, a snug glazed shell with a gilt rim under the chin; no visor slit, crest or house-colour crown. When it shatters, the bare bisque head shows (the padded hood is now used only by a model without a mannequin). Helm 98 → 192 tris, 3.08 → 1.38 kg | `rts.py` `helmet`, `helm_rows`; `09_fx.js` `makeHood` | `HELM_GAP` |
+| Shoulder: the ball sits on the joint pivot, which the pauldron also turns about, so the cop and lame never cut it. The arm between it and the rerebrace is its own node, **shown only once that pauldron shatters**: the cop follows 30% of the arm's swing and any arm there showed through it (also when skinned like the lame, also as a 14 mm dowel) | `rts.py` `arm_roots`, `SHOULDER_OUT`, `UA_ROOT`; `19_app.js` `reveal`; `05_combat.js` `reset`; `09_fx.js` `shatter` | — |
+| Three underlayer nodes now: `underlayer` (skirt, boots, sabatons, fists and the mannequin's open parts: neck, elbows, thighs, knees), `underlayer_mannequin` (`covered`: the parts always inside a plate or the skirt) and `underlayer_armroot_l/r` (`shown_without`). The battle crowd, whose units keep their armour, skips the covered and arm-root nodes | `rts.py` `extra_underlayers`; `rigkit.py` `extra_underlayers` hook; `15_battle.js` | `COVERED` |
+| Page: the underlayer's `bisque` material is the house bisque; body measurement (`measureBody`) skips the mannequin and reads the node named `underlayer` (it took the last underlayer node, which would have dropped the skirt and fist measurements) | `19_app.js`, `14_armor.js`, `15_battle.js`, `01_core.js` | — |
+| Head hurt sphere moved onto the egg helm: centre 0.105 m above the head joint, radius 0.118 (was 0.055 / 0.125 on the bucket) | `05_combat.js` `HURT` | — |
+| Inspector: hiding a pauldron shows the arm root under it | `14_armor.js` `apply` | — |
+
+Fit check (`body_fit.py`, every frame of the 12 baked clips, 572 frames): body showing through a
+plate's side wall (crossings hidden inside another cover are not counted; crossing a plate's open end,
+like the neck out of the helm rim, is not a fault). Rest and 10 clips: **0 frames**. zornhau 6 of 53,
+oberhau 9 of 51: the arm swings into the knight's own chest and neck there (elbow ball and arm root
+into the breast/backplate, the neck through the right vambrace), and in every one of those frames
+the rerebraces and vambraces already pass through the breastplate or helm (known issues 2 and 5).
+
+Measured, before (commit dc6f39e) → now (seed 7, runs are not deterministic):
+
+| Metric | Before | Now |
+|---|---|---|
+| Triangles per knight (duel / battle unit) | 866 / 866 | 2128 / 1312 |
+| Battle, 200 units: tris a frame, CPU ms a frame, draw calls (`battle_test.js perf`) | 175k, 0.47, 6 | 264k, 0.45, 6 |
+| Arm in body (`probe.js` ALL arms) / blade (`ALL blade`) | 6.6% / 7.0% | 3.7% / 6.7% |
+| Any armour piece >1 cm in another (`armour_clip.js 60 7`) | 33.6% | 38.1% (handoff range 30–38%) |
+| Attacks, landed, page errors (`sim_r2.js 120 7 1`) | 157, 23, none | 157, 32, none |
+
+Screenshots: `evidence/body_before_after.png` (rest from four sides, the head close with and
+without the helm, the armour see-through, armour off, the mannequin alone, and three clip poses;
+old and new GLB), `evidence/body_shatter_live.png` (the live page: whole, then helm, right pauldron
+and breastplate shattered, from two sides). Re-render: `node body_shots.js <out.png> <label> <glb> [<label> <glb>]`.
+
+## Previous round (commit dc6f39e)
 
 | Change | Where | Knob |
 |---|---|---|
@@ -37,7 +76,7 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
 | **Strike levels:** every blow is head, body or thigh; the defender guesses a level; a wrong guess is beaten; a body-level block costs 2× stamina, head/thigh cost 1×; the AI guards its weakest armour | `04_actions.js` `BLOCK_LEVEL`, `05_combat.js`, `06_ai.js` `guessLevel` | `BLOCK_LEVEL[*].staminaMul` |
 | Zornhau one-handed (left hand lets go and hangs by the hip, regrips in recovery); lower path; elbows kept down (`ARM_TUNE.flare`) | `02_moves.js` `CUTS.zorn`, `ONE_HAND`; `04_actions.js` `Cut.freeLeft` | `windK`, `windRamp`, `ONE_HAND`, `ARM_TUNE.flare` |
 | Oberhau wind-up 1.35× longer before the blade accelerates; path kept off the helmet | `02_moves.js` `CUTS.ober` | `windK` |
-| Helmet 10% narrower and shallower | `rts.py` | `HELM_W`, `HELM_Z` |
+| Helmet 10% narrower and shallower (superseded: the helm is now the mannequin egg) | `rts.py` | — |
 | Raised-arm pauldron flip fixed (it turned its white underside up and "teleported"); each pauldron follows its own upper arm through a mid-reference swing | `01_core.js` `swingFollow`, `PAUL_MID`; `15_battle.js` | `PAUL_MID` |
 | Knee bend aimed at 20° (stance geometry keeps it ~35°; left as is for now) | `01_core.js` `FOOT_GRIP`, `03_fighter.js` | `FOOT_GRIP.kneeBend` |
 | No sliding feet: friction clamp before the hip spring, acceleration-capped hips | `03_fighter.js` | `FOOT_GRIP.hipAcc` |
@@ -78,7 +117,8 @@ held block, wind-up and strike of each cut), `evidence/pauldron_raised_before_af
    length), so it was reverted. Try decoupling the step from `prog.start` first.
 2. **Oberhau still touches the helmet** at the strike (arms 9–12 cm inside the helmet sphere in
    `cut_probe.js`), even with the smaller helmet: the contact pass keeps the arms a fixed margin
-   from whatever helmet it measures.
+   from whatever helmet it measures. The mannequin neck is now there too: the right vambrace
+   passes through it in 2 baked oberhau frames (`body_fit.py`).
 3. **Idle hand jerk is 13–16%** (target <3%). The faster AI leaves few true idle frames, so the
    "idle" bucket is mostly transitions; the target was not met.
 4. **Wrist, forearm twist, shoulder twist and hip limits are measured, not enforced.** Clamping
@@ -101,6 +141,17 @@ held block, wind-up and strike of each cut), `evidence/pauldron_raised_before_af
     the blades cannot clash or wound across tiles.
 11. **The sim is not deterministic** (`?seed=` is not read; some randomness is unseeded). Average
     seeds 7 and 8 at least when comparing.
+12. **With a pauldron on, the arm between the shoulder ball and the rerebrace is not drawn**
+    (any arm there showed through the cop, which follows only 30% of the arm). It could be seen
+    only from directly under a raised arm, through the lame's open end. It appears once that
+    pauldron shatters.
+13. **The mannequin is not a collider and has no hurt zones of its own:** blows still land on the
+    capsules and plates as before. The helm's hurt sphere was moved to the egg; the bout's helm
+    capsule is measured from the helm mesh, so it followed by itself.
+14. **The bare head and the helm look alike in House Aurel** (ivory glaze over pale bisque): the
+    helm reads by its gloss and the gilt rim. Vesper was not rendered this round. The helm lost
+    its house-colour crown and crest, so from overhead the house shows on the pauldrons and
+    tabard only.
 
 ## How to check a change
 
@@ -128,6 +179,10 @@ node armour_clip.js 60 7
 QUIET=1 PACE=brisk node sim_r2.js 120 7 1
 ```
 
+```bash
+python3 body_fit.py out/knight/clips10.json --every 1
+```
+
 - `probe.js`: arm and blade overlap, jerk.
 - `foot_probe.js`: planted-foot slide and leg reach.
 - `guard_probe.js`: per-guard arm depth and jerk while holding.
@@ -137,8 +192,10 @@ QUIET=1 PACE=brisk node sim_r2.js 120 7 1
 - `blade_body.js`, `body_body.js`, `body_gap.js`: sword in opponent, capsule overlap between knights (`OFF=1` for the build without the hard pass), torso/helm overlap.
 - `joint_probe.js <secs> <seed> <pairs>`: % of frames past each joint limit (`OFF=1` without limits) and the upper-arm turn rate.
 - `flip_probe.js`: bone snaps while moving and dodging. `cut_probe.js`: per-cut overlap, jerk and helmet clearance by phase.
+- `body_fit.py [clips.json] [--every N]`: the mannequin against the armour, mesh-accurate, rest and baked clips (Python; no browser).
+- `body_shots.js <out.png> <label> <glb> ...`: before/after sheet of one or more GLBs.
 - `level_test.js`: strike levels and block guessing (scripted cases PASS/FAIL). `threat_test.js`: the AI answers nearby blades.
 - Regression pair: `./regress.sh <tag>`, then `python3 regress_cmp.py <tagA> <tagB>`.
 
 All harnesses expect three.js 0.147 unpacked at `../knight/vendor/package` (Playwright routes
-the CDN URL there).
+the CDN URL there). It is not in git: `mkdir -p ../knight/vendor && cd ../knight/vendor && npm pack three@0.147.0 && tar xzf three-0.147.0.tgz`.
