@@ -1,0 +1,401 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// ============================================================================
+// 03 fighter: stance, planted feet and steps, root motion, recoil, solver input
+// ============================================================================
+const SIDE = { l: 1, r: -1 };            // +X is the knight's left
+const OTHER = { l: 'r', r: 'l' };
+// ANKLE_Y, HIP_OFF, LEG_L, Y0: read from the rig (01 core)
+
+class Spring { // damped angular spring for hit recoil
+  constructor(k = 90, c = 13) { this.x = 0; this.v = 0; this.k = k; this.c = c; }
+  kick(v) { this.v += v; }
+  step(dt) { const a = -this.k * this.x - this.c * this.v; this.v += a * dt; this.x += this.v * dt; return this.x; }
+}
+
+class Fighter {
+  constructor(app, idx, scene3d) {
+    this.app = app; this.idx = idx;
+    this.house = idx ? 'vesper' : 'aurel'; this.name = idx ? 'Vesper' : 'Aurel';
+    this.group = scene3d; this.rig = new Rig(scene3d);
+    this.root = v3(); this.yaw = 0; this.rootVel = v3(); this.goal = null; this.maxSpeed = 0.9; this.push = v3();
+    this.lead = 'l';
+    this.feet = {};
+    for (const s of ['l', 'r']) this.feet[s] = { p: v3(), yaw: 0, pitch: 0, step: null, override: null, lastStep: -1 };
+    this.stepCD = 0;
+    this.pose = guardPose('pflug', 1);
+    this.guard = { name: 'pflug', s: 1 };
+    this.action = null; this.queue = [];
+    this.time = 0; this.ts = 1;
+    // a blow's recoil: the head on springs, the trunk and sword as impulses on the body
+    const kick = (ax) => ({ kick: (v) => this.body && this.body.kick(ax, v), step: () => 0, x: 0 });
+    this.rec = { yaw: kick('yaw'), pitch: kick('pitch'), roll: kick('roll'), head: new Spring(70, 10), headY: new Spring(70, 10), sw: { kick: (v) => this.body && this.body.swordKick(v), step: () => 0, x: 0 } };
+    this.bladeContact = null;
+    this.drive = { rate: 7, tone: 'guard', aim: 0.3, prog: null };
+    this.pelvisY = this.rig.pelvisRestY; this.weight = 0.5; this.bob = 0;
+    this.P = {
+      pelvisP: v3(), pelvisYaw: 0, pelvisPitch: 0, pelvisRoll: 0, chestYaw: 0, chestPitch: 0, chestRoll: 0,
+      look: v3(), nod: 0, headRoll: 0, shrugL: 0, shrugR: 0, protL: 0, protR: 0,
+      hand: { l: { p: v3(), q: new T.Quaternion() }, r: { p: v3(), q: new T.Quaternion() } },
+      master: 'r', slots: null, handW: { l: 1, r: 1 }, anchored: true, swordP: v3(), swordQ: new T.Quaternion(),
+      foot: { l: { p: v3(), yaw: 0, pitch: 0 }, r: { p: v3(), yaw: 0, pitch: 0 } },
+    };
+    this.armorOffsets = {};
+    this.lookW = v3(0, 1.25, 5);
+    this.swordW = { base: v3(), dir: v3(1, 0, 0), edge: v3(), tip: v3(), prevBase: v3(), prevTip: v3(), prevDir: v3(1, 0, 0), prevEdge: v3(), q: new T.Quaternion() };
+    this.trail = [];
+    this._lax = v3();
+  }
+  // --- spaces ---------------------------------------------------------------
+  fwd(out = v3()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+  toModel(w, out = v3()) { const c = Math.cos(-this.yaw), s = Math.sin(-this.yaw); const x = w.x - this.root.x, z = w.z - this.root.z; return out.set(c * x + s * z, w.y + Y0, -s * x + c * z); }
+  toWorld(m, out = v3()) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return out.set(c * m.x + s * m.z + this.root.x, m.y - Y0, -s * m.x + c * m.z + this.root.z); }
+  dirToWorld(m, out = v3()) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return out.set(c * m.x + s * m.z, m.y, -s * m.x + c * m.z); }
+  dirToModel(w, out = v3()) { const c = Math.cos(-this.yaw), s = Math.sin(-this.yaw); return out.set(c * w.x + s * w.z, w.y, -s * w.x + c * w.z); }
+  // how far the knight is turned away from the opponent (0 = squarely facing)
+  flanked() { return this.flankAngle() > 0.6; }
+  flankAngle() { if (!this.opp) return 0; const dx = this.opp.root.x - this.root.x, dz = this.opp.root.z - this.root.z; return Math.abs(angWrap(Math.atan2(dx, dz) - this.yaw)); }
+  distTo() { return this.opp ? Math.hypot(this.opp.root.x - this.root.x, this.opp.root.z - this.root.z) : 9; }
+  // --- placement --------------------------------------------------------------
+  place(x, z, yaw, lead = 'l') {
+    this.kinInit = false;
+    this.root.set(x, 0, z); this.yaw = yaw; this.lead = lead; this.rootVel.set(0, 0, 0); this.goal = null; this.lunge = null; this.push.set(0, 0, 0);
+    for (const s of ['l', 'r']) {
+      const d = this.footDesired(s);
+      this.toWorld(d.p, this.feet[s].p); this.feet[s].yaw = d.yaw + this.yaw; this.feet[s].step = null; this.feet[s].override = null;
+    }
+  }
+  stanceW() { return this.stance || (this.stance = { lead: 0.21, rear: 0.25, wl: 0.10, wr: 0.12, turn: 0.95 }); }
+  footDesired(s) {
+    const st = this.stanceW(), isLead = s === this.lead;
+    const p = v3(SIDE[s] * (isLead ? st.wl : st.wr), ANKLE_Y, isLead ? st.lead : -st.rear);
+    const yaw = isLead ? -SIDE[s] * 0.12 : SIDE[s] * st.turn;
+    return { p, yaw };
+  }
+  // --- ground friction -------------------------------------------------------
+  // A planted foot is held by static friction: it never slides. Two rules keep
+  // that true: the hips may not travel past where the planted legs can reach
+  // (reachClamp, in build), and a leg pulled close to full stretch breaks
+  // contact with a quick recovery step instead of being dragged (in updateFeet).
+  legReach(s, pelY) {
+    // horizontal reach of the hip from planted foot s at the current hip height
+    // (build() has already lowered the hips as far as the stance lets them)
+    const f = this.feet[s], L = LEG_L * FOOT_GRIP.reach;
+    const dy = Math.max(0, (pelY ?? this.pelvisY) + HIP_OFF[s].y - (f.p.y + Y0));
+    return Math.sqrt(Math.max(0.0025, L * L - dy * dy));
+  }
+  // the most the hips can ever reach from a foot: legs at full stretch with the hips at their lowest
+  legReachMax() { const L = LEG_L * FOOT_GRIP.reach; return Math.sqrt(L * L - FOOT_GRIP.minDrop * FOOT_GRIP.minDrop); }
+  hipModel(s, out) {
+    const yaw = (this.P.pelvisYaw || 0), c = Math.cos(yaw), sn = Math.sin(yaw), h = HIP_OFF[s];
+    return out.set(this.P.pelvisP.x + c * h.x + sn * h.z, 0, this.P.pelvisP.z - sn * h.x + c * h.z);
+  }
+  legStretch(s) {
+    const f = this.feet[s]; if (f.step || f.override || !this.kinInit) return 0;
+    const hip = this.hipModel(s, this._hipM || (this._hipM = v3())), fm = this.toModel(f.p, this._ftM || (this._ftM = v3()));
+    return Math.hypot(hip.x - fm.x, hip.z - fm.z) / this.legReachMax();
+  }
+  // --- steps ----------------------------------------------------------------
+  startStep(s, dur, lift, target, yawW) {
+    const f = this.feet[s];
+    f.step = { from: f.p.clone(), to: target, yaw0: f.yaw, yaw1: yawW, t: 0, dur, lift };
+    f.lastStep = this.time; this.stepCD = dur * 0.55;
+    this.app.fx && this.app.fx.onStepStart && this.app.fx.onStepStart(this, s);
+  }
+  forceStep(s, dur = 0.32, leadAfter = null) {
+    // step foot s to where the stance wants it once the root reaches its goal
+    if (leadAfter) this.lead = leadAfter;
+    const f = this.feet[s];
+    if (f.override) return;
+    const rootEnd = this.lunge ? this.lunge.from.clone().addScaledVector(this.lunge.dir, this.lunge.dist) : this.goal ? this.goal.clone() : this.root.clone().addScaledVector(this.rootVel, dur * 0.8);
+    const d = this.footDesired(s);
+    const save = this.root.clone(); this.root.copy(rootEnd);
+    const target = this.toWorld(d.p); this.root.copy(save);
+    const dist = target.distanceTo(f.p);
+    this.startStep(s, dur, 0.035 + 0.05 * Math.min(1, dist / 0.5), target, d.yaw + this.yaw);
+    f.step.fast = true;
+  }
+  updateFeet(dt) {
+    this.stepCD -= dt;
+    let stepping = false;
+    for (const s of ['l', 'r']) {
+      const f = this.feet[s];
+      if (f.step) {
+        const st = f.step; st.t += dt / st.dur; stepping = true;
+        // the target keeps tracking the stance so long steps land where they should
+        const u = clamp(st.t, 0, 1), e = st.fast ? 1 - Math.pow(1 - u, 2.2) * (1 - u * 0.6) : easeIO(u);
+        f.p.lerpVectors(st.from, st.to, e); f.p.y = ankleW() + st.lift * Math.sin(Math.PI * Math.min(1, u * 1.08));
+        f.yaw = st.yaw0 + angWrap(st.yaw1 - st.yaw0) * e;
+        // toe-off (toes down, +pitch) then toes up before the heel lands
+        f.pitch = u < 0.45 ? 0.32 * Math.sin(Math.PI * u / 0.45) : -0.22 * Math.sin(Math.PI * (u - 0.45) / 0.55);
+        if (st.t >= 1) { if (st.fast && this.body && this.action && (this.action.phase === 'strike' || this.action.phase === 'extend')) this.body.brace(); f.step = null; f.p.y = ankleW(); f.pitch = 0; this.app.fx && this.app.fx.onStepLand && this.app.fx.onStepLand(this, s, st.to.distanceTo(st.from)); }
+      }
+    }
+    // friction gives way to a step: a planted leg near full stretch steps at once
+    if (!this.noAutoStep) for (const s of ['l', 'r']) {
+      const f = this.feet[s];
+      if (f.step || f.override || this.feet[OTHER[s]].step && this.feet[OTHER[s]].step.t < 0.35) continue;
+      if (this.legStretch(s) <= FOOT_GRIP.stepAt) continue;
+      // only if stepping helps: the stance spot (where the root is headed) is not where the foot already is
+      const d = this.footDesired(s), w = this.toWorld(d.p, this._fdW || (this._fdW = v3()));
+      if (Math.hypot(w.x - f.p.x, w.z - f.p.z) < 0.05) continue;
+      this.forceStep(s, FOOT_GRIP.dur / Math.max(0.8, this.ts)); f.step.recover = true; stepping = true;
+    }
+    if (stepping || this.stepCD > 0 || this.noAutoStep) return;
+    // auto-step the foot furthest from where the stance wants it
+    let best = null, bestErr = 0;
+    const pred = this.root.clone().addScaledVector(this.rootVel, 0.22);
+    for (const s of ['l', 'r']) {
+      const f = this.feet[s];
+      if (f.override) continue;
+      const d = this.footDesired(s);
+      const save = this.root.clone(); this.root.copy(pred);
+      const w = this.toWorld(d.p); this.root.copy(save);
+      const err = Math.hypot(w.x - f.p.x, w.z - f.p.z) + 0.16 * Math.abs(angWrap(d.yaw + this.yaw - f.yaw));
+      if (err > bestErr) { bestErr = err; best = { s, w, yaw: d.yaw + this.yaw }; }
+    }
+    const thresh = this.rootVel.length() > 0.15 ? 0.07 : 0.11;
+    if (best && bestErr > thresh) {
+      const dist = Math.hypot(best.w.x - this.feet[best.s].p.x, best.w.z - this.feet[best.s].p.z);
+      const dur = (0.24 + 0.16 * Math.min(1, dist / 0.5)) / Math.max(0.7, this.ts);
+      // land slightly ahead of the moving root
+      best.w.addScaledVector(this.rootVel, dur * 0.4);
+      this.startStep(best.s, dur, 0.03 + 0.05 * Math.min(1, dist / 0.45), best.w, best.yaw);
+    }
+  }
+  // --- root motion and facing -------------------------------------------------
+  // a scripted advance that lands exactly when the blow does
+  lungeBy(dist, dur, dir = null) {
+    this.lunge = { from: this.root.clone(), dir: (dir || this.fwd()).clone(), dist, t: 0, dur: Math.max(0.05, dur) };
+    this.goal = null;
+  }
+  updateRoot(dt) {
+    if (this.lunge) {
+      const L = this.lunge; L.t += dt * this.ts;
+      const u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
+      const prev = this.root.clone();
+      this.root.copy(L.from).addScaledVector(L.dir, L.dist * e).addScaledVector(this.push, 0);
+      this.rootVel.copy(this.root).sub(prev).divideScalar(Math.max(dt, 1e-4));
+      if (u >= 1) { this.lunge = null; this.rootVel.multiplyScalar(0.3); }
+      this.root.addScaledVector(this.push, dt); this.push.multiplyScalar(Math.exp(-5 * dt));
+      this.faceOpp(dt);
+      return;
+    }
+    let want = v3();
+    if (this.goal) {
+      const to = this.goal.clone().sub(this.root); to.y = 0;
+      const d = to.length();
+      if (d > 0.005) want.copy(to).multiplyScalar(Math.min(this.maxSpeed, d * 4.5) / d);
+      else this.goal = null;
+    }
+    this.rootVel.x = damp(this.rootVel.x, want.x, 7, dt); this.rootVel.z = damp(this.rootVel.z, want.z, 7, dt);
+    this.root.addScaledVector(this.rootVel, dt).addScaledVector(this.push, dt);
+    this.push.multiplyScalar(Math.exp(-5 * dt));
+    // keep inside the lists
+    const r = Math.hypot(this.root.x, this.root.z), R = 5.2;
+    if (r > R) { this.root.x *= R / r; this.root.z *= R / r; }
+    this.faceOpp(dt);
+  }
+  faceOpp(dt) {
+    if (this.opp && !this.lockYaw) {
+      const dx = this.opp.root.x - this.root.x, dz = this.opp.root.z - this.root.z;
+      const want = Math.atan2(dx, dz) + (this.yawBias || 0);
+      const dy = angWrap(want - this.yaw);
+      // a committed blow cannot chase a target that steps away
+      const a = this.action;
+      const rate = 2.2 * (a && a.committed ? 0.3 : 1);
+      this.yaw += clamp(dy, -rate * dt, rate * dt) * (Math.abs(dy) > 0.02 ? 1 : 0.5);
+    }
+  }
+  // --- solver input -----------------------------------------------------------
+  // The feet, stance and pelvis place stay kinematic; everything above the hips
+  // is the physical body (03b UpperBody), driven toward the action's reference.
+  build(dt) {
+    const P = this.P, rig = this.rig;
+    const body = this.body || (this.body = new UpperBody(this));
+    if (!this.kinInit) body.reset = true;
+    const fm = {};
+    for (const s of ['l', 'r']) {
+      const f = this.feet[s];
+      if (f.override) { fm[s] = { p: f.override.p.clone(), yaw: f.override.yaw, pitch: f.override.pitch || 0, kneel: f.override.kneel, air: f.override.air }; continue; }
+      fm[s] = { p: this.toModel(f.p), yaw: angWrap(f.yaw - this.yaw), pitch: f.pitch };
+    }
+    // stance twist from the feet: the hips square off between them
+    const v = fm.l.p.clone().sub(fm.r.p);
+    this.stanceYaw = clamp(-Math.atan2(v.z, Math.max(0.05, v.x)) * 0.42, -0.6, 0.6);
+    // breathing and idle life
+    const t = this.time, tired = 1 - this.stamina / 100;
+    this.breath = Math.sin(t * (1.6 + 1.6 * tired)) * (0.012 + 0.03 * tired);
+    // the reference pose: an abrupt change of slot becomes a short regrip; if
+    // the anchoring hand is the one moving, the other hand holds the sword meanwhile
+    let po = this.pose;
+    this.prevSlot = this.prevSlot || { l: po.slots.l, r: po.slots.r };
+    this.prevW = this.prevW || { l: 1, r: 1 };
+    this.hb = this.hb || { l: null, r: null };
+    for (const s of ['l', 'r']) {
+      const now = po.slots[s], before = this.prevSlot[s];
+      if (before && now && before !== now && this.prevW[s] >= 0.999 && po.handW[s] >= 0.999 && !this.hb[s]) this.hb[s] = { from: before, t: 0, dur: 0.3 };
+      this.prevSlot[s] = now; this.prevW[s] = po.handW[s];
+    }
+    if (this.hb.l || this.hb.r) {
+      const pw = this._pw || (this._pw = new Pose());
+      pw.copy(po);
+      for (const s of ['l', 'r']) {
+        const hb = this.hb[s]; if (!hb) continue;
+        hb.t += dt;
+        const u = hb.t / hb.dur;
+        if (u >= 1) { this.hb[s] = null; continue; }
+        regripPose(pw, s, hb.from, po.slots[s], u);
+        if (pw.master === s && !this.hb[OTHER[s]] && pw.handW[OTHER[s]] >= 0.999) pw.master = OTHER[s];
+      }
+      po = pw;
+    }
+    this.poseEff = po;
+    // the trunk keys that place the pelvis, filtered so nothing jumps
+    const bh = body.keys(dt);
+    // weight: toward the planted foot while the other steps
+    let wt = bh.weight;
+    const leadS = this.lead, rearS = OTHER[leadS];
+    if (this.feet[leadS].step) wt = lerp(wt, 0.15, Math.sin(Math.PI * clamp(this.feet[leadS].step.t, 0, 1)));
+    if (this.feet[rearS].step) wt = lerp(wt, 0.85, Math.sin(Math.PI * clamp(this.feet[rearS].step.t, 0, 1)));
+    // the weight is measured from the rear foot: when the lead changes, so does
+    // which foot is rear, and the same stance must keep the same number's meaning
+    if (this.kinInit && this._wLead && this._wLead !== leadS) this.weight = 1 - this.weight;
+    this._wLead = leadS;
+    this.weight = !this.kinInit ? wt : damp(this.weight, wt, 10, dt);
+    const c = fm[rearS].p.clone().lerp(fm[leadS].p, this.weight);
+    const stanceYaw = this.stanceYaw;
+    // pelvis height: as low as the guard asks, never so high a leg straightens
+    let maxY = this.rig.pelvisRestY;
+    const pc = v3(c.x + bh.sway, 0, c.z + bh.lean);
+    for (const s of ['l', 'r']) {
+      if (fm[s].kneel || fm[s].air) continue;
+      const st = this.feet[s].step, w = st ? 1 - clamp(Math.sin(Math.PI * clamp(st.t, 0, 1)) * 2.5, 0, 1) : 1;
+      if (w <= 0) continue;
+      const hx = pc.x + HIP_OFF[s].x * Math.cos(stanceYaw) - fm[s].p.x, hz = pc.z - HIP_OFF[s].x * Math.sin(stanceYaw) - fm[s].p.z;
+      const h2 = hx * hx + hz * hz, L = LEG_L * 0.975;
+      const my = fm[s].p.y + Math.sqrt(Math.max(0.09, L * L - h2)) - HIP_OFF[s].y;
+      maxY = Math.min(maxY, lerp(this.rig.pelvisRestY, my, w));
+    }
+    let stepBob = 0;
+    for (const s of ['l', 'r']) if (this.feet[s].step) stepBob += 0.012 * Math.sin(Math.PI * clamp(this.feet[s].step.t, 0, 1));
+    const wantY = Math.min(this.rig.pelvisRestY - bh.crouch - 0.012 - FOOT_GRIP.kneeBend, maxY - FOOT_GRIP.kneeBend * 0.5) + stepBob + this.breath * 0.15;
+    const py0 = this.pelvisY;
+    if (!this.kinInit) this.pelvisY = wantY;
+    this.pelvisY = damp(this.pelvisY, wantY, 18, dt);
+    if (this.pelvisY > maxY) this.pelvisY = damp(this.pelvisY, maxY, 30, dt);
+    if (this.kinInit) this.pelvisY = clamp(this.pelvisY, py0 - 1.4 * dt, py0 + 1.4 * dt);
+    // the hips carry mass: their place follows the stance through a critically
+    // damped spring, so a step's first frame accelerates them instead of teleporting
+    const pf = this._pcF || (this._pcF = v3()), pv = this._pcV || (this._pcV = v3());
+    if (!this.kinInit) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }
+    else {
+      const w = 26, ex = pc.x - pf.x, ez = pc.z - pf.z;
+      const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        pv.x += h * (w * w * (pc.x - pf.x) - 2 * w * pv.x); pv.z += h * (w * w * (pc.z - pf.z) - 2 * w * pv.z);
+        pf.x += h * pv.x; pf.z += h * pv.z;
+      }
+      if (ex * ex + ez * ez > 0.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // a teleport (place, knockdown) stays one
+    }
+    // friction: the hips stay where the planted legs can reach (feet never drag)
+    if (this.kinInit && FOOT_GRIP.on) {
+      for (let it = 0; it < 3; it++) for (const s of ['l', 'r']) {
+        const f = this.feet[s]; if (f.override) continue;
+        const st = f.step; if (st && st.t > 0.05) continue;
+        const R = this.legReach(s), h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+        const hx = pf.x + c * h.x + sn * h.z - fm[s].p.x, hz = pf.z - sn * h.x + c * h.z - fm[s].p.z, d = Math.hypot(hx, hz);
+        if (d > R) { const k = (d - R) / d; pf.x -= hx * k; pf.z -= hz * k; pv.multiplyScalar(0.5); }
+      }
+    }
+    // kinetic friction: when the hips cannot reach both planted feet (a hard shove),
+    // the foot left behind slips just enough to stay under its leg
+    if (this.kinInit && FOOT_GRIP.on) for (const s of ['l', 'r']) {
+      const f = this.feet[s]; if (f.override || f.step) continue;
+      const R = this.legReach(s), h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+      const hx = pf.x + c * h.x + sn * h.z, hz = pf.z - sn * h.x + c * h.z, dx = fm[s].p.x - hx, dz = fm[s].p.z - hz, d = Math.hypot(dx, dz);
+      if (d > R) { const k = R / d; fm[s].p.x = hx + dx * k; fm[s].p.z = hz + dz * k; this.toWorld(fm[s].p, this._slip || (this._slip = v3())); f.p.x = this._slip.x; f.p.z = this._slip.z; this.slips = (this.slips || 0) + 1; }
+    }
+    P.pelvisP.set(pf.x, this.pelvisY, pf.z);
+    const hy = this.rec.headY.step(dt), hp = this.rec.head.step(dt);
+    P.nod = bh.nod + hp; P.headRoll = hy * 0.4;
+    if (this.opp) this.toModel(this.opp.headW || this.opp.root.clone().setY(1.25), P.look); else P.look.set(0, 1.35, 3);
+    if (this.lookOverride) P.look.copy(this.lookOverride);
+    P.foot.l = fm.l; P.foot.r = fm.r;
+    // the opponent's blade, as Combat last found it (B2): a contact to respect
+    if (this.bladeContact) { body.oppT = this.time; this.dirToModel(this.bladeContact.normalW, body.oppN).normalize(); }
+    // the physics: trunk, arms and sword
+    body.step(dt);
+    P.anchored = true; P.dt = dt; P.pole = null;
+    this.kinInit = true;
+    rig.solve(P);
+    rig.write(this.armorOffsets);
+    this.group.position.set(this.root.x, 0, this.root.z);
+    this.group.rotation.set(0, this.yaw, 0);
+    this.group.updateMatrixWorld(true);
+    // world sword frame for combat
+    const W = this.swordW;
+    W.prevBase.copy(W.base); W.prevTip.copy(W.tip); W.prevDir.copy(W.dir); W.prevEdge.copy(W.edge);
+    this.swordFrame();
+    this.headW = this.toWorld(rig.mP.head.clone().add(v3(0, 0.05, 0).applyQuaternion(rig.mQ.head)), this.headW || v3());
+  }
+  // the world sword frame from the solved rig (prev* untouched)
+  swordFrame() {
+    const W = this.swordW, rig = this.rig;
+    this.toWorld(rig.swordP, W.base);
+    W.q.setFromAxisAngle(AY, this.yaw).multiply(rig.swordQ);
+    W.dir.copy(AY).applyQuaternion(W.q); W.edge.copy(AZ).applyQuaternion(W.q);
+    W.tip.copy(W.base).addScaledVector(W.dir, SW.tip);
+  }
+  // B2's positional correction: move that point of the sword by dispW (world)
+  // now, through the physical sword and arms, then re-pose with no time step
+  bladeShift(pointW, dispW) {
+    if (!this.body || !this.kinInit || !pointW || !dispW || dispW.lengthSq() < 1e-12) return;
+    const c = this.app && this.app.combat, m = c && c.bladeMass ? c.bladeMass(this) : null;
+    const M = m ? m.M : 3.2, I = m ? m.I : 0.28;
+    const gW = m ? m.grip : this.swordW.base;
+    const gM = this.toModel(gW, this._bsg || (this._bsg = v3()));
+    this.body.shift(this.toModel(pointW, this._bsp || (this._bsp = v3())), this.dirToModel(dispW, this._bsd || (this._bsd = v3())), M, I, gM);
+    this.body.outHands();
+    const P = this.P, dt = P.dt; P.dt = 0;
+    this.rig.solve(P);
+    P.dt = dt;
+    this.rig.write(this.armorOffsets);
+    this.swordFrame();
+  }
+  // B2's blade contact: an impulse (N s, world) at a world point of the blade.
+  // It enters the rigid sword and, through the grips, the arms and trunk.
+  bladeImpulse(pointW, impulseW) {
+    if (!this.body || !pointW || !impulseW) return;
+    this.body.impulse(this.toModel(pointW, this._bip || (this._bip = v3())), this.dirToModel(impulseW, this._bij || (this._bij = v3())));
+  }
+  update(dt) {
+    this.time += dt;
+    this.updateRoot(dt);
+    const D = this.drive; D.rate = 7; D.tone = 'guard'; D.aim = 0.3; D.prog = null; D.preRate = 0;
+    if (this.action) {
+      this.action.t += dt * this.ts * (this.action.tsMul || 1);
+      this.action.update(dt);
+      if (this.action.done) { const a = this.action; this.action = null; a.end && a.end(); if (this.queue.length) this.begin(this.queue.shift()); }
+    } else {
+      // settle into the guard
+      const g = guardPose(this.guard.name, this.guard.s, this._gp || (this._gp = new Pose()));
+      this.idleLife(g);
+      // the guard is the target; the body settles into it on its own
+      this.pose.copy(g);
+      D.rate = 6; D.tone = 'idle';
+    }
+    this.updateFeet(dt);
+    this.build(dt);
+  }
+  idleLife(g) { // the guard breathes: point drifts a little, weight rocks
+    const t = this.time + this.idx * 3.1;
+    g.H.x += 0.012 * Math.sin(t * 0.9); g.H.y += 0.01 * Math.sin(t * 1.3 + 1); g.H.z += 0.01 * Math.sin(t * 0.7 + 2);
+    g.b.weight += 0.06 * Math.sin(t * 0.5);
+  }
+  begin(a) {
+    if (this.action && this.action.end) this.action.end(true);
+    this.action = a; a.f = this; a.t = 0; a.start = this.pose.clone(); a.init && a.init();
+    return a;
+  }
+  setGuard(name, s) { this.guard = { name, s }; }
+}

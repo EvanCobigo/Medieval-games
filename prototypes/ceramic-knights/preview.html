@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<html><head><meta charset="utf-8">
+<style>
+  body { margin: 0; background: #2e3138; font: 13px system-ui, sans-serif; color: #e8e8e8; }
+  #g { position: relative; width: 1200px; height: 1200px; }
+  .lab { position: absolute; padding: 3px 7px; background: rgba(0,0,0,.55); border-radius: 0 0 4px 0; }
+  .ttl { position: absolute; right: 0; bottom: 0; padding: 4px 8px; background: rgba(0,0,0,.55); }
+</style></head>
+<body><div id="g"><canvas id="c" width="1200" height="1200"></canvas></div>
+<script src="/vendor/build/three.min.js"></script>
+<script src="/vendor/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+const T = THREE;
+T.ColorManagement.legacyMode = false;
+const R = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+R.outputEncoding = T.sRGBEncoding;
+R.toneMapping = T.ACESFilmicToneMapping;
+R.toneMappingExposure = 1.05;
+R.localClippingEnabled = true;
+R.setScissorTest(true);
+const scene = new T.Scene();
+scene.add(new T.HemisphereLight(0xdfe6f0, 0x3a3328, 0.95));
+const key = new T.DirectionalLight(0xffffff, 1.5); scene.add(key);
+const fill = new T.DirectionalLight(0x9fb4ff, 0.45); fill.position.set(-2, 1, -2); scene.add(fill);
+const cam = new T.PerspectiveCamera(30, 1, 0.005, 20);
+
+function kindOf(o) { while (o) { if (o.userData && o.userData.kind) return o.userData; o = o.parent; } return {}; }
+
+new T.GLTFLoader().load('/model.glb', (g) => {
+  const root = g.scene; scene.add(root);
+  const ex = root.userData || {};
+  const parts = [], under = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const k = kindOf(o);
+    if (k.kind === 'part') { o.userData.side = k.side; parts.push(o); }
+    if (k.kind === 'underlayer') under.push(o);
+  });
+  under.forEach((m) => { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.45; m.material.depthWrite = false; });
+  const C = new T.Vector3().fromArray(ex.focus.center);
+  const rad = ex.focus.radius;
+  const n = new T.Vector3().fromArray(ex.section.normal).normalize();
+  const plane = new T.Plane(n.clone().negate(), n.dot(C));
+  // wire overlays and section twins
+  const wires = [], secs = [];
+  parts.forEach((m) => {
+    const w = new T.LineSegments(new T.WireframeGeometry(m.geometry), new T.LineBasicMaterial({ color: 0x111111 }));
+    w.visible = false; m.add(w); wires.push(w);
+    const sf = new T.Mesh(m.geometry, m.material.clone()); sf.material.clippingPlanes = [plane];
+    const sb = new T.Mesh(m.geometry, new T.MeshBasicMaterial({ color: 0xff2a2a, side: T.BackSide, clippingPlanes: [plane] }));
+    sf.visible = sb.visible = false; m.add(sf); m.add(sb); secs.push([m, sf, sb]);
+  });
+  const perp = Math.abs(n.y) > 0.9 ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 1, 0);
+  const V = [
+    { name: 'front', dir: [0, 0.08, 1] },
+    { name: 'side (knight\'s left)', dir: [1, 0.08, 0] },
+    { name: 'back', dir: [0, 0.08, -1] },
+    { name: 'three-quarter', dir: [0.8, 0.35, 1] },
+    { name: 'top', dir: [0.05, 1, 0.3] },
+    { name: 'section: red = solid wall', section: true },
+    { name: 'wireframe front', dir: [0, 0.08, 1], wire: true },
+    { name: 'wireframe side', dir: [1, 0.08, 0], wire: true },
+    { name: 'from below (hollow?)', dir: [0.35, -1, 0.55] },
+  ];
+  const dist = rad / Math.sin(15 * Math.PI / 180) * 1.08;
+  V.forEach((v, i) => {
+    const x = (i % 3) * 400, y = 800 - Math.floor(i / 3) * 400;
+    R.setViewport(x, y, 400, 400); R.setScissor(x, y, 400, 400);
+    scene.background = new T.Color(v.section ? 0x1f2228 : 0x2e3138);
+    let d;
+    if (v.section) d = n.clone().add(perp.clone().multiplyScalar(0.35)).normalize();
+    else d = new T.Vector3().fromArray(v.dir).normalize();
+    cam.position.copy(C).addScaledVector(d, dist);
+    cam.up.set(0, 1, 0);
+    if (Math.abs(d.y) > 0.95) cam.up.set(0, 0, -1);
+    if (v.section && Math.abs(n.y) > 0.9) cam.up.set(0, 0, -1);
+    cam.lookAt(C);
+    key.position.copy(cam.position).add(new T.Vector3(0.6, 1.2, 0.3));
+    under.forEach((m) => (m.visible = !v.section && !v.wire));
+    parts.forEach((m) => {
+      m.material.visible = !v.section;
+      m.visible = !(v.section || v.wire) || m.userData.side !== 'r';
+    });
+    wires.forEach((w) => (w.visible = !!v.wire));
+    secs.forEach(([m, sf, sb]) => { sf.visible = sb.visible = !!v.section && m.userData.side !== 'r'; });
+    R.render(scene, cam);
+    const l = document.createElement('div'); l.className = 'lab'; l.textContent = v.name;
+    l.style.left = (i % 3) * 400 + 'px'; l.style.top = Math.floor(i / 3) * 400 + 'px';
+    document.getElementById('g').appendChild(l);
+  });
+  const t = document.createElement('div'); t.className = 'ttl'; t.textContent = ex.label || '';
+  document.getElementById('g').appendChild(t);
+  window.__done = true;
+}, undefined, (e) => { console.error('load failed', e); window.__done = true; });
+</script></body></html>

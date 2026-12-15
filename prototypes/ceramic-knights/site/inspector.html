@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ceramic knight</title>
+<meta name="claude:search" content="A 3D viewer of a five-foot knight's modular ceramic armor for a medieval strategy game: helmet, breastplate and backplate, pauldrons, rerebraces, vambraces, padded cuisses and poleyns, each modelled as a solid, hollow, low-poly piece and assembled on a padded body. Explode the armor, cut a section to see the wall thickness, show wireframes, convex physics colliders and the skeleton with armor helper bones, play a rig test, switch between two noble houses, and inspect each piece's bone, pivot, mass and sockets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#14161b);--ink:light-dark(#1d1c1a,#ece8df);--mute:light-dark(#5f5b53,#a7a296);--line:light-dark(#e2ded5,#2b2e36);--card:light-dark(#f2efe8,#1b1e25);--acc:#d39a2e;--dusk:light-dark(#3e5178,#9cb0d8);--cut:light-dark(#b8382d,#e0675a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Grenze Gotisch","UnifrakturMaguntia",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(36px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+header{padding:20px max(4vw,16px) 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+header p{margin:0;color:var(--mute);max-width:66ch}
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);border-block:1px solid var(--line)}
+#stage{position:relative;min-height:clamp(440px,78vh,820px);background:linear-gradient(#9cb1d2 0%,#d8d3c3 50%,#8d8862 57%,#5b5840 100%);overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab}
+#cv:active{cursor:grabbing}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#2a2520;font-size:18px;text-align:center;padding:20px}
+.tag{position:absolute;bottom:12px;padding:4px 10px;border-radius:6px;background:rgba(20,18,15,.62);color:#f3eee3;font-size:14px;pointer-events:none;max-width:calc(50% - 18px)}
+#tagL{left:12px}#tagR{right:12px;text-align:right}
+#hint{position:absolute;top:10px;left:12px;color:#2b2620;font-size:14px;opacity:.8;pointer-events:none}
+#panel{padding:18px max(2.4vw,16px) 22px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line)}
+fieldset{border:0;margin:0;padding:0}
+legend{font-weight:700;font-size:15px;margin-bottom:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1d1406;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--dusk);outline-offset:2px}
+.cutrow{display:grid;grid-template-columns:auto minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px;margin-top:8px}
+.cutrow output{color:var(--mute);text-align:right}
+input[type=range]{width:100%;accent-color:var(--cut);min-height:32px}
+#pieces{display:grid;gap:4px;padding-top:12px;border-top:1px solid var(--line)}
+#pieces .row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:stretch}
+#pieces .row button{min-height:40px;padding:6px 10px;font-size:15px}
+#pieces .eye{padding:0;font-size:18px}
+#pieces .eye[aria-pressed=false]{opacity:.55}
+#pieces .pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left}
+#pieces .pick span:last-child{color:var(--mute);font-variant-numeric:tabular-nums}
+#pieces .pick[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+#tot{font-size:15px;color:var(--mute)}
+dl{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr);gap:5px 12px;margin:0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+#detail{padding-top:12px;border-top:1px solid var(--line)}
+#detail h3{margin:0 0 6px;font-size:18px}
+#notes{padding:clamp(28px,4vw,56px) max(4vw,16px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 34px;max-width:1240px}
+.grid p{margin:0;max-width:62ch}
+.grid strong{display:block;font-size:17px;margin-bottom:2px}
+.sw{display:inline-block;width:.85em;height:.85em;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid rgba(0,0,0,.25)}
+code{font-size:.92em;background:var(--card);padding:0 4px;border-radius:4px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#stage{min-height:0;height:clamp(380px,66vh,640px)}#panel{border-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ceramic knight</h1>
+  <p>Every piece of the five-foot knight's armor, modelled on its own as a hollow, low-poly solid, then assembled on a padded body and rigged for animation and physics.</p>
+</header>
+<main>
+  <section id="stage" aria-label="3D view of the knight's armor">
+    <canvas id="cv"></canvas>
+    <div id="load">Firing the armor…</div>
+    <div id="hint">Drag to turn · scroll or pinch to zoom · tap a piece to inspect it</div>
+    <div class="tag" id="tagL"></div>
+    <div class="tag" id="tagR" hidden></div>
+  </section>
+  <aside id="panel">
+    <fieldset><legend>House</legend><div class="seg" data-k="house">
+      <button id="house-aurel" data-v="aurel">Aurel</button><button id="house-vesper" data-v="vesper">Vesper</button></div></fieldset>
+    <fieldset><legend>Assembly</legend><div class="seg" data-k="explode">
+      <button id="ex-0" data-v="0">Assembled</button><button id="ex-1" data-v="1">Exploded</button></div></fieldset>
+    <fieldset><legend>Inspect</legend><div class="seg">
+      <button id="t-section" data-t="section">Section cut</button><button id="t-wire" data-t="wire">Wireframe</button><button id="t-col" data-t="colliders">Colliders</button><button id="t-skel" data-t="skeleton">Skeleton</button><button id="t-under" data-t="under">Padded body</button></div>
+      <label class="cutrow" id="cutrow" hidden><span>Cut at</span><input id="cut" type="range" min="-0.30" max="0.30" step="0.005" value="0.01" aria-label="Section cut position, left to right"><output id="cutv">0.01 m</output></label></fieldset>
+    <fieldset><legend>Motion</legend><div class="seg">
+      <button id="t-rig" data-t="rig">Rig test</button><button id="t-spin" data-t="spin">Turntable</button><button id="reset">Reset view</button></div></fieldset>
+    <div id="pieces" aria-label="Armor pieces"></div>
+    <div id="tot"></div>
+    <div id="detail" hidden></div>
+  </aside>
+</main>
+<section id="notes">
+  <h2>How the armor is built</h2>
+  <div class="grid" id="notegrid">
+    <p><strong>Solid pieces, not surfaces</strong>Each piece is a closed volume: a glazed outer skin, an unglazed bisque inner skin and a brass-rimmed wall joining them at every edge, eye slit and arm hole. Turn on the section cut and the wall shows red where it is sliced.</p>
+    <p><strong>Hollow, with no face</strong>Nothing is inside the helmet; look through the eye slits and you see the bisque of its back wall. The padded body is only there for fit, and you can hide it.</p>
+    <p><strong>Medium to low poly</strong>Triangles go to silhouette and curvature: domes, rolled edges, lames. Flat runs stay coarse. Turn on wireframe to see the topology of every piece.</p>
+    <p><strong>Seven pieces, one contract</strong>Each piece was modelled separately against the same padded body and a layering contract, so they fit when assembled: pauldrons ride 20 mm off the body over the breastplate and rerebraces, and poleyns ride over the cuisse padding.</p>
+    <p><strong>Ready to rig</strong>Every piece hangs from its own <code>armor_*</code> helper bone placed at a joint, weighted 1.0, so it moves rigidly. Knee guards follow half the knee bend and pauldrons a third of the arm's swing; play the rig test to watch.</p>
+    <p><strong>Ready for physics</strong>Each piece carries its mass from volume (ceramic at 2.4 g/cm³, padding at 0.25), centre of mass, inertia, convex <code>UCX_</code> colliders that follow its curve, and named sockets for the plume and house roundels.</p>
+  </div>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const S = {house:'aurel', explode:'0', section:false, cut:0.01, wire:false, colliders:false, skeleton:false, under:true, rig:false, spin:true, sel:null, hidden:[]};
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (still) S.spin = false;
+const HOUSES = {
+  aurel: {name:'House Aurel', glaze:0xe6dcc6, trim:0xd1a447, trimMetal:.8, bisque:0xc9b896, cloth:0x8e2a22, padding:0xa38a5a, gamb:0x8f7a55, leather:0x5b3a24, iron:0x4a4a50, charge:'sun'},
+  vesper:{name:'House Vesper', glaze:0x4b5d83, trim:0xc9ccd6, trimMetal:.85, bisque:0xa9aab0, cloth:0x5d66b5, padding:0x5e6272, gamb:0x565b6b, leather:0x3b3530, iron:0x55575e, charge:'star'}
+};
+const LABEL = {helmet:'Helmet', breastplate:'Breastplate', backplate:'Backplate', pauldron:'Pauldron', rerebrace:'Rerebrace (upper arm)', vambrace:'Vambrace (forearm)', cuisse:'Cuisse (thigh padding)', poleyn:'Poleyn (knee)'};
+const EXPLODE = {helmet:[0,.26,.02], breastplate:[0,.02,.24], backplate:[0,.02,-.24], pauldron:[.2,.1,0], rerebrace:[.2,.02,0], vambrace:[.24,-.04,.04], cuisse:[.16,0,.1], poleyn:[.08,-.02,.22]};
+const nice = n => n.replace(/_(l|r)$/, (m, s) => s === 'l' ? ' (left)' : ' (right)');
+const base = n => n.replace(/_(l|r)$/, '');
+
+function buttons() {
+  document.querySelectorAll('.seg[data-k] button').forEach(b => b.setAttribute('aria-pressed', String(S[b.parentElement.dataset.k]) === b.dataset.v));
+  document.querySelectorAll('button[data-t]').forEach(b => b.setAttribute('aria-pressed', !!S[b.dataset.t]));
+  $('#cutrow').hidden = !S.section;
+}
+
+function start(saved) {
+  if (saved && typeof saved === 'object') for (const k in S) if (k in saved) S[k] = saved[k];
+  window.claude?.hot?.snapshot?.(() => S);
+  buttons();
+  if (!window.THREE || !THREE.OrbitControls || !THREE.GLTFLoader) { $('#load').textContent = 'The 3D library did not load. Check the connection and reload.'; return; }
+  const T = THREE;
+  if (T.ColorManagement) T.ColorManagement.legacyMode = false;
+
+  const R = new T.WebGLRenderer({canvas: $('#cv'), antialias: true, alpha: true});
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  R.outputEncoding = T.sRGBEncoding;
+  R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  R.localClippingEnabled = true;
+  const scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(30, 1, 0.02, 40);
+  const ctl = new T.OrbitControls(cam, R.domElement);
+  ctl.enableDamping = true; ctl.enablePan = false; ctl.minDistance = 0.5; ctl.maxDistance = 7; ctl.maxPolarAngle = 1.62; ctl.autoRotateSpeed = 1.0;
+
+  const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
+  const tex = (c, srgb = true) => { const t = new T.CanvasTexture(c); if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+
+  const skyC = canvas(8, 256, (g, w, h) => { const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#6f88b4'); l.addColorStop(.44, '#d9ccb0'); l.addColorStop(.52, '#7c7556'); l.addColorStop(1, '#2f2c1f'); g.fillStyle = l; g.fillRect(0, 0, w, h); });
+  const env = new T.Scene();
+  env.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.MeshBasicMaterial({map: tex(skyC), side: T.BackSide})));
+  const sunBall = new T.Mesh(new T.SphereGeometry(1.1, 16, 8), new T.MeshBasicMaterial({color: new T.Color(3.2, 2.8, 2)}));
+  sunBall.position.set(-4.5, 6, 4.5); env.add(sunBall);
+  scene.environment = new T.PMREMGenerator(R).fromScene(env, 0.02).texture;
+
+  scene.add(new T.HemisphereLight(0xdfe6f0, 0x4a4430, 0.35));
+  const sun = new T.DirectionalLight(0xfff1dc, 2.1);
+  sun.position.set(-2.2, 4, 3); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, {left: -1.2, right: 1.2, top: 2, bottom: -0.3, near: 0.5, far: 9});
+  scene.add(sun);
+
+  // ground
+  const groundC = canvas(256, 256, (g) => { g.fillStyle = '#6c6a4a'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${40 + Math.random() * 60},${45 + Math.random() * 50},${25 + Math.random() * 30},.25)`; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 3, 2 + Math.random() * 3); } });
+  const gt = tex(groundC); gt.repeat.set(6, 6);
+  const ground = new T.Mesh(new T.CircleGeometry(6, 48), new T.MeshStandardMaterial({map: gt, roughness: .95}));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+  // quilting for cloth
+  const quilt = tex(canvas(128, 128, (g) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = 'rgba(60,45,30,.35)'; g.lineWidth = 3;
+    for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke(); }
+    g.strokeStyle = 'rgba(60,45,30,.12)'; g.lineWidth = 1; for (let i = 16; i < 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.stroke(); }
+  }));
+  quilt.repeat.set(1.5, 1.5);
+
+  // materials, all patched so back faces paint the section colour
+  const CUT = new T.Color(0xc23a2e);
+  const patch = (m) => {
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (!gl_FrontFacing) gl_FragColor = vec4(' + CUT.r.toFixed(3) + ',' + CUT.g.toFixed(3) + ',' + CUT.b.toFixed(3) + ',1.0);');
+    };
+    return m;
+  };
+  const M = {
+    glaze: patch(new T.MeshPhysicalMaterial({roughness: .3, clearcoat: .7, clearcoatRoughness: .18, envMapIntensity: 1})),
+    trim: patch(new T.MeshStandardMaterial({roughness: .3})),
+    bisque: patch(new T.MeshStandardMaterial({roughness: .92})),
+    padding: patch(new T.MeshStandardMaterial({roughness: .96, map: quilt})),
+    leather: patch(new T.MeshStandardMaterial({roughness: .62})),
+    iron: patch(new T.MeshStandardMaterial({roughness: .45, metalness: .8})),
+    gambeson: patch(new T.MeshStandardMaterial({roughness: .96, map: quilt})),
+    cloth: new T.MeshStandardMaterial({roughness: .85}),
+    charge: new T.MeshStandardMaterial({roughness: .3}),
+    collider: new T.MeshBasicMaterial({color: 0x37e07a, wireframe: true, transparent: true, opacity: .8, depthTest: false})
+  };
+  const HL = {}; // highlighted twins for the selected piece
+  for (const k of ['glaze', 'trim', 'bisque', 'padding', 'leather', 'iron']) { HL[k] = patch(M[k].clone()); }
+  const ARMOR_MATS = ['glaze', 'trim', 'bisque', 'padding', 'leather', 'iron'];
+
+  function paint() {
+    const h = HOUSES[S.house];
+    M.glaze.color.setHex(h.glaze); M.trim.color.setHex(h.trim); M.trim.metalness = h.trimMetal;
+    M.bisque.color.setHex(h.bisque); M.padding.color.setHex(h.padding); M.gambeson.color.setHex(h.gamb);
+    M.leather.color.setHex(h.leather); M.iron.color.setHex(h.iron); M.cloth.color.setHex(h.cloth);
+    M.charge.color.setHex(h.trim); M.charge.metalness = h.trimMetal;
+    for (const k in HL) { HL[k].color.copy(M[k].color); HL[k].metalness = M[k].metalness; HL[k].emissive = new T.Color(0x5a3a08); HL[k].emissiveIntensity = .55; }
+    charges.forEach(c => c.update());
+  }
+
+  // ------- load the rigged knight -------
+  const pieces = {};  // name -> {name, ex, meshes, bone, restPos, explodeLocal, pick}
+  const colliders = [], sockets = {}, constraints = [], charges = [];
+  let root, under = [], skelHelper, axes = [], bones = {}, rest = {};
+
+  new T.GLTFLoader().load('knight_armor_rigged.glb', (g) => {
+    root = g.scene; scene.add(root);
+    root.updateMatrixWorld(true);
+    root.traverse(o => {
+      if (o.isBone) { bones[o.name] = o; rest[o.name] = {q: o.quaternion.clone(), p: o.position.clone()}; }
+    });
+    // pieces: nodes with extras.armor_part
+    root.traverse(o => {
+      const ex = o.userData;
+      if (ex && ex.armor_part && !o.isBone) {
+        const p = pieces[ex.armor_part] = {name: ex.armor_part, ex, meshes: [], bone: null};
+        o.traverse(m => { if (m.isMesh) { p.meshes.push(m); m.castShadow = true; m.receiveShadow = true; m.userData.matName = m.material.name; m.material = M[m.material.name] || M.glaze; } });
+      }
+      if (ex && ex.underlayer) o.traverse(m => { if (m.isMesh) { under.push(m); m.castShadow = m.receiveShadow = true; m.material = M[m.material.name === 'leather' ? 'leather' : 'gambeson']; } });
+      if (ex && ex.collider) o.traverse(m => { if (m.isMesh) { m.material = M.collider; m.visible = false; m.renderOrder = 5; colliders.push(m); } });
+      if (ex && ex.socket) sockets[ex.part + ':' + ex.socket] = o;
+    });
+    // bones, explode vectors (in the parent bone's space), constraints, pick proxies
+    const sk = Object.values(pieces)[0].meshes[0].skeleton;
+    for (const p of Object.values(pieces)) {
+      p.bone = bones[p.ex.armor_bone];
+      const parent = p.bone.parent;
+      const side = /_r$/.test(p.name) ? -1 : 1;
+      const w = EXPLODE[base(p.name)] || [0, 0, 0];
+      const vw = new T.Vector3(w[0] * side, w[1], w[2]);
+      const qp = new T.Quaternion(); parent.getWorldQuaternion(qp);
+      p.explodeLocal = vw.applyQuaternion(qp.invert());
+      if (p.ex.constraint && p.ex.constraint.type === 'copy_rotation') constraints.push({b: p.bone, src: bones[p.ex.constraint.source], f: p.ex.constraint.factor});
+      // pick proxy: same geometry, carried by the armour bone through its inverse bind matrix
+      const bi = sk.bones.indexOf(p.bone);
+      p.meshes.forEach(m => {
+        const pm = new T.Mesh(m.geometry, new T.MeshBasicMaterial());
+        pm.visible = false; pm.matrixAutoUpdate = false; pm.matrix.copy(sk.boneInverses[bi]); pm.userData.piece = p.name;
+        p.bone.add(pm); (p.picks ||= []).push(pm);
+      });
+    }
+    skelHelper = new T.SkeletonHelper(root); skelHelper.visible = false; scene.add(skelHelper);
+    for (const n in bones) if (n.startsWith('armor_')) { const a = new T.AxesHelper(0.06); a.visible = false; a.material.depthTest = false; a.renderOrder = 6; bones[n].add(a); axes.push(a); }
+    addCharges();
+    $('#load').hidden = true;
+    list(); paint(); apply(); detail();
+  }, undefined, () => { $('#load').textContent = 'The armor model did not load. Reload the page to try again.'; });
+
+  // ------- house charges on the sockets: plume, roundels, chest emblem -------
+  function chargeShape(kind, r) {
+    const s = new T.Shape();
+    if (kind === 'sun') {
+      const n = 12; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2, rr = i % 2 ? r * .55 : r; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+    } else {
+      const n = 4; for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? r * .28 : r; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; i ? s.lineTo(x, y) : s.moveTo(x, y); }
+    }
+    return s;
+  }
+  function addCharges() {
+    const roundel = (sock, r) => {
+      if (!sock) return;
+      const grp = new T.Group();
+      const disc = new T.Mesh(new T.CylinderGeometry(r, r, .006, 24), M.cloth); disc.position.y = .002; disc.castShadow = true; grp.add(disc);
+      const em = new T.Mesh(new T.BufferGeometry(), M.charge); em.rotation.x = -Math.PI / 2; em.position.y = .005; grp.add(em);
+      sock.add(grp);
+      charges.push({update() { em.geometry.dispose(); em.geometry = new T.ExtrudeGeometry(chargeShape(HOUSES[S.house].charge, r * .8), {depth: .003, bevelEnabled: false}); }});
+    };
+    for (const k in sockets) {
+      if (k.endsWith(':roundel')) roundel(sockets[k], .03);
+      if (k.endsWith(':emblem')) roundel(sockets[k], .04);
+      if (k.endsWith(':plume')) {
+        const grp = new T.Group();
+        const fm = M.cloth;
+        for (let i = 0; i < 5; i++) {
+          const f = new T.Mesh(new T.SphereGeometry(1, 10, 6), fm);
+          f.scale.set(.012, .07 - i * .006, .02);
+          const a = -0.25 - i * 0.32;
+          f.position.set((i % 2 ? 1 : -1) * .004 * i, .045 + Math.cos(a) * .03 * i, -Math.sin(-a) * .035 * i);
+          f.rotation.x = a; f.castShadow = true; grp.add(f);
+        }
+        sockets[k].add(grp);
+      }
+    }
+  }
+
+  // ------- panel -------
+  const ORDER = ['helmet', 'breastplate', 'backplate', 'pauldron_l', 'pauldron_r', 'rerebrace_l', 'rerebrace_r', 'vambrace_l', 'vambrace_r', 'cuisse_l', 'cuisse_r', 'poleyn_l', 'poleyn_r'];
+  function list() {
+    const names = ORDER.filter(n => pieces[n]).concat(Object.keys(pieces).filter(n => !ORDER.includes(n)));
+    $('#pieces').innerHTML = names.map(n => {
+      const p = pieces[n];
+      const lab = (LABEL[base(n)] || base(n)) + (/_l$/.test(n) ? ', left' : /_r$/.test(n) ? ', right' : '');
+      return `<div class="row"><button class="eye" data-eye="${n}" aria-label="Show ${lab}">👁</button><button class="pick" data-pick="${n}"><span>${lab}</span><span>${p.ex.tris.toLocaleString()} tris · ${p.ex.physics.mass_kg.toFixed(2)} kg</span></button></div>`;
+    }).join('');
+    const tris = names.reduce((a, n) => a + pieces[n].ex.tris, 0), kg = names.reduce((a, n) => a + pieces[n].ex.physics.mass_kg, 0);
+    $('#tot').textContent = `${names.length} pieces · ${tris.toLocaleString()} triangles · ${kg.toFixed(1)} kg of armor`;
+    $('#tagL').textContent = `${HOUSES[S.house].name} · ${names.length} pieces · ${tris.toLocaleString()} tris`;
+  }
+  function detail() {
+    document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-current', String(b.dataset.pick === S.sel)));
+    document.querySelectorAll('[data-eye]').forEach(b => b.setAttribute('aria-pressed', String(!S.hidden.includes(b.dataset.eye))));
+    for (const p of Object.values(pieces)) p.meshes.forEach(m => { const k = m.userData.matName; m.material = (p.name === S.sel && HL[k]) ? HL[k] : (M[k] || M.glaze); });
+    const p = pieces[S.sel];
+    $('#tagR').hidden = !p;
+    if (!p) { $('#detail').hidden = true; return; }
+    const e = p.ex, ph = e.physics, f = v => v.map(x => x.toFixed(3)).join(', ');
+    const lab = (LABEL[base(p.name)] || base(p.name)) + (/_l$/.test(p.name) ? ', left' : /_r$/.test(p.name) ? ', right' : '');
+    $('#tagR').textContent = lab;
+    const solid = ph.components.length === 1 ? 'Closed solid' : `${ph.components.length} closed solids (plates, lames, straps, rivets)`;
+    const rows = [
+      ['Geometry', `${e.tris.toLocaleString()} triangles · ${solid}`],
+      ['Bone', `<code>${e.armor_bone}</code> under <code>${e.parent_bone}</code>`],
+      ['Pivot', `${f(e.pivot_world_rest)} m (rest)`],
+      ['Follows', e.constraint ? `${Math.round(e.constraint.factor * 100)}% of <code>${e.constraint.source}</code>'s rotation` : 'Its parent bone, rigidly'],
+      ['Mass', `${ph.mass_kg.toFixed(2)} kg, ${ph.material}`],
+      ['Centre of mass', `${f(ph.center_of_mass)} m from the pivot`],
+      ['Colliders', `${ph.collider_count} convex hulls · friction ${ph.friction}, bounce ${ph.restitution}`],
+      ['Sockets', Object.keys(e.sockets).length ? Object.keys(e.sockets).map(s => `<code>${s}</code>`).join(', ') : 'None'],
+      ['Hit zone', e.hit_zone]
+    ];
+    $('#detail').hidden = false;
+    $('#detail').innerHTML = `<h3>${lab}</h3><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+  }
+
+  // ------- view state -------
+  const plane = new T.Plane(new T.Vector3(-1, 0, 0), S.cut);
+  function apply() {
+    buttons();
+    const sec = S.section;
+    for (const m of [...Object.values(M), ...Object.values(HL)]) m.clippingPlanes = (sec && m !== M.collider) ? [plane] : null;
+    plane.constant = S.cut; $('#cutv').textContent = (+S.cut).toFixed(2) + ' m'; $('#cut').value = S.cut;
+    for (const k of ARMOR_MATS) for (const m of [M[k], HL[k]]) { const side = sec ? T.DoubleSide : T.FrontSide; if (m.side !== side) { m.side = side; m.needsUpdate = true; } m.wireframe = S.wire; }
+    M.gambeson.wireframe = S.wire; M.leather.wireframe = S.wire;
+    under.forEach(m => m.visible = S.under && !sec);
+    colliders.forEach(m => m.visible = S.colliders);
+    if (skelHelper) skelHelper.visible = S.skeleton;
+    axes.forEach(a => a.visible = S.skeleton);
+    for (const p of Object.values(pieces)) p.meshes.forEach(m => m.visible = !S.hidden.includes(p.name));
+    charges.length && charges.forEach(c => c.update());
+    ctl.autoRotate = S.spin && !still;
+    list();
+  }
+
+  $('#panel').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.parentElement.dataset.k) { S[b.parentElement.dataset.k] = b.dataset.v; if (b.parentElement.dataset.k === 'house') paint(); }
+    else if (b.dataset.t) { S[b.dataset.t] = !S[b.dataset.t]; if (b.dataset.t === 'section' && S.section) { S.spin = false; view(1); } }
+    else if (b.dataset.pick) { S.sel = S.sel === b.dataset.pick ? null : b.dataset.pick; detail(); }
+    else if (b.dataset.eye) { const n = b.dataset.eye; S.hidden = S.hidden.includes(n) ? S.hidden.filter(x => x !== n) : S.hidden.concat(n); detail(); }
+    else if (b.id === 'reset') view(0);
+    apply();
+  });
+  $('#cut').addEventListener('input', (e) => { S.cut = +e.target.value; apply(); });
+
+  // tap to select
+  const ray = new T.Raycaster(), ndc = new T.Vector2(); let down = null;
+  R.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  R.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const r = R.domElement.getBoundingClientRect();
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    const picks = Object.values(pieces).filter(p => !S.hidden.includes(p.name)).flatMap(p => p.picks || []);
+    let hits = ray.intersectObjects(picks, false);
+    if (S.section) hits = hits.filter(h => plane.distanceToPoint(h.point) >= 0);
+    S.sel = hits.length ? hits[0].object.userData.piece : null; detail();
+  });
+
+  // camera
+  const TARGET = new T.Vector3(0, 0.8, 0);
+  let fly = null;
+  function view(kind) {
+    const to = kind === 1 ? new T.Vector3(1.3, 1.36, 0.4) : new T.Vector3(1.1, 1.25, 2.9);
+    const tt = kind === 1 ? new T.Vector3(0, 1.24, 0) : TARGET.clone();
+    fly = {from: cam.position.clone(), to, tf: ctl.target.clone(), tt, t: 0};
+    if (still) { cam.position.copy(to); ctl.target.copy(tt); fly = null; }
+  }
+  cam.position.set(1.1, 1.25, 2.9); ctl.target.copy(TARGET);
+
+  function resize() {
+    const r = R.domElement.parentElement.getBoundingClientRect();
+    R.setSize(r.width, r.height, false); cam.aspect = r.width / r.height;
+    cam.zoom = Math.min(1, cam.aspect / 0.9); cam.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe($('#stage')); resize();
+
+  // ------- animation -------
+  const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0), Z = new T.Vector3(0, 0, 1);
+  const qa = new T.Quaternion(), qb = new T.Quaternion(), qi = new T.Quaternion();
+  let ex = +S.explode, rigT = 0, rigW = 0, last = performance.now();
+  function rot(n, axis, ang) { const b = bones[n]; if (!b) return; b.quaternion.copy(rest[n].q).multiply(qa.setFromAxisAngle(axis, ang)); }
+  function pose(t, w) {
+    const s = Math.sin(t * 3.9), c = Math.cos(t * 3.9), lift = (0.5 - 0.5 * Math.cos(t * 0.55)) * w;
+    rot('thigh_l', X, 0.42 * s * w); rot('thigh_r', X, -0.42 * s * w);
+    rot('calf_l', X, -(0.55 + 0.45 * c) * w * Math.max(0, s + .25)); rot('calf_r', X, -(0.55 - 0.45 * c) * w * Math.max(0, -s + .25));
+    rot('upperarm_l', X, -0.35 * s * w); bones.upperarm_l?.quaternion.multiply(qb.setFromAxisAngle(Z, 0.75 * lift));
+    rot('upperarm_r', X, 0.35 * s * w); bones.upperarm_r?.quaternion.multiply(qb.setFromAxisAngle(Z, -0.75 * lift));
+    rot('lowerarm_l', X, (0.35 + 0.35 * Math.max(0, -s)) * w); rot('lowerarm_r', X, (0.35 + 0.35 * Math.max(0, s)) * w);
+    rot('spine_02', Y, 0.12 * s * w); rot('head', Y, 0.55 * Math.sin(t * 0.8) * w); bones.head?.quaternion.multiply(qb.setFromAxisAngle(X, 0.15 * Math.sin(t * 1.3) * w));
+    rot('pelvis', Y, -0.06 * s * w);
+    for (const c of constraints) {
+      const n = c.b.name, src = c.src.name;
+      qb.copy(rest[src].q).invert().multiply(c.src.quaternion);
+      c.b.quaternion.copy(rest[n].q).multiply(qi.identity().slerp(qb, c.f));
+    }
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const k = still ? 1 : 1 - Math.pow(0.002, dt);
+    ex += (+S.explode - ex) * k;
+    rigW += ((S.rig ? 1 : 0) - rigW) * (still ? 1 : 1 - Math.pow(0.05, dt));
+    if (S.rig || rigW > 0.001) { rigT += dt; pose(rigT, rigW); }
+    for (const p of Object.values(pieces)) if (p.bone) p.bone.position.copy(rest[p.bone.name].p).addScaledVector(p.explodeLocal, ex);
+    if (fly) { fly.t = Math.min(1, fly.t + dt / 0.9); const e = fly.t < .5 ? 2 * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 2) / 2; cam.position.lerpVectors(fly.from, fly.to, e); ctl.target.lerpVectors(fly.tf, fly.tt, e); if (fly.t >= 1) fly = null; }
+    ctl.update();
+    R.render(scene, cam);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__knight = {S, apply, pieces, view};
+}
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
