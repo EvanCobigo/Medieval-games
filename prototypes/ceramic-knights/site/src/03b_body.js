@@ -46,6 +46,13 @@ const PHYS = {
   hardCap: 1,                             // limitsForRefs never widens a cone past 01 JOINT_LIMITS
   limPad: 0.25,                           // a cone limit stays this far past the reference (rad)
   aim: 0.55, aimW: 0.09,                  // feedback toward the planned blade near impact (weight, s)
+  // spin limits (0 = off). The sword's twist about its own grip axis is light
+  // (I 0.004), and the wrist anchors sit WRIST_BACK off that axis: one big joint
+  // correction could spin it a half turn in one substep, and the next frame the
+  // blade is upside down in the fists. dRot caps one positional turn (rad), wMax
+  // a body's angular speed (rad/s; strikes run at a p90 of ~42), swIy
+  // the sword's twist inertia (kg m^2).
+  dRot: 0.15, wMax: 60, swIy: 0.004,
 };
 const BODY_SWIVELS = [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8];
 const STAGE = ['pelvis', 'thorax', 'shoulder', 'elbow', 'wrist'];
@@ -127,12 +134,13 @@ class RB {
 const _w1 = v3(), _w2 = v3();
 function wPos(b, r, n) { if (!b) return 0; _w1.crossVectors(r, n); b.invI(_w1, _w2); return b.im + _w1.dot(_w2); }
 function wRot(b, n) { if (!b) return 0; b.invI(n, _w2); return n.dot(_w2); }
+function capRot(v) { const m = PHYS.dRot; if (m > 0) { const l = v.length(); if (l > m) v.multiplyScalar(m / l); } return v; }
 function pushPos(b, r, n, dl) { // positional impulse dl along n at r
   if (!b) return;
   if (b.im) b.x.addScaledVector(n, dl * b.im);
-  _w1.crossVectors(r, n).multiplyScalar(dl); b.invI(_w1, _w2); rotBy(b.q, _w2.x, _w2.y, _w2.z);
+  _w1.crossVectors(r, n).multiplyScalar(dl); b.invI(_w1, _w2); capRot(_w2); rotBy(b.q, _w2.x, _w2.y, _w2.z);
 }
-function pushRot(b, n, dl) { if (!b) return; _w1.copy(n).multiplyScalar(dl); b.invI(_w1, _w2); rotBy(b.q, _w2.x, _w2.y, _w2.z); }
+function pushRot(b, n, dl) { if (!b) return; _w1.copy(n).multiplyScalar(dl); b.invI(_w1, _w2); capRot(_w2); rotBy(b.q, _w2.x, _w2.y, _w2.z); }
 function pushVel(b, r, J) { // velocity impulse J at r (r null: pure angular J)
   if (!b) return;
   if (r) { if (b.im) b.v.addScaledVector(J, b.im); _w1.crossVectors(r, J); b.invI(_w1, _w2); }
@@ -224,7 +232,7 @@ class UpperBody {
       fa_l: new RB('lowerarm_l', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
       ua_r: new RB('upperarm_r', 2.4, [0.012, 0.003, 0.012], [0, 0.45 * L.ua, 0]),
       fa_r: new RB('lowerarm_r', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
-      sw: new RB('sword', 2.4, [0.16, 0.004, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
+      sw: new RB('sword', 2.4, [0.16, PHYS.swIy, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
     };
     this.list = [B.pel, B.tho, B.ua_l, B.fa_l, B.ua_r, B.fa_r, B.sw];
     this.dyn = this.list.filter((b) => b.im > 0);
@@ -624,8 +632,10 @@ class UpperBody {
     const gy = -PHYS.g * (1 - PHYS.gComp);
     for (let i = 0; i < n; i++) {
       const u = (i + 1) / n;
-      // integrate
+      // integrate (spin capped first: blade impulses between frames and the joints'
+      // velocities both feed it)
       for (const b of this.list) {
+        if (PHYS.wMax > 0 && b.w.lengthSq() > PHYS.wMax * PHYS.wMax) b.w.setLength(PHYS.wMax);
         b.px.copy(b.x); b.pq.copy(b.q);
         if (b.im) { b.v.y += h * gy; b.v.addScaledVector(this.acc, -h * PHYS.fict); b.x.addScaledVector(b.v, h); }
         rotBy(b.q, b.w.x * h, b.w.y * h, b.w.z * h);
@@ -833,7 +843,9 @@ class UpperBody {
     e.setFromQuaternion(_pq, 'YXZ');
     // the hips' tilt is limited by the legs standing under them: a pelvis rolled
     // past this would lift a hip out of reach of its planted foot
-    const tl = PHYS.pelTilt;
+    // (with the hip's range on, 01 HIP_ROM.pelTilt: a tilted pelvis is hip flexion over a planted
+    // leg, so the trunk's lean is taken by the spine)
+    const tl = HIP_ROM.on ? HIP_ROM.pelTilt : PHYS.pelTilt;
     if (!f.down && (Math.abs(e.x) > tl || Math.abs(e.z) > tl)) {
       e.x = clamp(e.x, -tl, tl); e.z = clamp(e.z, -tl, tl);
       B.pel.q.setFromEuler(e).multiply(rig.rmQ.pelvis); B.pel.w.multiplyScalar(0.5);

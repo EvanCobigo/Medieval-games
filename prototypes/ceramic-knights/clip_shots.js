@@ -5,7 +5,7 @@
 // Every shot has two passes: `_n` normal, and `_x` x-ray where all armour is 35% transparent
 // (depthWrite off) and the arm pieces + sword are drawn solid with depthTest off (left arm cyan,
 // right arm yellow, sword magenta), so arms/blade inside the torso or helm show through.
-// Writes PNGs, a contact sheet per technique (sheet_<tech>.png) and overview.png.
+// PRE='js' runs after load (a switch for a before/after pair). Writes PNGs, a contact sheet per technique (sheet_<tech>.png) and overview.png.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs'), cp = require('child_process');
 const ARMOR = __dirname, VENDOR = path.join(ARMOR, '..', 'knight', 'vendor', 'package');
@@ -38,6 +38,7 @@ const VIEWS = ['front', 'side', 'rts'];
   const errs = []; p.on('pageerror', (e) => errs.push(e.stack));
   await p.goto('http://site.local/');
   await p.waitForFunction('window.__duel && window.__duel.bout', null, { timeout: 120000 });
+  if (process.env.PRE) await p.evaluate(process.env.PRE);   // e.g. PRE='SHOULDER_ROM.on = 0' for a before/after pair
   await p.addStyleTag({ content: '#hud,#ticker,#banner,#duelPanel,#armorPanel,header,nav,.panel{display:none!important}' });
   await p.evaluate(() => {
     Object.assign(window, window.__k);
