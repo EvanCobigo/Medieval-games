@@ -7,16 +7,16 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
 
 - **Live page:** the "Ceramic knights" artifact on claude.ai. Its version `1797292053-85af`
   is the hard-armour-collision build. **This folder is newer than the artifact:** foot
-  friction, forward guards, output smoothing and knee bend are here but not published.
+  friction, forward guards, output smoothing, knee bend and the mesh fixes are here but not published.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
   with `site/knight.json` built from `site/knight.glb`). Battle mode test build:
   `battle_build.py` → `out/battle/index.html`.
 - **Mesh pipeline:** Python (`parts/`, `restyle.py`, `rigkit.py`, `export_rts.py`). Needs numpy,
   scipy and pyfqmr (the working copy used a vendored `pylib/`, not committed:
   `PYTHONPATH=<pylib>:. python3 export_rts.py <clips.json>`).
-- **Baked clips:** `site/knight.glb` holds clips baked *before* this session's motion changes
-  (`clips8`). Re-bake before publishing: `node bake.js out/knight/clips9.json`, then
-  `export_rts.py out/knight/clips9.json`, `build_site.py`, `battle_build.py`.
+- **Baked clips:** `site/knight.glb` holds 12 clips baked on the current mesh and motion code
+  (`clips9`). Re-bake after any change to poses or motion: `node bake.js out/knight/clips10.json`,
+  then `export_rts.py out/knight/clips10.json`, `build_site.py`, `battle_build.py`.
 
 ## What changed in this session (not yet published)
 
@@ -29,6 +29,9 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
 | Output smoother: critically damped spring on arm bone rotations after the contact pass | `01_core.js` `Rig.smoothArms` | `OUT_SMOOTH` |
 | The other arm's pauldron is a contact obstacle | `01_core.js` `armWorst` | `HARD.paul` |
 | Standing knee bend | `03_fighter.js` `build` | `FOOT_GRIP.kneeBend` |
+| Right pauldron cap was built over the left shoulder (sign bug); both caps narrowed on the neck side; helmet rim raised and narrowed | `rts.py` `pauldron()`, helmet rings | — |
+| Torso ~9% narrower, 5% shallower (plates and padded skirt); sim torso volume follows (baked into the GLB extras) | `rts.py` | `TORSO_W`, `TORSO_Z` |
+| Helmet plume removed (no `plume` socket is exported, so no feathers are added) | `rts.py` | `PLUME = False` |
 
 Measured (60 s probes, seeds 7–8; runs are not deterministic, expect ±3–5 points):
 
@@ -40,20 +43,17 @@ Measured (60 s probes, seeds 7–8; runs are not deterministic, expect ±3–5 p
 | Elbow jerk | ~22% | ~11% |
 | Tip jerk (includes fast strikes) | ~46% | ~43% |
 | Arm-in-body overlap | ~5–6% | ~7% |
-| Hit rate (attacks landed) | 24% | 29% |
-
-## In flight when this note was written
-
-A mesh subagent was working in a separate scratch copy on: (1) right pauldron vs helmet overlap
-(~20% of frames), (2) thinning the torso 8–10% and updating the sim's torso collision rows to
-match, (3) removing the helmet plume behind a flag. **None of that is in this commit.** Redo it
-here if that copy is gone: the pieces are `parts/pauldron.py`, `parts/helmet.py`,
-`parts/breastplate.py`, `restyle.py` (torso widen/deepen factors, `torso_hull`).
+| Hit rate (attacks landed) | 24% | 29–31% |
+| Any armour piece >1 cm inside another (`armour_clip.js`) | 96.5% | 34% |
+| Right pauldron inside helmet | 42% | 0.6% |
+| Pauldron inside pauldron | 3–13% | 0% |
 
 ## Known issues, ranked (from the QA subagents and probes)
 
 1. **RTS readability:** helmet and pauldrons hide the arms and hilt from above, so guards look
-   alike. Shrink or tilt the pauldrons, contrast the gauntlets or hilt.
+   alike (checked before the pauldron fix; look again). Contrast the gauntlets or hilt.
+1a. **Forearm plates still cross** (`vambrace_l~vambrace_r` ~17% of frames): the two hands on one
+   grip bring the cuffs together. The contact pass trims the cuff by each hand on purpose.
 2. **Recovery poses read badly:** zorn recovery flings both arms up; ober recovery ducks the head
    into the chest. Limit spine twist and head pitch in recovery.
 3. **Knights overlap at close range** (helms or torsos in mittel recovery). Roots keep 0.70 m

@@ -119,6 +119,8 @@ THIGH, SHIN = 0.205, 0.205             # (stocky: 0.296, 0.292)
 ANK = np.array([0.104, 0.074, -0.010])
 TOE = np.array([0.104, 0.017, 0.112])
 HELM_TOP = 0.235                       # helm crown above the head joint
+PLUME = False                          # the feather plume on the helm (the page hangs it on the 'plume' socket)
+TORSO_W, TORSO_Z = 0.91, 0.95          # torso slimming: half width, depth (of TORSO_D and the padded skirt)
 
 
 def chibi_bones():
@@ -162,7 +164,8 @@ HEX = deg(*(30 + 60 * np.arange(6)))
 def helmet():
     hy = bone('head').head[1]
     # (dy, half width, front, back): a flat-topped bucket, oversized for the cartoon read
-    rows = [(-0.085, 0.086, 0.096, 0.086), (-0.048, 0.120, 0.132, 0.114), (0.068, 0.150, 0.164, 0.142),
+    # the gorget rim sits high and narrow so the pauldron cops clear it (was -0.085/0.086, -0.048/0.120)
+    rows = [(-0.075, 0.084, 0.096, 0.086), (-0.042, 0.114, 0.132, 0.114), (0.068, 0.150, 0.164, 0.142),
             (0.100, 0.151, 0.165, 0.143), (HELM_TOP, 0.138, 0.150, 0.130)]
     R = []
     for dy, rx, zf, zb in rows:
@@ -180,7 +183,7 @@ def helmet():
     crest = loft(C, 'trim', 'trim', 'trim')
     mesh = K.merge(shell, crest)
     cols = [np.concatenate(R[:3]), np.concatenate(R[2:] + C)]
-    sock = {'plume': (np.array([0.0, yt + 0.004, -0.095]), K.unit(np.array([0.0, 0.88, -0.48])))}
+    sock = {'plume': (np.array([0.0, yt + 0.004, -0.095]), K.unit(np.array([0.0, 0.88, -0.48])))} if PLUME else {}
     p = K.Part('helmet', mesh, 'head', bone('head').head, orient='head', colliders=cols, sockets=sock,
                hit_zone='head', notes='chibi bucket helm, house-colour crown, gilt crest')
     p.phys_mesh = K.merge(hollow(R, 0.004), crest)     # a 4 mm shell: the bucket is oversized
@@ -208,9 +211,11 @@ def torso_plate(front):
     sp = bone('spine_02')
     y = sp.head[1] + 0.046
     if front:
-        s = {'emblem': (np.array([0.0, y, 0.164 + 0.012]), np.array([0.0, 0.0, 1.0]))}
+        zf = float(np.interp(y, [r[0] for r in TORSO], [r[2] for r in TORSO]))
+        s = {'emblem': (np.array([0.0, y, zf + 0.010]), np.array([0.0, 0.0, 1.0]))}
     else:
-        s = {'back': (np.array([0.0, y + 0.03, -0.150 - 0.010]), np.array([0.0, 0.0, -1.0]))}
+        zb = float(np.interp(y + 0.03, [r[0] for r in TORSO], [r[3] for r in TORSO]))
+        s = {'back': (np.array([0.0, y + 0.03, -zb - 0.010]), np.array([0.0, 0.0, -1.0]))}
     p = K.Part('breastplate' if front else 'backplate', mesh, 'spine_02', sp.head, orient='spine_02',
                colliders=[np.concatenate(R[:2]), np.concatenate(R[1:])], sockets=s,
                hit_zone='chest' if front else 'back')
@@ -228,9 +233,17 @@ def arm_frame(side):
 def pauldron(side):
     sh = bone('upperarm_' + side).head
     m = 1.0 if side == 'l' else -1.0
-    # the cop: a broad faceted cap over the joint, sitting on the plates (dy, dx out, r out, r fwd)
-    rows = [(0.097, 0.022, 0.050, 0.058), (0.064, 0.034, 0.112, 0.122), (-0.012, 0.048, 0.128, 0.132)]
-    R = [ring([m * (sh[0] + dx), sh[1] + dy, 0.0], [m, 0, 0], [0, 0, 1], rx, rz, OCT) for dy, dx, rx, rz in rows]
+    # the cop: a broad faceted cap over the joint, sitting on the plates; rows
+    # (dy, dx out, r out, r fwd, k): k scales the cop's neck-side half, so the pad
+    # stays broad over the arm but its upper flange keeps off the helm
+    rows = [(0.097, 0.022, 0.050, 0.058, 0.8), (0.064, 0.034, 0.112, 0.122, 0.8), (-0.012, 0.048, 0.128, 0.132, 0.9)]
+    R = []
+    for dy, dx, rx, rz, kin in rows:
+        c = sh[0] + m * dx
+        r = ring([c, sh[1] + dy, 0.0], [m, 0, 0], [0, 0, 1], rx, rz, OCT)
+        inner = np.cos(OCT) < 0
+        r[inner, 0] = c + (r[inner, 0] - c) * kin
+        R.append(r)
     G = np.full((2, 8), 'cloth', object)
     G[1, :] = 'glaze'
     cop = loft(R, G, cap0='cloth', cap1='trim')
@@ -314,6 +327,7 @@ def underlayer_rts():
     parts = []
     py = bone('pelvis').head[1]
     rows = [(-0.105, 0.192, 0.146, 0.136), (0.060, 0.156, 0.112, 0.104)]
+    rows = [(dy, w * kw, zf * TORSO_Z, zb * TORSO_Z) for (dy, w, zf, zb), kw in zip(rows, (0.95, TORSO_W))]
     R = [np.stack([w * np.sin(OCT), np.full(8, py + dy), np.where(np.cos(OCT) > 0, zf, zb) * np.cos(OCT)], 1)
          for dy, w, zf, zb in rows]
     sk = loft(R, 'gambeson', 'gambeson', 'gambeson')
@@ -408,7 +422,7 @@ def apply():
         K.SKEL = K._build_skeleton()
         assert list(K.SKEL.keys()) == K.BONE_ORDER
         y2 = K.SKEL['spine_02'].head[1]
-        TORSO[:] = [(y2 + dy, w, zf, zb) for dy, w, zf, zb in TORSO_D]
+        TORSO[:] = [(y2 + dy, w * TORSO_W, zf * TORSO_Z, zb * TORSO_Z) for dy, w, zf, zb in TORSO_D]
     if 'cloth' not in K.GROUPS:
         K.GROUPS.append('cloth')
         K.DENSITY['cloth'] = 400.0
