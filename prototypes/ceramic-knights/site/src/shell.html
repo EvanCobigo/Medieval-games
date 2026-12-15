@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ceramic knights</title>
-<meta name="claude:search" content="Cartoon low-poly knights in ceramic armor fighting with longswords, live in 3D. Two knights fight on without rounds or ceremony: when one is beaten he goes down, both re-arm and fight again. Show 1, 4 or 9 pairs side by side and tap one to follow it, command a knight to attack, block or dodge, set runes and pace, inspect the rigged armor, or watch a battle of up to 200 knights from an RTS camera. Armor cracks and shatters. Like a medieval sword-fighting sandbox.">
+<meta name="claude:search" content="Cartoon low-poly knights in ceramic armor fighting with longswords, live in 3D. Two knights fight on without rounds or ceremony: when one is beaten he goes down, both re-arm and fight again. Show 1 or 4 pairs side by side and tap one to follow it, command a knight to attack, block or dodge, set runes and pace, inspect the rigged armor, or watch a battle of up to 200 knights from an RTS camera. Armor cracks and shatters. Like a medieval sword-fighting sandbox.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -105,7 +105,7 @@ code{font-size:.92em;background:var(--card);padding:0 4px;border-radius:4px}
 <body>
 <header>
   <h1>Ceramic knights</h1>
-  <p>Cartoon knights of House Aurel and House Vesper, big in the helm and short in the limb, fight in ceramic armor with longswords. Two knights fight on and on: a beaten knight goes down, both re-arm, and they go again. Put one, four or nine pairs side by side, each on its own square of ground and each simulated live, or watch a battle of up to two hundred.</p>
+  <p>Cartoon knights of House Aurel and House Vesper, big in the helm and short in the limb, fight in ceramic armor with longswords. Two knights fight on and on: a beaten knight goes down, both re-arm, and they go again. Put one or four pairs side by side, each on its own square of ground and each simulated live, or watch a battle of up to two hundred.</p>
 </header>
 <main>
   <section id="stage" aria-label="3D view of the knights fighting">
@@ -123,7 +123,7 @@ code{font-size:.92em;background:var(--card);padding:0 4px;border-radius:4px}
       <button data-v="duel">The fight</button><button data-v="armor">The armor</button></div></fieldset>
     <div id="duelPanel">
       <fieldset><legend>Pairs</legend><div class="seg pairs" data-k="pairs" aria-label="Pairs of knights on the field">
-        <button data-v="1" aria-label="1 pair">1</button><button data-v="4" aria-label="4 pairs, 2 by 2">4</button><button data-v="9" aria-label="9 pairs, 3 by 3">9</button><button id="b-next" hidden>Next pair <kbd>N</kbd></button></div>
+        <button data-v="1" aria-label="1 pair">1</button><button data-v="4" aria-label="4 pairs, 2 by 2">4</button><button id="b-next" hidden>Next pair <kbd>N</kbd></button></div>
         <p class="note" id="pairNote"></p></fieldset>
       <fieldset style="margin-top:14px"><legend>Fight</legend><div class="seg">
         <button id="b-pause" data-t="paused">Pause</button><button id="b-slow" data-t="slow">Slow motion</button><button id="b-new">Restart</button></div></fieldset>
@@ -160,7 +160,7 @@ code{font-size:.92em;background:var(--card);padding:0 4px;border-radius:4px}
   <h2>How the fight works</h2>
   <div class="grid" id="notegrid">
     <p><strong>Two knights, no bouts</strong>There are no rounds to win, no salutes and no bows. Two knights fight on. When one has no body points left he goes down on a knee and the other steps back; he gets up, the armor of both is made whole again in a short glow, and they fight on. The card in the middle counts how often each has gone down.</p>
-    <p><strong>Pairs side by side</strong>A pair of knights is a self-contained unit: its two knights, their minds, the blows between them, the sparks and shards, and one square of ground. Choose one, four or nine pairs (nine on wide screens only) and the squares are laid out as a 2 by 2 or 3 by 3 grid, edge to edge with no rope between them and one fence round the whole field. Every pair is simulated in full. Tap or click a pair, or press N, to follow it; the cards, log, orders and close cameras go with it.</p>
+    <p><strong>Pairs side by side</strong>A pair of knights is a self-contained unit: its two knights, their minds, the blows between them, the sparks and shards, and one square of ground. Choose one or four pairs; four are laid out as a 2 by 2 grid, edge to edge with no rope between them and one fence round the whole field. Every pair is simulated in full. Tap or click a pair, or press N, to follow it; the cards, log, orders and close cameras go with it.</p>
     <p><strong>Motion from the body outward</strong>The knights do not play canned animations. A blow is driven as a kinetic chain: the step and the hips start it, the chest turns, then the shoulder, elbow and wrist follow, each joint lagging the one before it, so the arms move fluidly and the blade carries its own weight. After a blow the sword comes back to a ready guard.</p>
     <p><strong>Blades that push on each other</strong>When two swords meet, the contact is found every step and each blade receives an equal and opposite push along the contact normal. A blade glances off, binds or is knocked aside; it does not pass through the other. Whether the meeting counts as a parry, a held block, a bind or a beaten blade then decides what happens next.</p>
     <p><strong>Run through</strong>A point that reaches a spot no intact plate covers, such as bare padding, the place a shattered piece used to be, the visor or the gap under the arm, goes in instead of ringing off. A thrust impales when its point is aimed into the body; a cut only when its point leads. The extra damage depends on where it lands and how deep it goes: most at the neck and through the visor, then the chest and the belly, then the thigh, least through a hand. A thin limb can be run clean through. The wounded knight is held doubled over the blade for a moment, then thrown off it as it comes out.</p>

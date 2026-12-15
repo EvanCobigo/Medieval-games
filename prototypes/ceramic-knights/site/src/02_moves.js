@@ -86,21 +86,20 @@ function carryPose(pose, bFrom, k = 1) {
 // mirrors x. Body: cy chest yaw, cp chest pitch (+ leans forward), cr chest roll,
 // crouch (pelvis drop), lean (pelvis forward), weight (0 rear foot, 1 lead foot).
 // ---------------------------------------------------------------------------
+// Three fighting guards, chosen to read apart from a high RTS camera (looking
+// down ~55 deg): the blade points up and back (tag), forward at the face
+// (pflug) or down to the ground in front (alber). Every grip sits well in front
+// of the breastplate (both hands and the crossguard at z >= ~0.22).
 const GUARDS = {
-  tag: { label: 'Vom Tag', c: [-0.15, 1.24, 0.17], D: [0.02, 1, -0.38], E: [0.25, 0.1, 1], grip: 'normal',
+  // HIGH, vom Tag: hilt by the right shoulder, blade up and back over it
+  tag: { label: 'Vom Tag', c: [-0.15, 1.24, 0.36], D: [-0.12, 1, -0.6], E: [0.25, 0.1, 1], grip: 'normal',
     b: { cy: -0.22, cp: 0.04, cr: 0.03, crouch: 0.02, weight: 0.45 }, high: 1 },
-  ochs: { label: 'Ochs', c: [-0.18, 1.29, 0.17], D: [0.2, -0.14, 1], E: [-0.35, 1, 0], grip: 'normal',
-    b: { cy: -0.18, cp: 0.05, cr: 0.02, crouch: 0.03, weight: 0.5 }, high: 0.8 },
-  pflug: { label: 'Pflug', c: [-0.07, 0.97, 0.31], D: [0.15, 0.32, 1], E: [0, -1, 0.2], grip: 'normal',
-    b: { cy: -0.12, cp: 0.08, cr: 0.0, crouch: 0.05, weight: 0.5 }, high: 0.4 },
-  alber: { label: 'Alber', c: [-0.03, 0.90, 0.29], D: [0.04, -0.62, 1], E: [0, -0.6, -1], grip: 'normal',
+  // MIDDLE, pflug: hilt in front of the belly, point at the opponent's face
+  pflug: { label: 'Pflug', c: [-0.07, 0.99, 0.31], D: [0.12, 0.38, 1], E: [0, -1, 0.2], grip: 'normal',
+    b: { cy: -0.12, cp: 0.08, cr: 0.0, crouch: 0.05, weight: 0.5 }, high: 0.5 },
+  // LOW, alber: hilt low in front, point down to the ground ahead
+  alber: { label: 'Alber', c: [0.0, 0.88, 0.32], D: [0.4, -0.7, 1], E: [0, -0.6, -1], grip: 'normal',
     b: { cy: -0.05, cp: 0.10, cr: 0.0, crouch: 0.05, weight: 0.45 }, high: 0.1 },
-  langort: { label: 'Langort', c: [-0.02, 1.10, 0.40], D: [0.02, 0.06, 1], E: [0, -1, 0], grip: 'normal',
-    b: { cy: 0.0, cp: 0.16, cr: 0.0, crouch: 0.04, lean: 0.03, weight: 0.62 }, high: 0.5 },
-  neben: { label: 'Nebenhut', c: [-0.18, 0.94, 0.11], D: [-0.18, -0.5, -1], E: [0, -1, 0.3], grip: 'normal',
-    b: { cy: -0.3, cp: 0.04, cr: -0.03, crouch: 0.05, weight: 0.42 }, high: 0.2 },
-  half: { label: 'Half-sword', c: [-0.07, 1.00, 0.25], D: [0.30, 0.40, 1], E: [-0.25, 1, 0], grip: 'half',
-    b: { cy: -0.15, cp: 0.12, cr: 0.0, crouch: 0.07, weight: 0.55 }, high: 0.5 },
   salute: { label: 'Salute', c: [0.0, 1.20, 0.20], D: [0, 1, 0.06], E: [1, 0, 0], grip: 'normal',
     b: { cy: 0, cp: -0.02, crouch: 0.0, weight: 0.5 }, high: 1 },
   rest: { label: 'At rest', c: [-0.05, 0.88, 0.24], D: [0.02, -1, 0.42], E: [0, 0.3, 1], grip: 'normal',
@@ -108,7 +107,7 @@ const GUARDS = {
   kneel: { label: 'Yielded', c: [0.0, 0.70, 0.34], D: [0, -1, 0.14], E: [0, 0, 1], grip: 'normal',
     b: { cy: 0, cp: 0.30, nod: 0.55, crouch: 0.0, weight: 0.5 }, high: 0 },
 };
-const GRIP_CENTER = { normal: -0.105, half: -0.055, murder: 0.58, planted: -0.2 };
+const GRIP_CENTER = { normal: -0.105, murder: 0.58, planted: -0.2 };
 
 function mirX(a, s) { return v3(a[0] * s, a[1], a[2]); }
 function guardPose(name, s, out = new Pose()) {
@@ -130,13 +129,21 @@ function guardPose(name, s, out = new Pose()) {
 // (E = n x D), and the crossguard rides H = C + a(th) D: near the shoulder in
 // the wind-up, arms long at impact.
 // ---------------------------------------------------------------------------
+// tw/ts were zorn .60/.40, ober .46/.34, scheitel .50/.36, mittel .44/.34, unter .42/.32 (x0.75 wind, x0.88 strike: faster tempo)
 const CUTS = {
-  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -140, th1: 72, C: [-0.06, 1.21, 0.04], a0: 0.08, a1: 0.24, power: 1.15, tw: 0.60, ts: 0.40 },
-  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -124, th1: 62, C: [-0.06, 1.22, 0.05], a0: 0.10, a1: 0.24, power: 1.0, tw: 0.46, ts: 0.34 },
-  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -140, th1: 58, C: [-0.03, 1.24, 0.04], a0: 0.10, a1: 0.25, power: 1.05, tw: 0.50, ts: 0.36 },
-  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -118, th1: 70, C: [-0.04, 1.14, 0.05], a0: 0.10, a1: 0.22, power: 0.95, tw: 0.44, ts: 0.34 },
-  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -112, th1: 58, C: [-0.04, 1.06, 0.06], a0: 0.12, a1: 0.22, power: 0.9, tw: 0.42, ts: 0.32 },
+  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -128, th1: 72, C: [-0.11, 1.17, 0.09], a0: 0.12, a1: 0.26, power: 1.15, tw: 0.45, ts: 0.35, oneHand: 1, windK: 1.12, windRamp: 0.45 },
+  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -118, th1: 62, C: [-0.12, 1.20, 0.14], a0: 0.12, a1: 0.24, power: 1.0, tw: 0.35, ts: 0.30, windK: 1.35 },
+  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -140, th1: 58, C: [-0.03, 1.24, 0.04], a0: 0.10, a1: 0.25, power: 1.05, tw: 0.38, ts: 0.32 },
+  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -118, th1: 70, C: [-0.04, 1.14, 0.05], a0: 0.10, a1: 0.22, power: 0.95, tw: 0.33, ts: 0.30 },
+  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -112, th1: 58, C: [-0.04, 1.06, 0.06], a0: 0.12, a1: 0.22, power: 0.9, tw: 0.32, ts: 0.28 },
 };
+// windK: wind-up time x (a slower, controlled draw back); windRamp: share of the
+// wind-up over which the drive rate toward the wind-up pose climbs from the guard's
+// (0: no ramp), windEnd: x the normal rate it ends at;
+// the strike (ts, the chain) is unchanged, so the blade still arrives at speed.
+// oneHand: the left hand lets go in the wind-up and regrips in the recovery
+// (ONE_HAND: where the free hand hangs, model space, knight's left is +X).
+const ONE_HAND = { p: [0.21, 0.93, 0.17], down: [0.15, -1, 0.35], release: 0.35, regrip: 0.55 };
 // hit parameter: distance from the crossguard (or, reversed, from the hands)
 // to the part of the weapon meant to land
 const HIT_Y = 0.56, MORD_HAND = 0.58, MORD_REACH = 0.58 + 0.03;
@@ -201,26 +208,26 @@ function cutBody(P, ph, out) { // ph: -1 wind-up .. 0 impact .. 1 follow
 // Thrusts. A chamber then a line to the target; the tip ends a little past it.
 // ---------------------------------------------------------------------------
 function thrustPlan(kind, s, target) {
-  const half = kind === 'half';
-  const chamber = guardPose(half ? 'half' : (target.y > 1.15 ? 'ochs' : 'pflug'), s);
-  chamber.H.add(v3(0, half ? -0.02 : 0, half ? -0.05 : -0.07));
+  // chamber from the middle guard, drawn back a little before the point drives
+  const chamber = guardPose('pflug', s);
+  chamber.H.add(v3(0, target.y > 1.15 ? 0.06 : 0, -0.07));
   const D = target.clone().sub(chamber.H).normalize();
-  // the hand that limits reach: the left on the blade (half-sword), else the right
-  const handY = half ? GRIPS.half.L.y : GRIPS.normal.R.y;
-  const shoulder = reachFit(half ? v3(0.165, 1.238, 0.03) : v3(-0.165, 1.238, 0.03));
-  const reachY = SW.tip - (half ? 0.05 : 0.07);
+  // the right hand limits reach
+  const handY = GRIPS.normal.R.y;
+  const shoulder = reachFit(v3(-0.165, 1.238, 0.03));
+  const reachY = SW.tip - 0.07;
   const hand = target.clone().addScaledVector(D, -(reachY - handY));
-  const off = hand.clone().sub(shoulder), lim = (half ? 0.43 : 0.45) * ARM_K;
+  const off = hand.clone().sub(shoulder), lim = 0.45 * ARM_K;
   let short = 0;
   if (off.length() > lim) { short = off.length() - lim; off.setLength(lim); hand.copy(shoulder).add(off); }
   const Hext = hand.addScaledVector(D, -handY);
-  const E = orth(half ? mirX([-0.25, 1, 0], s) : mirX([0, 1, 0], s), D);
-  const ext = new Pose().setSword(Hext, D, E).setGrip(half ? 'half' : 'normal');
+  const E = orth(mirX([0, 1, 0], s), D);
+  const ext = new Pose().setSword(Hext, D, E).setGrip('normal');
   chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.3).normalize(), E);
   // the trunk through the thrust: gathered in the chamber, driving forward into the point
   Object.assign(chamber.b, { crouch: 0.07, cp: 0.08, cy: -0.15 * s });
   Object.assign(ext.b, { cp: 0.24, weight: 0.72, lean: 0.04, crouch: 0.09, cy: 0.1 * s, cr: chamber.b.cr, nod: chamber.b.nod });
-  return { kind, s, chamber, ext, short, half, target: target.clone(), D };
+  return { kind, s, chamber, ext, short, target: target.clone(), D };
 }
 
 

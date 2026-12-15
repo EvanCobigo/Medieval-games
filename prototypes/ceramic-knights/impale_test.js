@@ -12,7 +12,7 @@ const CASES = [
   ['belly, bare', BARE, "new Thrust('thrust',1,B.toWorld(v3(0,0.92,0.1)),{zone:'torso'})"],
   ['thigh, bare', BARE, "new Thrust('thrust',1,B.toWorld(v3(0.08,0.55,0.08)),{zone:'leg'})"],
   ['neck, bare', BARE, "new Thrust('thrust',1,B.toWorld(v3(0,1.3,0.05)),{zone:'head'})"],
-  ['half-sword at visor', "", "new Thrust('half',1,B.toWorld(v3(0,1.43,0.095)),{zone:'visor'})"],
+  ['thrust at visor', "", "new Thrust('thrust',1,B.toWorld(v3(0,1.43,0.095)),{zone:'visor'})"],
   ['zornhau cut, chest bare', BARE, "new Cut('zorn',1,B.toWorld(v3(0,1.2,0)),{zone:'torso'})"],
 ];
 (async () => {

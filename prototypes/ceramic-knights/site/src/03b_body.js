@@ -43,6 +43,7 @@ const PHYS = {
   ff: 1, ffMax: 600,                      // acceleration feed-forward (share of Ieff * reference acceleration; cap rad/s^2)
   pelTilt: 0.32,                          // hip tilt limit (rad), pitch and roll, from standing on planted legs
   armCont: 1,                             // forearm and fist contacts with the torso (off: they block the cuts' arm paths; B1's solve clears the drawn arms)
+  hardCap: 1,                             // limitsForRefs never widens a cone past 01 JOINT_LIMITS
   limPad: 0.25,                           // a cone limit stays this far past the reference (rad)
   aim: 0.55, aimW: 0.09,                  // feedback toward the planned blade near impact (weight, s)
 };
@@ -745,8 +746,20 @@ class UpperBody {
         const Yc = _pt.copy(AY).applyQuaternion(rel);
         sw = Math.max(sw, Math.acos(clamp(Yc.y, -1, 1)) + PHYS.limPad);
       }
+      // ...but never past the hard anatomical maximum (01 JOINT_LIMITS, by the rig joint it stands for)
+      const H = this.hardLim(j);
+      if (H) { sw = Math.min(sw, H.swing); tw = Math.min(tw, H.twist); }
       j.limS = sw; j.limT = tw;
     }
+  }
+  // the hard maxima (rad) for a body joint: {swing, twist}; null when JOINT_LIMITS is off or absent
+  hardLim(j) {
+    if (typeof JOINT_LIMITS === 'undefined' || !JOINT_LIMITS.on || !PHYS.hardCap) return null;
+    const c = this._hard || (this._hard = {});
+    if (j.name in c) return c[j.name];
+    const map = { spine: 'spine', shoulder_l: 'shoulder_l', shoulder_r: 'shoulder_r', wrist_l: 'wrist_l', wrist_r: 'wrist_r' };
+    const t = JOINT_LIMITS.joints.find((x) => x.name === map[j.name]);
+    return (c[j.name] = t ? { swing: t.cone * Math.PI / 180, twist: Math.max(-t.twist[0], t.twist[1]) * Math.PI / 180 } : null);
   }
   contactFrame(c) { // the plane now: on the thorax as it has moved, or fixed
     if (c.o) { c.n.copy(c.nL).applyQuaternion(c.o.q); c.s.copy(c.sL).applyQuaternion(c.o.q).add(c.o.x); }

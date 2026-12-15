@@ -42,8 +42,12 @@ const ARMOR = __dirname, VENDOR = path.join(ARMOR, '..', 'knight', 'vendor', 'pa
     out.push(B('b_victory', (A) => A.begin(new Triumph()), { guard: 'pflug', d: 2.2, hold: true, max: 3.2 }));
     // walk: a steady advance on guard toward a far opponent. The loop is cut from the steady
     // part of the gait below.
-    const toward = (A, Bk) => Bk.root.clone().sub(A.root).setY(0).normalize().multiplyScalar(40).add(A.root);
-    out.push(B('b_walk', (A, Bk) => { A.goal = toward(A, Bk); A.maxSpeed = 1.05; }, { guard: 'pflug', d: 5.0, hold: true, max: 3.4,
+    // (the goal stays 1.5 m ahead: a far goal (it was 40 m) made the planted feet step toward it while
+    // the tile's roam limit held the root, so the pelvis flickered between the two)
+    const toward = (A, Bk) => Bk.root.clone().sub(A.root).setY(0).normalize().multiplyScalar(1.5).add(A.root);
+    // (body collision, separation and the tile's roam limit are off for this clip, so the walker walks
+    // freely toward its far partner; b_walk is the last clip, so nothing after it is affected)
+    out.push(B('b_walk', (A, Bk) => { if (window.BODY_COLL) window.BODY_COLL.on = 0; if (window.BODY_SEP) window.BODY_SEP.on = 0; window.__duel.focus.roam = 100; A.goal = toward(A, Bk); A.maxSpeed = 1.05; }, { guard: 'pflug', d: 5.0, hold: true, max: 3.4,
       each: (A, Bk) => { A.goal = toward(A, Bk); } }));
     return out;
   });
@@ -67,6 +71,13 @@ function loopCut(c, warm, minP, maxP) {
   for (const n in c.tracks) { const T = c.tracks[n]; for (const k of ['r', 't']) if (T[k] && T[k].length > 1) T[k] = T[k].slice(i, j + 1); }
   // root motion from the first frame of the cycle
   const R = c.tracks.root; if (R && R.t) { const o = R.t[0].slice(); R.t = R.t.map((p) => p.map((x, k) => +(x - o[k]).toFixed(5))); }
+  // root motion rides on the pelvis and IK helpers (no root track): start the cycle at the origin in
+  // x and z, as every other clip does, or the units are drawn metres away from their shadows
+  if (!R && c.tracks.pelvis && c.tracks.pelvis.t) {
+    const o = c.tracks.pelvis.t[0];
+    const ox = o[0], oz = o[2];
+    for (const n in c.tracks) if (n === 'pelvis' || n.startsWith('ik_')) { const T = c.tracks[n]; if (T.t) T.t = T.t.map((p) => [+(p[0] - ox).toFixed(5), p[1], +(p[2] - oz).toFixed(5)]); }
+  }
   c.frames = j - i + 1; c.extras.loop = true; c.extras.loop_error = +d.toFixed(5);
   console.log(`${c.name}: loop frames ${i}..${j} (${((j - i) / 30).toFixed(2)} s), mismatch ${d.toFixed(5)}`);
 }

@@ -12,12 +12,14 @@ const ARMOR = __dirname, VENDOR = path.join(ARMOR, '..', 'knight', 'vendor', 'pa
 const [, , outdir, W = '480'] = process.argv;
 if (!outdir) { console.error('usage: node clip_shots.js <outdir> [W]'); process.exit(2); }
 const H = Math.round(+W * 0.9);
-const GUARDS = ['pflug', 'ochs', 'tag', 'alber', 'langort'];
+// contact sheets need out/shots/sheet.py (untracked); without it only the PNGs are written
+const SHEET = path.join(ARMOR, 'out/shots/sheet.py'), HAVE_SHEET = fs.existsSync(SHEET);
+const GUARDS = ['tag', 'pflug', 'alber'];
 const TECH = [
   ...GUARDS.map((g) => ({ name: 'guard_' + g, guard: g, act: null })),
   ...['zorn', 'ober', 'scheitel', 'mittel', 'unter'].map((k) => ({ name: 'cut_' + k, guard: k === 'unter' ? 'alber' : 'tag', act: `new Cut('${k}',1,B.toWorld(v3(0,${k === 'unter' ? 0.7 : k === 'mittel' ? 1.15 : 1.43},0)),{zone:'${k === 'unter' ? 'thigh' : k === 'mittel' ? 'torso' : 'head'}'})` })),
   { name: 'thrust_thrust', guard: 'pflug', act: `new Thrust('thrust',1,B.toWorld(v3(0,1.12,0.1)),{zone:'torso'})` },
-  { name: 'thrust_half', guard: 'pflug', act: `new Thrust('half',1,B.toWorld(v3(0,1.43,0.095)),{zone:'visor'})` },
+  { name: 'thrust_visor', guard: 'pflug', act: `new Thrust('thrust',1,B.toWorld(v3(0,1.43,0.095)),{zone:'visor'})` },
   { name: 'block', guard: 'pflug', act: `new Block(null,{hold:1.2})` },
 ];
 const VIEWS = ['front', 'side', 'rts'];
@@ -82,7 +84,7 @@ const VIEWS = ['front', 'side', 'rts'];
     };
   });
   const shots = [];
-  for (const T of TECH) {
+  for (const T of TECH.filter((t) => !process.env.ONLY || t.name.startsWith(process.env.ONLY))) {
     // dry run: record phase per frame to pick the moments
     await p.evaluate((g) => __cs.reset(g), T.guard);
     let moments;
@@ -94,7 +96,7 @@ const VIEWS = ['front', 'side', 'rts'];
       const mid = (a) => a[Math.floor(a.length / 2)];
       if (T.name === 'block') { const r = idx(/block/); moments = [['raise', Math.max(1, Math.round(r.length * 0.15))], ['held', mid(r)], ['recovery', r[r.length - 1] + 25]]; }
       else {
-        const w = idx(/\/(wind|chamber)/), s = idx(/\/(strike|extend)/), all = idx(/^(cut|thrust|half)|\//);
+        const w = idx(/\/(wind|chamber)/), s = idx(/\/(strike|extend)/), all = idx(/^(cut|thrust)|\//);
         const sEnd = s.length ? s[s.length - 1] : all[all.length - 1];
         moments = [['1windup', w.length ? w[w.length - 1] : 5], ['2strike', s.length ? mid(s) : 20], ['3recovery', Math.min(269, sEnd + 30)]];
       }
@@ -114,10 +116,10 @@ const VIEWS = ['front', 'side', 'rts'];
         }
       }
     }
-    cp.execSync(`python3 ${path.join(ARMOR, 'out/shots/sheet.py')} '${path.join(outdir, T.name + '__*.png')}' ${path.join(outdir, 'sheet_' + T.name + '.png')} 6`);
+    if (HAVE_SHEET) cp.execSync(`python3 ${SHEET} '${path.join(outdir, T.name + '__*.png')}' ${path.join(outdir, 'sheet_' + T.name + '.png')} 6`);
   }
   // overview: x-ray passes only, side + front + rts per moment
-  cp.execSync(`python3 ${path.join(ARMOR, 'out/shots/sheet.py')} '${path.join(outdir, '*__*_x.png')}' ${path.join(outdir, 'overview.png')} 9`);
+  if (HAVE_SHEET) cp.execSync(`python3 ${SHEET} '${path.join(outdir, '*__*_x.png')}' ${path.join(outdir, 'overview.png')} 9`);
   console.log(shots.length, 'shots in', ((Date.now() - t0) / 1000).toFixed(1) + 's');
   console.log(errs.length ? errs.join('\n') : 'no page errors');
   await b.close();

@@ -17,6 +17,8 @@ const CROWD_CLIPS = {
 const CROWD_LOOP = /^(idle|b_walk)/;
 // where the crossguard sits on the grip -> tip line: 0.055 / (0.72 + 0.055), from the sword's sockets
 const CROWD_HILT_UP = 0.055 / 0.775;
+// m: a clip whose pelvis starts further than this from rest is a baked walk that kept its distance
+const CROWD_DRIFT = 1.0;
 
 // bake JSON ({name, fps, frames, tracks: {bone: {r, t}}}) -> THREE.AnimationClip
 function clipFromBake(c) {
@@ -46,10 +48,10 @@ class CrowdModel {
     k.traverse((o) => {
       const ex = o.userData || {}, c = ex.constraint;
       if (c && c.type === 'copy_rotation' && this.bones[ex.armor_bone] && this.bones[c.source] && !this.constraints.some((x) => x.bone === ex.armor_bone))
-        this.constraints.push({ bone: ex.armor_bone, src: c.source, f: c.factor });
+        this.constraints.push({ bone: ex.armor_bone, src: c.source, f: c.factor, swing: !!c.swing_only, rw: this.bones[c.source].getWorldQuaternion(new T.Quaternion()) });
     });
     this.buildGeometry();
-    const all = [...(gltf.animations || []), ...extra.map((c) => (c.isAnimationClip ? c : clipFromBake(c)))];
+    const all = [...(gltf.animations || []), ...extra.map((c) => (c.isAnimationClip ? c : clipFromBake(c)))].map((c) => this.recentre(c));
     const byName = {}; for (const c of all) byName[c.name] = c;   // later wins: injected clips replace the model's
     this.clips = []; this.clipIdx = {};
     const want = new Set(); for (const r in CROWD_CLIPS) for (const n of CROWD_CLIPS[r]) if (byName[n]) want.add(n);
@@ -58,6 +60,26 @@ class CrowdModel {
     for (const r in CROWD_CLIPS) { const n = CROWD_CLIPS[r].find((x) => byName[x]); this.role[r] = n != null ? this.clipIdx[n] : 0; }
     this.bake();
     this.ms = performance.now() - t0;
+  }
+  // A clip baked from a long walk can carry the distance walked in its bone positions instead of in
+  // the root (the GLB's b_walk sits ~40 m ahead of the knight): drawn as is, a walking knight leaves
+  // its blob shadow behind and vanishes into the distance. Pull such a clip back over its origin: the
+  // pelvis's first-key offset from rest (ground plane only) comes off every translated bone the same
+  // distance away. Returns a corrected copy; clips within CROWD_DRIFT of rest are returned untouched.
+  recentre(c) {
+    const pt = c.tracks.find((t) => t.name === 'pelvis.position'), rest = this.rest.pelvis;
+    if (!pt || !rest) return c;
+    const dx = pt.values[0] - rest.p.x, dz = pt.values[2] - rest.p.z;
+    if (Math.hypot(dx, dz) < CROWD_DRIFT) return c;
+    const out = c.clone();
+    for (const t of out.tracks) {
+      const [bone, prop] = t.name.split('.'), r = this.rest[bone];
+      if (prop !== 'position' || bone === 'root' || !r) continue;
+      if (Math.hypot(t.values[0] - r.p.x - dx, t.values[2] - r.p.z - dz) > CROWD_DRIFT) continue;
+      for (let i = 0; i < t.values.length; i += 3) { t.values[i] -= dx; t.values[i + 2] -= dz; }
+    }
+    console.warn(`battle: clip ${c.name} was ${Math.hypot(dx, dz).toFixed(1)} m off its origin; recentred`);
+    return out;
   }
   // --- one merged, skinned geometry: every mesh of the knight, coloured per vertex -----
   buildGeometry() {
@@ -180,7 +202,13 @@ class CrowdModel {
       if (hasTrack.has(c.bone)) continue;
       const src = this.bones[c.src], b = this.bones[c.bone];
       const delta = this.rest[c.src].q.clone().invert().multiply(src.quaternion);
-      b.quaternion.copy(this.rest[c.bone].q).multiply(qi.identity().slerp(delta, c.f));
+      // swing-only (pauldrons): the same singularity-free two-leg swing as Rig.swingFollow
+      if (c.swing) {
+        const Y = v3(0, 1, 0);
+        if (!c.mid) { c.mid = v3(c.src.endsWith('_l') ? -PAUL_MID[0] : PAUL_MID[0], PAUL_MID[1], PAUL_MID[2]).normalize().applyQuaternion(c.rw.clone().invert()); c.qaf = new T.Quaternion().slerp(new T.Quaternion().setFromUnitVectors(Y, c.mid), c.f); }
+        qi.identity().slerp(new T.Quaternion().setFromUnitVectors(c.mid, Y.applyQuaternion(delta)), c.f).multiply(c.qaf);
+      } else qi.identity().slerp(delta, c.f);
+      b.quaternion.copy(this.rest[c.bone].q).multiply(qi);
     }
     this.k.updateMatrixWorld(true);
     return rm;

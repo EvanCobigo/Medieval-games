@@ -62,6 +62,7 @@ function segSeg(p1, q1, p2, q2) {
 
 // two-bone IK. Returns the joint position and bone frames (Y along bone).
 // s = +1: the upper bone's +Z faces the pole (knees); s = -1: faces away (elbows).
+const _pcr = v3();
 function ik2(A, Tt, L1, L2, pole, s) {
   const d = Tt.clone().sub(A);
   let dist = d.length();
@@ -79,7 +80,7 @@ function ik2(A, Tt, L1, L2, pole, s) {
   zz.addScaledVector(Y1, -zz.dot(Y1)).normalize();
   const X = new T.Vector3().crossVectors(Y1, zz).normalize();
   const Z1 = new T.Vector3().crossVectors(X, Y1), Z2 = new T.Vector3().crossVectors(X, Y2);
-  return { E, T: T2, X, Y1, Z1, Y2, Z2 };
+  return { E, T: T2, X, Y1, Z1, Y2, Z2, pp };
 }
 
 // ---------------------------------------------------------------------------
@@ -135,8 +136,18 @@ const AUTH_PELVIS_Y = 0.8686;
 // ground friction (03_fighter): reach = share of leg length the hips may use from a planted foot (the IK limit),
 // stepAt = stretch (of that reach) at which the foot gives way to a quick step of `dur` s
 // output smoother (Rig.smoothArms): spring rate (1/s) before and after the contact pass, snap = a jump (rad) taken at once
-const OUT_SMOOTH = { pre: 0, post: 32, snap: 1.6 };   // pre/post: spring rate before/after the contact pass (0 = off)
-const FOOT_GRIP = { on: 1, reach: 0.995, minDrop: 0.3, stepAt: 0.93, dur: 0.22, kneeBend: 0.018 };   // minDrop: the 0.3 m floor build() keeps under the hips; kneeBend: the hips ride this much lower (m) so no knee locks straight
+const OUT_SMOOTH = { pre: 0, post: 32, snap: 1.6, maxLag: 0.5 };   // maxLag (rad): the most the smoothed bone may trail the solved one   // pre/post: spring rate before/after the contact pass (0 = off)
+// minDrop: the 0.3 m floor build() keeps under the hips.
+// kneeBend (deg, 0 = straight): the knee bend the hips are set for while standing in guard;
+//   kneeMin: no planted knee straighter than this, ever; kneeMax: the deepest a standing guard
+//   bends them (strikes and recoveries may crouch further); kneeW (1/s): how fast the
+//   standing trim fades when an action starts.
+//   kneeGain (m per deg per s, scaled by leg length): how fast that feedback trims the
+//   hip height; kneeAdjMax (m): the most it may trim.
+// hipAcc (m/s^2, scaled by leg length): the most the hips' place spring accelerates;
+//   hipRoom (m): how far inside the planted legs' reach the hips' target is kept, so
+//   the spring's lag does not carry them past it.
+const FOOT_GRIP = { on: 1, reach: 0.995, minDrop: 0.3, stepAt: 0.93, dur: 0.22, kneeBend: 20, kneeMin: 15, kneeMax: 25, kneeW: 6, kneeGain: 0.004, kneeAdjMax: 0.08, hipAcc: 40, hipRoom: 0.01 };
 let Y0 = 0, ANKLE_Y = 0.0738, LEG_L = 0.7347, LEG_K = 1, KNEE_Y = 0.4386, HIP_OFF = null;
 const ankleW = () => ANKLE_Y - Y0;   // ankle height above the ground
 // where an arm is tested against the body: [from (0 shoulder, 1 elbow), to (1 elbow, 2 wrist), t, radius].
@@ -147,7 +158,14 @@ const ARM_SAMPLES = [[0, 1, 0.6, 0.04], [0, 1, 0.82, 0.048], [1, 1, 0, 0.05], [1
 // elbow swivels tried (rad about the shoulder-wrist line, 0 = the rest pole); the whole circle
 const SWIVELS = [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.8, -0.8, 1.0, -1.0, 1.25, -1.25, 1.55, -1.55, 1.9, -1.9, 2.3, -2.3, 2.7, -2.7, 3.1];
 // tuning: cost of swivelling the elbow (per rad) vs. arm depth (per m); fist clearance (m)
-const ARM_TUNE = { swivel: 0.03, fist: 0.075, hilt: 0.035, push: 0.9 };
+// elbow pole steadying (Rig.ikArm): below q (pole's share across the arm line) the last elbow side is added, weight w
+// step (rad): the most the elbow may turn about the shoulder-wrist line in one solve
+// (an elbow flipping sides snapped the upper arm 100+ deg in one frame)
+const POLE_KEEP = { q: 0.6, w: 2.5, step: 0.42 };
+// forearm twist hysteresis (Rig.commitArm): the continuous twist may run this far (rad) before wrapping
+const TWIST_KEEP = 1.3 * Math.PI, TWIST_RATE = 30;   // rad, rad/s
+// flare: cost (per unit of sin) of an elbow raised above the shoulder-wrist line (keeps elbows down and in)
+const ARM_TUNE = { swivel: 0.03, fist: 0.075, hilt: 0.035, push: 0.9, flare: 0.035 };
 // Arm clearance inside Rig.solve: the arms never pass through the knight's own
 // plates (torso, skirt, helm, thighs, measured from the mesh) or each other.
 //  margin (m): gap kept between an arm's plate and the body; iters: passes of
@@ -186,6 +204,7 @@ const BODY_FIT = { fist: { a: 0.03, b: 0.075, r: 0.035 }, ua: { t0: 0.37, r: 0.0
 // point alone). filter 2: each bone's turn is followed on a critically damped
 // spring (w rad/s, acceleration capped at accMax rad/s^2), so the arms' speed never
 // jumps; filter 1: a first-order follow (rise / fall, 1/s); 0: none.
+const PAUL_MID = [0.896, 0.108, 0.431];
 const HARD = { on: 1, margin: 0.004, iters: 4, maxUA: 0.6, maxLA: 0.8, maxWrist: 0.7, armArm: 1, trim: 0.075, filter: 1, rise: 45, fall: 10, w: 28, accMax: 600, soft: 0.012, agg: 'mean', arms: 1, blade: 1, totUA: 9, totLA: 9, totWrist: 9, fwd: 0, paul: 0.07 };
 // a depth with a smooth start: 0 until `soft` before contact, then a ramp that
 // meets the true depth (C1) at contact + soft
@@ -580,10 +599,27 @@ class Rig {
     return out.copy(ch.Y).multiplyScalar(-1).addScaledVector(ch.X, s === 'l' ? 0.55 : -0.55).addScaledVector(ch.Z, -0.5);
   }
   // two-bone IK of one arm, the elbow swivelled by `ang` about the shoulder-wrist line
-  ikArm(S, p, pole0, ang) {
+  // `s` (optional): the arm, so a pole nearly along the shoulder-wrist line (where
+  // its projection, and so the elbow's side and the bone's roll, would flip in one
+  // frame) is steadied by the elbow side last committed for that arm (POLE_KEEP)
+  ikArm(S, p, pole0, ang, s) {
     const ax = this._ax || (this._ax = v3()), pl = this._pl || (this._pl = v3());
     ax.subVectors(p, S); if (ax.lengthSq() < 1e-10) ax.set(0, -1, 0); ax.normalize();
-    return ik2(S, p, this.L.ua, this.L.la, pl.copy(pole0).applyAxisAngle(ax, ang), -1);
+    pl.copy(pole0).applyAxisAngle(ax, ang);
+    const prev = s && this.ppPrev && this.ppPrev[s];
+    if (prev) {
+      const L = pl.length(), along = pl.dot(ax), q = L > 1e-9 ? Math.sqrt(Math.max(0, L * L - along * along)) / L : 0;
+      if (q < POLE_KEEP.q) { const u = 1 - q / POLE_KEEP.q; pl.addScaledVector(prev, POLE_KEEP.w * u * u * Math.max(L, 1e-3)); }
+      // limit the elbow's turn about the arm line since the last commit
+      const a = this._pa1 || (this._pa1 = v3()), b = this._pb1 || (this._pb1 = v3());
+      a.copy(prev).addScaledVector(ax, -prev.dot(ax)); b.copy(pl).addScaledVector(ax, -pl.dot(ax));
+      if (a.lengthSq() > 1e-8 && b.lengthSq() > 1e-8) {
+        a.normalize(); const bl = b.length(); b.divideScalar(bl);
+        const ang2 = Math.atan2(_pcr.crossVectors(a, b).dot(ax), a.dot(b));
+        if (Math.abs(ang2) > POLE_KEEP.step) pl.copy(a.applyAxisAngle(ax, Math.sign(ang2) * POLE_KEEP.step)).multiplyScalar(bl).addScaledVector(ax, pl.dot(ax));
+      }
+    }
+    return ik2(S, p, this.L.ua, this.L.la, pl, -1);
   }
   // what an arm pose costs: depth in the body and in the other arm / the blade
   armCost(s, S, E, W) { return this.armPen(S, E, W, null, 0, ARM_CLEAR.margin) + this.armSelf(s, S, E, W); }
@@ -594,8 +630,10 @@ class Rig {
     if (!this.hull.length) return 0;
     let best = 0, bestC = Infinity;
     for (const ang of SWIVELS) {
-      const r0 = this.ikArm(S, p, pole0, ang);
-      const c = this.armCost(s, S, r0.E, r0.T) + ARM_TUNE.swivel * Math.abs(ang) + 0.02 * Math.abs(ang - this.swv[s]);
+      const r0 = this.ikArm(S, p, pole0, ang, s);
+      let c = this.armCost(s, S, r0.E, r0.T) + ARM_TUNE.swivel * Math.abs(ang) + 0.02 * Math.abs(ang - this.swv[s]);
+      // an elbow lifted above the shoulder-wrist line (flared up and out) costs
+      if (ARM_TUNE.flare && r0.pp) c += ARM_TUNE.flare * Math.max(0, r0.pp.y);
       if (c < bestC - 1e-6) { bestC = c; best = ang; }
     }
     // a critically damped spring toward the best swivel: the elbow's speed never jumps
@@ -658,7 +696,20 @@ class Rig {
     const qU = qFromAxes(r.X, r.Y1, r.Z1);
     const qL = qFromAxes(r.X, r.Y2, r.Z2);
     const rel = qL.clone().invert().multiply(q);
-    const tw = angWrap(2 * Math.atan2(rel.y, rel.w));
+    // the forearm's share of the hand's twist, kept continuous: a twist crossing
+    // +-180 deg must not wrap to the other side (the forearm would spin over in
+    // one frame); only past TWIST_KEEP does it give way to the short way round
+    const raw = angWrap(2 * Math.atan2(rel.y, rel.w));
+    // past TWIST_KEEP it unwinds the long way at TWIST_RATE (a quick roll of the forearm, not a snap)
+    const tp = this.twPrev || (this.twPrev = { l: null, r: null });
+    let tw = raw;
+    if (tp[s] !== null) {
+      const u = tp[s] + angWrap(raw - tp[s]);
+      const want = Math.abs(u) <= TWIST_KEEP ? u : raw, mx = TWIST_RATE * Math.max(this._sdt || 0, 1 / 90);
+      tw = tp[s] + clamp(want - tp[s], -mx, mx);
+    }
+    tp[s] = tw;
+    const pp = this.ppPrev || (this.ppPrev = { l: v3(), r: v3() }); if (r.pp) pp[s].copy(r.pp);
     qL.multiply(qAxis(AY, tw * 0.6));
     this.mQ['upperarm_' + s].copy(qU); this.mP['upperarm_' + s].copy(S);
     this.place('lowerarm_' + s, qL);
@@ -668,7 +719,7 @@ class Rig {
   solveArm(s, target, poleOverride, dt = 1 / 60) {
     const S = this.shoulder(s), pole0 = poleOverride || this.armPole(s, v3());
     const ang = poleOverride ? 0 : this.swivel(s, S, target.p, pole0, dt);
-    const r = this.ikArm(S, target.p, pole0, ang);
+    const r = this.ikArm(S, target.p, pole0, ang, poleOverride ? null : s);
     this.commitArm(s, S, r, target.q);
     return r.T.distanceTo(target.p);
   }
@@ -694,7 +745,7 @@ class Rig {
   // given (so a caller that has already cleared its hands gets none), then
   // eased in fast and let go slowly; rig.armCorr = {l, r} reports it.
   solve(P) {
-    const dt = clamp(P.dt || 1 / 60, 1e-4, 0.05);
+    const dt = clamp(P.dt || 1 / 60, 1e-4, 0.05); this._sdt = P.dt || 0;
     // the trunk turns a little to bring forward a shoulder whose upper arm the
     // swivel cannot keep off the breastplate (a hand reaching across the body)
     const tw = this._tw || (this._tw = { want: 0, y: 0, v: 0 });
@@ -773,13 +824,13 @@ class Rig {
           if (tgt) { this.fistPts(tgt.p, tgt.q, [F[2], F[3]]); this.fistClear([F[2], F[3]], D2); }
         }
         pa.copy(t1.p).add(D1);
-        const r1 = this.ikArm(S[first], pa, pole0[first], a1);
+        const r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first);
         res.set(0, 0, 0);
         let deep = this.armResidual(S[first], r1, res);
         tgt = target2(r1.T, t1.q, tmpSw);
         if (tgt) {
           pb.copy(tgt.p); if (!pair) pb.add(D2);
-          const r2 = this.ikArm(S[second], pb, pole0[second], a2);
+          const r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second);
           if (pair) deep += this.armResidual(S[second], r2, res);
           else deep += this.armResidual(S[second], r2, D2);
         }
@@ -811,13 +862,13 @@ class Rig {
     }
     // solve and write: the master arm, the sword from its hand, the other arm
     pa.copy(t1.p).add(U[first]);
-    const r1 = this.ikArm(S[first], pa, pole0[first], a1);
+    const r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first);
     this.commitArm(first, S[first], r1, t1.q);
     this.miss[first] = r1.T.distanceTo(pa);
     const hb = 'hand_' + first;
     const tg = target2(this.mP[hb], this.mQ[hb], sw);
     pb.copy(tg.p).add(U[second]);
-    const r2 = this.ikArm(S[second], pb, pole0[second], a2);
+    const r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second);
     this.commitArm(second, S[second], r2, tg.q);
     this.miss[second] = r2.T.distanceTo(pb);
     // report: how far each hand was moved from where it was asked to be
@@ -842,6 +893,7 @@ class Rig {
     this.solveLeg('l', P.foot.l);
     this.solveLeg('r', P.foot.r);
     if (HARD.on && on) this.hardCollide(first, second, pair, anchored ? P.slots[first] : null, slot2, w, S, pole0, a2, P.dt || 0);
+    this.clampJoints(P.dt || 0);   // JOINT_LIMITS: hard anatomical range on the final pose
     this.applyConstraints();
   }
   // turn bones of an arm chain (upperarm..hand, from index k) about `pivot` by world rotation q;
@@ -1008,7 +1060,7 @@ class Rig {
       t.q.copy(this.swordQ).multiply(carry.q); t.p.copy(carry.p).applyQuaternion(this.swordQ).add(this.swordP);
       {   // always (not only when the sword moved): the same solve every frame, no switching between two
         const sg = this.armSeg && this.armSeg[second], keep = sg && { E: sg.E.clone(), W: sg.W.clone() }, eb = this.elbowP && this.elbowP[second].clone();
-        const r2 = this.ikArm(S[second], t.p, pole0[second], a2);
+        const r2 = this.ikArm(S[second], t.p, pole0[second], a2, second);
         this.commitArm(second, S[second], r2, t.q);
         if (keep) { sg.E.copy(keep.E); sg.W.copy(keep.W); } if (eb) this.elbowP[second].copy(eb);
       }
@@ -1095,11 +1147,14 @@ class Rig {
       const par = this.mQ[this.parent[n]];
       tq.copy(pi.copy(par).invert()).multiply(this.mQ[n]);            // the solved local rotation
       let st = S[n];
-      if (!st) st = S[n] = { q: tq.clone(), w: v3() };
+      if (!st) st = S[n] = { q: tq.clone(), w: v3(), t: tq.clone() };
       if (dt > 0) {
+        // a teleport (reset, knockdown) is a jump of the solved pose itself, not
+        // a large lag: snapping on lag threw a fast-moving arm ~90 deg in one frame
+        const jump = 2 * Math.acos(clamp(Math.abs(tq.dot(st.t)), 0, 1)); st.t.copy(tq);
         dq.copy(tq).multiply(pi.copy(st.q).invert()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
         const sa = Math.sqrt(Math.max(0, 1 - dq.w * dq.w)), an = 2 * Math.atan2(sa, dq.w);
-        if (an > OUT_SMOOTH.snap) { st.q.copy(tq); st.w.set(0, 0, 0); }   // a teleport (reset, knockdown) stays one
+        if (jump > OUT_SMOOTH.snap) { st.q.copy(tq); st.w.set(0, 0, 0); }
         else {
           if (sa > 1e-8) e.set(dq.x, dq.y, dq.z).multiplyScalar(an / sa); else e.set(0, 0, 0);
           const h = dt / 2;
@@ -1108,21 +1163,48 @@ class Rig {
             const L = st.w.length() * h; if (L > 1e-9) { dq.setFromAxisAngle(this._smA = (this._smA || v3()).copy(st.w).normalize(), L); st.q.premultiply(dq).normalize(); }
             e.addScaledVector(st.w, -h);
           }
+          // the lag is bounded: past maxLag the bone is carried along with the solve
+          const lag = 2 * Math.acos(clamp(Math.abs(tq.dot(st.q)), 0, 1));
+          if (lag > OUT_SMOOTH.maxLag) st.q.slerp(tq, 1 - OUT_SMOOTH.maxLag / lag);
         }
       }
-      tq.copy(par).multiply(st.q);
+      // dt = 0 (a re-solve in the same frame, e.g. B2's blade push-out): the held
+      // state keeps its lag, but carries the re-solve's change since this frame's solve
+      if (dt > 0) tq.copy(par).multiply(st.q);
+      else { dq.copy(tq).multiply(pi.copy(st.t).invert()).multiply(st.q); tq.copy(par).multiply(dq); }
       if (n.startsWith('upperarm')) this.mQ[n].copy(tq); else this.place(n, tq);
     }
+  }
+  // the pauldron swing's via-direction (right arm, rest chest frame; x mirrored for the left):
+  // across the chest and a little forward. Fitted to every baked clip's upper-arm direction
+  // as the one whose opposite the arm comes nearest least (26 deg).
+  // out = c.f of the swing taking the source bone's +Y from rest to delta*Y (bone-rest frame),
+  // via c.mid = PAUL_MID in the bone's rest frame
+  swingFollow(c, delta, out) {
+    const Y = this._swY || (this._swY = v3(0, 1, 0));
+    if (!c.mid) {
+      c.mid = v3(c.src.endsWith('_l') ? -PAUL_MID[0] : PAUL_MID[0], PAUL_MID[1], PAUL_MID[2]).normalize().applyQuaternion(this.rmQ[c.src].clone().invert());
+      c.qa = new T.Quaternion().setFromUnitVectors(Y, c.mid); c.qaf = new T.Quaternion().slerp(c.qa, c.f);
+    }
+    const d = (this._swD || (this._swD = v3())).copy(Y).applyQuaternion(delta);
+    const qb = (this._swQ || (this._swQ = new T.Quaternion())).setFromUnitVectors(c.mid, d);
+    return out.identity().slerp(qb, c.f).multiply(c.qaf);
   }
   applyConstraints() {
     const qi = new T.Quaternion();
     for (const c of this.constraints) {
       const srcLocal = this.mQ[this.parent[c.src]].clone().invert().multiply(this.mQ[c.src]);
       const delta = this.restQ[c.src].clone().invert().multiply(srcLocal);
-      // swing only: drop the roll about the source bone's own axis (a pauldron
-      // follows the arm lifting, not the arm turning in its socket)
-      if (c.swing && Math.hypot(delta.y, delta.w) > 1e-6) { const tw = qi.set(0, delta.y, 0, delta.w).normalize(); delta.multiply(tw.invert()); qi.identity(); }
-      const local = this.restQ[c.bone].clone().multiply(qi.identity().slerp(delta, c.f));
+      // swing only: a pauldron follows the arm lifting, not the arm turning in its socket.
+      // The swing is rebuilt from the bone's direction in two legs, rest -> PAUL_MID -> now:
+      // the one-leg swing (or a swing-twist split) is singular when the arm points opposite
+      // its rest line (A-pose 45 deg down, so: raised overhead), where it flipped the cop
+      // ~60-110 deg in a frame, into the helm and torso. The two-leg path (rest -> PAUL_MID
+      // -> now) is singular only with the arm pointing opposite PAUL_MID: no baked clip comes
+      // within 26 deg of it, so the cop's turn stays a smooth function of the arm direction.
+      if (c.swing) { this.swingFollow(c, delta, qi); }
+      else qi.identity().slerp(delta, c.f);
+      const local = this.restQ[c.bone].clone().multiply(qi);
       this.mQ[c.bone].copy(this.mQ[this.parent[c.bone]]).multiply(local);
     }
   }
@@ -1158,4 +1240,187 @@ class Rig {
     for (const n of this.order) out[n] = { q: this.bones[n].quaternion.toArray(), p: this.bones[n].position.toArray() };
     return out;
   }
+}
+
+// ============================================================================
+// Joint maximum range (Rig.clampJoints / Rig.jointExcess) -- hard anatomical
+// limits on the FINAL pose: after IK, hardCollide and smoothArms, before skinning.
+// One table. Angles in degrees. Every bone's Y is its length axis.
+//   ball:  cone (deg) of the child's Y about `center` (a model-space direction in
+//          the parent's rest frame, written for the left side, x mirrored on the
+//          right; null = the child's rest direction), twist [lo, hi] about the
+//          child's own Y relative to its rest (swing-twist decomposition).
+//   hinge: bend 0..hi between parent Y and child Y, the bend kept in the hinge
+//          plane (parent X) within `plane` deg on the flexing side (so no
+//          hyperextension / backwards bend), child twist [lo, hi]. `fixParent`:
+//          an off-plane bend is first taken out by turning the parent about its
+//          own axis (the end of the chain does not move).
+// Enforced in table order (parents first); a correction carries the child's
+// subtree rigidly (and the sword with hand_r). JOINT_LIMITS.on = 0 measures only.
+// fix: the parts enforced on the pose; the rest are measured (jointExcess) but left to the
+// solver that owns them: a wrist/forearm twist or wrist swing clamp turns the held sword off its
+// authored line (and broke grips: hand snaps x6, landed hits halved), and a hip clamp lifts a
+// planted foot. Those need the arm IK's swivel / grip choice (01 ikArm, owned elsewhere).
+// rate: the most the upper arm's direction may turn in one frame (deg per
+// 1/60 s, scaled by dt); `teleport` (m): a pelvis jump that lifts the cap.
+// ============================================================================
+const JOINT_LIMITS = window.JOINT_LIMITS = {
+  on: 1, rate: 30, planeRate: 25, teleport: 0.25,   // planeRate: deg per 60 Hz frame for the elbow-plane twist correction
+  joints: [
+    { name: 'spine', kind: 'ball', fix: ['swing', 'twist'], p: 'pelvis', c: 'spine_02', cone: 60, twist: [-50, 50] },
+    { name: 'neck', kind: 'ball', fix: ['swing', 'twist'], p: 'spine_02', c: 'head', cone: 70, twist: [-80, 80] },
+    { name: 'shoulder_l', kind: 'ball', fix: ['swing'], p: 'spine_02', c: 'upperarm_l', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
+    { name: 'elbow_l', kind: 'hinge', fix: ['bend', 'plane'], planeChild: 0, p: 'upperarm_l', c: 'lowerarm_l', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
+    { name: 'wrist_l', kind: 'ball', fix: [], p: 'lowerarm_l', c: 'hand_l', cone: 85, twist: [-95, 95] },
+    { name: 'shoulder_r', kind: 'ball', fix: ['swing'], p: 'spine_02', c: 'upperarm_r', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
+    { name: 'elbow_r', kind: 'hinge', fix: ['bend', 'plane'], planeChild: 0, p: 'upperarm_r', c: 'lowerarm_r', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
+    { name: 'wrist_r', kind: 'ball', fix: [], p: 'lowerarm_r', c: 'hand_r', cone: 85, twist: [-95, 95] },
+    { name: 'hip_l', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_l', center: [0.12, -0.75, 0.65], cone: 85, twist: [-45, 45] },
+    { name: 'knee_l', kind: 'hinge', fix: ['bend'], p: 'thigh_l', c: 'calf_l', flex: [0, 0, -1], hi: 150, plane: 15, twist: [-35, 35], fixParent: 0 },
+    { name: 'hip_r', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_r', center: [0.12, -0.75, 0.65], cone: 85, twist: [-45, 45] },
+    { name: 'knee_r', kind: 'hinge', fix: ['bend'], p: 'thigh_r', c: 'calf_r', flex: [0, 0, -1], hi: 150, plane: 15, twist: [-35, 35], fixParent: 0 },
+  ],
+};
+{
+  const D2R = Math.PI / 180;
+  const _jq = new T.Quaternion(), _jq2 = new T.Quaternion(), _jq3 = new T.Quaternion(), _jv = v3(), _jv2 = v3(), _jv3 = v3(), _jv4 = v3();
+  const sgnAng = (a, b, ax) => Math.atan2(_jv4.crossVectors(a, b).dot(ax), a.dot(b));   // signed angle a -> b about ax
+  Object.assign(Rig.prototype, {
+    // per joint, once: rest relative rotation, cone centre (parent rest frame), hinge sign
+    jointSetup() {
+      if (this._jl) return this._jl;
+      const L = this._jl = [];
+      for (const j of JOINT_LIMITS.joints) {
+        if (!this.mQ[j.p] || !this.mQ[j.c]) continue;
+        const e = { j, r0: this.rmQ[j.p].clone().invert().multiply(this.rmQ[j.c]), sub: this.subtree(j.c) };
+        const side = j.c.endsWith('_r') ? -1 : 1, iP = this.rmQ[j.p].clone().invert();
+        if (j.center) e.cL = v3(j.center[0] * side, j.center[1], j.center[2]).normalize().applyQuaternion(iP);
+        else e.cL = AY.clone().applyQuaternion(e.r0);
+        if (j.kind === 'hinge') {   // the flexing side: the child's Y bent toward model `flex` from the rest parent Y
+          const Yp = AY.clone().applyQuaternion(this.rmQ[j.p]), Xp = AX.clone().applyQuaternion(this.rmQ[j.p]);
+          e.sign = Math.sign(v3().crossVectors(Yp, v3(...j.flex)).dot(Xp)) || 1;
+        }
+        L.push(e);
+      }
+      return L;
+    },
+    subtree(n) {
+      const out = [];
+      for (const m of this.order) { let a = m; while (a && a !== n) a = this.parent[a]; if (a === n) out.push(m); }
+      return out;
+    },
+    // turn bone n's subtree (model frame) by world rotation q about its joint
+    jointTurn(e, q, only) {
+      const piv = _jv3.copy(this.mP[e.j.c]), t = _jv2;
+      for (const m of only ? [e.j.c] : e.sub) { if (!this.mQ[m]) continue; this.mQ[m].premultiply(q); t.subVectors(this.mP[m], piv).applyQuaternion(q); this.mP[m].copy(piv).add(t); }
+      if (!only && e.sub.includes('hand_r') && this.swordQ) { this.swordQ.premultiply(q); t.subVectors(this.swordP, piv).applyQuaternion(q); this.swordP.copy(piv).add(t); }
+    },
+    // the measures of one joint (rad): bend/swing, plane error, twist
+    jointMeasure(e, o) {
+      const j = e.j, Yc = _jv.set(0, 1, 0).applyQuaternion(this.mQ[j.c]);
+      const R = _jq.copy(this.mQ[j.p]).invert().multiply(this.mQ[j.c]), D = _jq2.copy(e.r0).invert().multiply(R);
+      if (D.w < 0) D.set(-D.x, -D.y, -D.z, -D.w);
+      o.twist = Math.hypot(D.y, D.w) > 1e-6 ? 2 * Math.atan2(D.y, D.w) : 0;
+      if (j.kind === 'ball') {
+        const c = _jv2.copy(e.cL).applyQuaternion(this.mQ[j.p]);
+        o.swing = Math.acos(clamp(Yc.dot(c), -1, 1)); o.plane = 0;
+      } else {
+        const Yp = _jv2.set(0, 1, 0).applyQuaternion(this.mQ[j.p]), Xp = _jv3.set(1, 0, 0).applyQuaternion(this.mQ[j.p]);
+        o.swing = Math.acos(clamp(Yp.dot(Yc), -1, 1));
+        const n = _jv4.crossVectors(Yp, Yc), s = n.length();
+        // the hinge plane only means something once the joint is bent (weight to 20 deg)
+        o.w = smooth(o.swing / (20 * D2R));
+        o.plane = s > 1e-4 ? Math.acos(clamp(e.sign * n.dot(Xp) / s, -1, 1)) * o.w : 0;
+      }
+      return o;
+    },
+    // excess past each limit (rad, 0 = within), keyed '<joint>.<swing|bend|plane|twist>'
+    jointExcess(out = {}) {
+      const o = {};
+      for (const e of this.jointSetup()) {
+        const j = e.j; this.jointMeasure(e, o);
+        out[j.name + (j.kind === 'hinge' ? '.bend' : '.swing')] = Math.max(0, o.swing - (j.kind === 'hinge' ? j.hi : j.cone) * D2R);
+        if (j.kind === 'hinge') out[j.name + '.plane'] = Math.max(0, o.plane - j.plane * D2R);
+        out[j.name + '.twist'] = Math.max(0, o.twist - j.twist[1] * D2R, j.twist[0] * D2R - o.twist);
+      }
+      return out;
+    },
+    clampJoints(dt) {
+      if (!JOINT_LIMITS.on) return;
+      const o = {}, q = _jq3;
+      for (const e of this.jointSetup()) {
+        const j = e.j;
+        const F = j.fix || [];
+        if (j.kind === 'hinge') {
+          const Yp = v3(0, 1, 0).applyQuaternion(this.mQ[j.p]);
+          // 1. the bend out of the hinge plane: the parent turns about its own axis (free for the chain's end)
+          if (F.includes('plane')) for (const pass of j.fixParent ? (j.planeChild === 0 ? [0] : [0, 1]) : [1]) {   // planeChild 0: only the parent's twist (the hand and sword stay put)
+            const Yc = v3(0, 1, 0).applyQuaternion(this.mQ[j.c]), Xp = v3(1, 0, 0).applyQuaternion(this.mQ[j.p]);
+            const n = v3().crossVectors(Yp, Yc), s = n.length(); if (s < 1e-4) { if (pass === 0) this.planeUnwind(j, Yp, dt); break; }
+            n.multiplyScalar(e.sign / s);
+            const w = smooth(Math.acos(clamp(Yp.dot(Yc), -1, 1)) / (20 * D2R));
+            const psi = sgnAng(Xp, n, Yp), lim = j.plane * D2R, ex = w > 1e-3 ? Math.abs(psi) - lim / w : 0;
+            if (ex <= 0) { if (pass === 0) this.planeUnwind(j, Yp, dt); break; }
+            if (pass === 0) {
+              let ang = Math.sign(psi) * ex;
+              // within the parent's own twist range only (the rest is left to pass 1)
+              const ep = this._jl.find((x) => x.j.c === j.p);
+              if (ep) { q.setFromAxisAngle(Yp, ang); this.mQ[j.p].premultiply(q); this.jointMeasure(ep, o); const tw = clamp(o.twist, ep.j.twist[0] * D2R, ep.j.twist[1] * D2R); ang += tw - o.twist; q.setFromAxisAngle(Yp, -(Math.sign(psi) * ex)); this.mQ[j.p].premultiply(q); }
+              // the correction itself turns no faster than JOINT_LIMITS.planeRate, so a raw solve that
+              // flips sides is followed over a few frames instead of snapping the upper arm round
+              if (j.planeChild === 0) {
+                const pr = this._jpl || (this._jpl = {}), prev = pr[j.name] || 0, cap = JOINT_LIMITS.planeRate * D2R * (dt || 0) * 60;
+                ang = clamp(ang, prev - cap, prev + cap); pr[j.name] = ang;
+              }
+              q.setFromAxisAngle(Yp, ang); this.mQ[j.p].premultiply(q);
+            }
+            // 2. what is left (the parent's twist was capped later, or no parent fix): the child swings about the parent's axis
+            else { q.setFromAxisAngle(Yp, -Math.sign(psi) * ex); this.jointTurn(e, q); }
+          }
+          // 3. the bend range
+          this.jointMeasure(e, o);
+          if (F.includes('bend') && o.swing > j.hi * D2R) { const Yc = v3(0, 1, 0).applyQuaternion(this.mQ[j.c]), ax = v3().crossVectors(Yc, Yp).normalize(); q.setFromAxisAngle(ax, o.swing - j.hi * D2R); this.jointTurn(e, q); }
+        } else {
+          this.jointMeasure(e, o);
+          const lim = j.cone * D2R;
+          if (F.includes('swing') && o.swing > lim) { const Yc = v3(0, 1, 0).applyQuaternion(this.mQ[j.c]), c = v3().copy(e.cL).applyQuaternion(this.mQ[j.p]), ax = v3().crossVectors(Yc, c); if (ax.lengthSq() > 1e-10) { q.setFromAxisAngle(ax.normalize(), o.swing - lim); this.jointTurn(e, q); } }
+        }
+        // 4. the twist about the child's own axis
+        this.jointMeasure(e, o);
+        const tw = clamp(o.twist, j.twist[0] * D2R, j.twist[1] * D2R);
+        if (F.includes('twist') && tw !== o.twist) { q.setFromAxisAngle(v3(0, 1, 0).applyQuaternion(this.mQ[j.c]), tw - o.twist); this.jointTurn(e, q); }
+      }
+      // last, so the rendered upper arm never turns faster than the cap (the limits above included)
+      this.capArmRate(dt);
+    },
+    // no wrong-side bend this frame: a rate-limited plane correction left from earlier frames
+    // eases back to none at the same rate rather than dropping out in one frame
+    planeUnwind(j, Yp, dt) {
+      if (j.planeChild !== 0 || !this._jpl) return;
+      const prev = this._jpl[j.name] || 0; if (!prev) return;
+      const cap = JOINT_LIMITS.planeRate * D2R * (dt || 0) * 60, ang = clamp(0, prev - cap, prev + cap);
+      this._jpl[j.name] = ang; _jq3.setFromAxisAngle(Yp, ang); this.mQ[j.p].premultiply(_jq3);
+    },
+    // the upper arm's direction never turns faster than JOINT_LIMITS.rate (a one-frame snap of the
+    // solve is spread over frames); a teleport (pelvis jump) or a same-frame re-solve (dt = 0) passes
+    capArmRate(dt) {
+      const st = this._jr || (this._jr = { pel: this.mP.pelvis.clone(), d0: {}, last: {}, cap: 0, tele: true });
+      if (dt > 0) {
+        st.tele = st.pel.distanceTo(this.mP.pelvis) > JOINT_LIMITS.teleport; st.pel.copy(this.mP.pelvis);
+        st.cap = JOINT_LIMITS.rate * D2R * dt * 60;
+        for (const s in st.last) (st.d0[s] || (st.d0[s] = v3())).copy(st.last[s]);   // last frame's rendered direction
+      }
+      const L = this.jointSetup(), q = _jq3;
+      for (const s of ['l', 'r']) {
+        const e = L.find((x) => x.j.c === 'upperarm_' + s); if (!e) continue;
+        const Y = v3(0, 1, 0).applyQuaternion(this.mQ[e.j.c]), prev = st.d0[s];
+        // a same-frame re-solve (dt = 0) is held to the same cap from last frame's direction
+        if (prev && !st.tele) {
+          const a = Math.acos(clamp(Y.dot(prev), -1, 1));
+          if (a > st.cap) { const ax = v3().crossVectors(Y, prev); if (ax.lengthSq() > 1e-12) { q.setFromAxisAngle(ax.normalize(), a - st.cap); this.jointTurn(e, q); Y.set(0, 1, 0).applyQuaternion(this.mQ[e.j.c]); } }
+        }
+        (st.last[s] || (st.last[s] = v3())).copy(Y);
+      }
+    },
+  });
 }

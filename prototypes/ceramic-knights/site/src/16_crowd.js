@@ -18,11 +18,18 @@ const BATTLE = {
   stuck: 3.0,                                  // seconds out of measure before a knight gives up its target
   hp: 100, dmg: [22, 36], rout: 0.2,           // health, damage of a blow, the fraction left when a side breaks
   fade: 0.16, maxUnits: 200,
+  ground: [0.5, 0.6, 0.4],                     // multiplier on the grass texture while the battle is shown
   // contact (fractions of the knight's height unless noted)
   bodyR: 0.125, bodyY: [0.22, 0.95],           // the body capsule a blade stops on
   gap: 0.012,                                  // m: two blades closer than this touch
   lieR: 0.2,                                   // m: half-width of a body on the ground
   lock: 0.45,                                  // s: after a clash the two blades keep pushing on each other this long
+  // perception: every enemy blow within threatR (m) whose swing faces me (threatArc, rad) is a threat;
+  // the one that lands soonest is answered after the reaction time, rescanned every scan s
+  threatR: 2.6, threatArc: 0.9, scan: 0.05,
+  // tempo: clip playback rate, pause after a blow / a recoil, strikes per second once in measure
+  // (base + aggression share), think interval, reaction time (base - skill share)
+  rate: [1.12, 1.28], atkCd: [0.2, 0.75], recoilCd: [0.15, 0.5], strike: [2.2, 3.0], think: [0.1, 0.22], react: [0.22, 0.13],
 };
 const ATTACK_W = { zornhau: 0.9, oberhau: 1.0, unterhau: 0.8, thrust: 1.0 };
 // how hard each blow lands on a guard (1 = a full cut); a strong blow drives the defender back a step
@@ -151,13 +158,16 @@ class Battle {
         const x = (c - (inRank - 1) / 2) * BATTLE.spacingX + rr(-0.12, 0.12) + (r % 2 ? 0.3 : 0);
         const z = sg * (BATTLE.front + r * BATTLE.spacingZ + rr(-0.15, 0.15));
         const u = {
-          i: this.units.length, side: s, x, y: 0, z, yaw: s ? Math.PI : 0, vx: 0, vz: 0, lane: x, rank: r,
+          i: this.units.length, side: s, x, y: 0, z, yaw: 0, vx: 0, vz: 0, lane: x, rank: r,
           hp: BATTLE.hp, alive: true, gone: false, scale: rr(0.96, 1.04), shade: rr(0.9, 1.06), skill: rr(0.35, 0.95), aggr: rr(0.3, 0.9),
-          rate: rr(0.92, 1.08), keep: 1.2, think: rr(0, 0.4), cd: rr(0.2, 1.2), flash: 0, deadT: 0, fallYaw: 0,
+          rate: rr(BATTLE.rate[0], BATTLE.rate[1]), idleR: rr(0.9, 1.1), gait: rr(0.9, 1.1), faceJ: rr(-0.24, 0.24), go: rr(0, 0.7), keep: 1.2, think: rr(0, 0.4), cd: rr(0.2, 1.2), flash: 0, deadT: 0, fallYaw: 0,
           target: null, attackers: 0, act: null, threat: null, react: 0, flee: false, riposte: false, walking: false, push: 0,
           kx: 0, kz: 0, yv: 0, holdT: 0, lock: null, gv: null, gvo: null, next: null,
-          anim: { clip: idle, t: rr(0, idle.dur), rate: rr(0.92, 1.08), tPrev: 0, prev: null, pt: 0, prate: 1, prev2: null, pt2: 0, prate2: 1, r2: 0, blend: 1, fade: BATTLE.fade, done: false },
+          anim: { clip: idle, t: rr(0, idle.dur), rate: 1, tPrev: 0, prev: null, pt: 0, prate: 1, prev2: null, pt2: 0, prate2: 1, r2: 0, blend: 1, fade: BATTLE.fade, done: false },
         };
+        // no two knights in step or square to the line: each idles at its own rate and phase, and
+        // faces up to ~14 degrees off the line while not engaged (u.faceJ)
+        u.anim.rate = u.idleR; u.yaw = (s ? Math.PI : 0) + u.faceJ;
         this.pickNext(u);
         this.units.push(u);
       }
@@ -337,6 +347,9 @@ class Battle {
     // knock-back and the turn of a glancing blow, damped
     if (u.kx || u.kz) { u.x += u.kx * dt; u.z += u.kz * dt; const k = Math.exp(-7 * dt); u.kx *= k; u.kz *= k; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.01) u.kx = u.kz = 0; }
     if (u.yv) { u.yaw += u.yv * dt; u.yv *= Math.exp(-7 * dt); if (Math.abs(u.yv) < 0.02) u.yv = 0; }
+    // the blows near me: the most urgent one becomes the threat I answer
+    u.scanT = (u.scanT || 0) - dt;
+    if (u.scanT <= 0 && u.alive && !u.flee) { u.scanT = BATTLE.scan; this.perceive(u); }
     // the blow I am under: react once the reaction time has passed
     if (u.threat && this.simT >= u.react && !u.reacted) { u.reacted = true; this.defend(u); }
     // an action owns the knight until its clip ends
@@ -354,7 +367,7 @@ class Battle {
         if (e < a.hold) u.anim.rate = 0;
         else if (e < a.hold + a.rev) u.anim.rate = -a.revRate;
         else if (a.then === 'hit') { this.begin(u, 'hit', C.hit, 1.2, 0); this.advance(u, dt); return; }
-        else { u.act = null; u.walking = false; this.play(u, C.idle, u.rate, rr(0, C.idle.dur), 0.3); u.cd = Math.max(u.cd, rr(0.25, 0.8) * (1.3 - u.aggr)); this.advance(u, dt); return; }
+        else { u.act = null; u.walking = false; this.play(u, C.idle, u.idleR, rr(0, C.idle.dur), 0.3); u.cd = Math.max(u.cd, rr(BATTLE.recoilCd[0], BATTLE.recoilCd[1]) * (1.3 - u.aggr)); this.advance(u, dt); return; }
       } else if (a.face != null) {
         // a guard turns square to the blow, and steps to where the blades will meet
         u.yaw += clamp(angWrap(a.face - u.yaw), -6 * dt, 6 * dt);
@@ -362,13 +375,13 @@ class Battle {
       }
       if (u.anim.done || (a.until && u.anim.t >= a.until)) {
         if (a.kind === 'attack' && !a.resolved) this.missed(u);
-        u.act = null; u.cd = Math.max(u.cd, (a.kind === 'attack' ? rr(0.35, 1.3) * (1.3 - u.aggr) : rr(0.05, 0.3)));
+        u.act = null; u.cd = Math.max(u.cd, (a.kind === 'attack' ? rr(BATTLE.atkCd[0], BATTLE.atkCd[1]) * (1.3 - u.aggr) : rr(0.03, 0.18)));
         if (u.riposte) u.cd = 0;
         if (this.phase === 'over' && a.kind === 'win') u.won = true;
       } else { this.advance(u, dt); return; }
     }
     // --- choose: the knight to fight, the place to stand, whether to strike ---
-    if (u.think <= 0) { u.think = rr(0.15, 0.35); this.think(u); }
+    if (u.think <= 0) { u.think = rr(BATTLE.think[0], BATTLE.think[1]); this.think(u); }
     let wx = 0, wz = 0, face = null;
     const t = u.target;
     if (this.phase === 'form' || this.phase === 'over') { /* hold */ }
@@ -382,14 +395,14 @@ class Battle {
       const nx = u.next || this.attacks[0];
       u.stuckT = d > nx.dMax * u.scale + 0.4 ? (u.stuckT || 0) + dt : 0;
       // strike when the foe stands where this blow touches him, square to him
-      if (u.cd <= 0 && d < nx.dMax * u.scale && d > nx.dMin * u.scale && Math.abs(angWrap(face - u.yaw)) < 0.4 && (u.riposte || rnd() < (1.2 + 2.0 * u.aggr) * dt)) { this.attack(u, t); this.advance(u, dt); return; }
+      if (u.cd <= 0 && d < nx.dMax * u.scale && d > nx.dMin * u.scale && Math.abs(angWrap(face - u.yaw)) < 0.4 && (u.riposte || rnd() < (BATTLE.strike[0] + BATTLE.strike[1] * u.aggr) * dt)) { this.attack(u, t); this.advance(u, dt); return; }
     } else if (u.wait) {
       const w = u.wait, dx = w.x - u.x, dz = w.z - u.z, d = Math.hypot(dx, dz) || 1, e = d - 3.0;
-      const sp = clamp(e * 1.2, -0.3, 0.9); wx = dx / d * sp; wz = dz / d * sp; face = Math.atan2(dx, dz);
-    } else if (this.phase === 'fight' || this.phase === 'rout') {
-      // march on the enemy, holding the line
+      const sp = clamp(e * 1.2, -0.3, 0.9); wx = dx / d * sp; wz = dz / d * sp; face = Math.atan2(dx, dz) + u.faceJ;
+    } else if ((this.phase === 'fight' || this.phase === 'rout') && (this.phase !== 'fight' || this.phaseT > u.go)) {
+      // march on the enemy, holding the line; each knight steps off a beat apart (u.go)
       const e = this.cen[1 - u.side], dirz = Math.sign(e[1] - u.z) || (u.side ? -1 : 1);
-      wz = dirz * 0.95; wx = clamp((u.lane - u.x) * 0.4, -0.3, 0.3); face = dirz > 0 ? 0 : Math.PI;
+      wz = dirz * 0.95; wx = clamp((u.lane - u.x) * 0.4, -0.3, 0.3); face = (dirz > 0 ? 0 : Math.PI) + u.faceJ * 0.6;
     }
     u.vx = damp(u.vx, wx, 6, dt); u.vz = damp(u.vz, wz, 6, dt);
     u.x += u.vx * dt; u.z += u.vz * dt;
@@ -397,10 +410,10 @@ class Battle {
     // walk or stand: the walk plays at the speed the knight moves, backwards when backing off
     const sp = Math.hypot(u.vx, u.vz), along = u.vx * Math.sin(u.yaw) + u.vz * Math.cos(u.yaw);
     if (!u.walking && sp > 0.2) { u.walking = true; this.play(u, C.walk, 1, rr(0, C.walk.dur), 0.22); }
-    else if (u.walking && sp < 0.1) { u.walking = false; this.play(u, C.idle, u.rate, rr(0, C.idle.dur), 0.25); }
+    else if (u.walking && sp < 0.1) { u.walking = false; this.play(u, C.idle, u.idleR, rr(0, C.idle.dur), 0.25); }
     if (u.walking) {
       const v = Math.abs(along) > 0.35 * sp ? along : sp * 0.8;
-      u.anim.rate = clamp(Math.abs(v) / Math.max(0.3, C.walk.speed), 0.45, 1.6) * Math.sign(v || 1);
+      u.anim.rate = clamp(Math.abs(v) / Math.max(0.3, C.walk.speed) * u.gait, 0.45, 1.6) * Math.sign(v || 1);
     }
     this.advance(u, dt);
   }
@@ -444,9 +457,31 @@ class Battle {
     u.riposte = false; u.walking = false;
     this.begin(u, 'attack', clip, rate, 0, { target: t, impactT: clip.impact / CROWD_FPS, armT: 0.5 * clip.impact / CROWD_FPS, pv: null, pb: null });
     this.pickNext(u);
-    // the knight struck at reads it after a reaction time
-    const at = this.simT + (clip.impact / CROWD_FPS) / rate;
-    if (!t.threat || t.threat.at > at || !t.threat.by.alive) { t.threat = { by: u, at }; t.reacted = false; t.react = this.simT + clamp(0.3 - 0.16 * t.skill + rr(-0.03, 0.05), 0.12, 0.34); }
+    // (the knights near the blow see it on their next scan: perceive)
+  }
+  // every enemy blow in flight near u whose swing faces u: the one that lands soonest becomes u's threat,
+  // read a reaction time after the blow began (not only the blows aimed at u: a neighbour's swing counts)
+  perceive(u) {
+    let best = null, bAt = 1e9;
+    this.near(u.x, u.z, BATTLE.threatR, (o) => {
+      if (o.side === u.side || !o.alive) return;
+      const A = o.act; if (!A || A.kind !== 'attack' || A.resolved) return;
+      const dx = u.x - o.x, dz = u.z - o.z, d = Math.hypot(dx, dz);
+      if (d > (A.clip.dMax || 1.4) * o.scale + 0.45) return;
+      if (A.target !== u && Math.abs(angWrap(Math.atan2(dx, dz) - o.yaw)) > BATTLE.threatArc) return;
+      const rate = Math.max(0.2, o.anim.rate), left = (A.impactT - o.anim.t) / rate;
+      if (left < 0.04) return;
+      const at = this.simT + left;
+      if (at < bAt) { bAt = at; best = o; }
+    });
+    if (!best) { if (u.threat && (!u.threat.by.alive || !u.threat.by.act || u.threat.by.act.kind !== 'attack' || u.threat.by.act.resolved)) { u.threat = null; u.reacted = false; } return; }
+    const th = u.threat;
+    if (th && th.by === best && th.clip === best.act) { th.at = bAt; return; }
+    if (th && !u.reacted && th.at < bAt && th.by.alive) return;
+    // the reaction time runs from the start of that blow
+    const began = this.simT - best.anim.t / Math.max(0.2, best.anim.rate);
+    u.threat = { by: best, at: bAt, clip: best.act }; u.reacted = false;
+    u.react = Math.max(this.simT, began + clamp(BATTLE.react[0] - BATTLE.react[1] * u.skill + rr(-0.03, 0.04), 0.08, 0.26));
   }
   defend(u) {
     const th = u.threat; if (!th || !th.by.alive) return;
@@ -856,23 +891,15 @@ class Battle {
   // --- page: panel, field counts, banner --------------------------------------------------------------
   injectUI() {
     const css = document.createElement('style');
-    css.textContent = `#battleHud{position:absolute;inset:10px 10px auto 10px;display:flex;justify-content:center;pointer-events:none}
-#battleHud .bh{background:rgba(18,17,14,.66);color:#f3eee3;border-radius:10px;padding:6px 14px;font-size:15px;display:grid;grid-template-columns:auto auto auto;gap:2px 14px;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
-#battleHud .bh b{font-size:18px}#battleHud .bh i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
-#battleHud .bh .ln{grid-column:1/-1;font-size:13px;opacity:.85}
-#battleHud .bar{grid-column:1/-1;height:6px;border-radius:4px;overflow:hidden;display:flex;background:rgba(255,255,255,.15);width:min(52vw,320px)}
-#battleHud .bar span{height:100%}
-#battleBanner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;color:#fff8ea;text-shadow:0 2px 12px rgba(0,0,0,.55);pointer-events:none;transition:opacity .5s;opacity:0;width:min(92%,640px)}
+    css.textContent = `#battleBanner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;color:#fff8ea;text-shadow:0 2px 12px rgba(0,0,0,.55);pointer-events:none;transition:opacity .5s;opacity:0;width:min(92%,640px)}
 #battleBanner b{display:block;font:700 clamp(26px,4.4vw,44px)/1.1 "Cormorant Garamond",Georgia,serif}#battleBanner span{font-size:clamp(14px,2vw,18px)}
 #bStats{grid-template-columns:minmax(0,9em) minmax(0,1fr)}`;
     document.head.appendChild(css);
     const seg = document.querySelector('[data-k=mode]');
     if (seg && !seg.querySelector('[data-v=battle]')) { const b = document.createElement('button'); b.dataset.v = 'battle'; b.textContent = 'The battle'; seg.appendChild(b); }
     const stage = $('#stage');
-    const hud = document.createElement('div'); hud.id = 'battleHud'; hud.hidden = true; hud.setAttribute('aria-live', 'polite');
-    hud.innerHTML = `<div class="bh"><span><i style="background:#e9dcbf"></i>Aurel <b id="bhA">0</b></span><span>·</span><span><i style="background:#7d93c4"></i>Vesper <b id="bhB">0</b></span><div class="bar"><span id="bhBarA" style="background:#e9dcbf"></span><span id="bhBarB" style="background:#7d93c4;margin-left:auto"></span></div><div class="ln" id="bhLine"></div></div>`;
     const ban = document.createElement('div'); ban.id = 'battleBanner'; ban.hidden = true;
-    stage.insertBefore(hud, $('#load')); stage.insertBefore(ban, $('#load'));
+    stage.insertBefore(ban, $('#load'));
     const panel = document.createElement('div'); panel.id = 'battlePanel'; panel.hidden = true;
     panel.innerHTML = `<fieldset><legend>Battle</legend>
   <div class="seg" id="bPresets">${[20, 60, 120, 200].map((n) => `<button data-n="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
@@ -900,18 +927,14 @@ class Battle {
   syncPresets() { document.querySelectorAll('#bPresets button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.n === this.N))); }
   say(title, sub) {
     const el = $('#battleBanner'); if (!el) return;
-    if (!title) { $('#bhLine').textContent = sub; return; }
+    if (!title) return;
     el.innerHTML = '<b></b><span></span>'; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub;
     el.style.opacity = 1; clearTimeout(this._bt);
     if (this.phase !== 'over') this._bt = setTimeout(() => (el.style.opacity = 0), 2600);
-    $('#bhLine').textContent = sub || title;
   }
   hud(rdt) {
     this._ht = (this._ht || 0) - rdt; if (this._ht > 0) return; this._ht = 0.2;
-    const a = this.alive || [0, 0], s = this.start || [1, 1];
-    $('#bhA').textContent = a[0]; $('#bhB').textContent = a[1];
-    $('#bhBarA').style.width = `${50 * a[0] / s[0]}%`; $('#bhBarB').style.width = `${50 * a[1] / s[1]}%`;
-    if (this.phase === 'fight' && $('#bhLine').textContent === 'The lines advance.' && this.stats.hits) $('#bhLine').textContent = 'The lines are locked.';
+    const a = this.alive || [0, 0];
     const st = this.stats, info = this.app.R.info.render;
     const rows = [['Standing', `Aurel ${a[0]} · Vesper ${a[1]}`], ['Fallen', `Aurel ${st.falls[0]} · Vesper ${st.falls[1]}`],
       ['Blows landed', st.hits], ['Blocked', st.blocks], ['Parried', st.parries], ['Dodged', st.dodges], ['Missed', st.misses],
@@ -922,7 +945,7 @@ class Battle {
   // --- mode switch --------------------------------------------------------------------------------------
   show(on) {
     const app = this.app;
-    $('#battlePanel').hidden = !on; $('#battleHud').hidden = !on; $('#battleBanner').hidden = !on;
+    $('#battlePanel').hidden = !on; $('#battleBanner').hidden = !on;
     if (on) {
       this.ensure();
       if (!this.shown) {
@@ -930,6 +953,9 @@ class Battle {
         app.ctl.enabled = false;
         if (app.scene.fog) { app.scene.fog.near = 34; app.scene.fog.far = 120; }
         for (const o of this.props) o.visible = false;
+        // the grass darker and greener under the battle, so white and blue knights stand off it
+        const gm = app.world && app.world.ground && app.world.ground.material;
+        if (gm) { this.saved.ground = gm.color.clone(); gm.color.setRGB(BATTLE.ground[0], BATTLE.ground[1], BATTLE.ground[2]); }
       }
       this.rend.visible = true; this.sparks.mesh.visible = this.dust.mesh.visible = true;
       this.shown = true;
@@ -942,6 +968,8 @@ class Battle {
         app.cam.position.copy(s.pos); app.cam.quaternion.copy(s.q); app.cam.fov = s.fov; app.cam.updateProjectionMatrix();
         app.ctl.target.copy(s.target); app.ctl.enabled = s.ctl;
         if (app.scene.fog && s.fog) { app.scene.fog.near = s.fog[0]; app.scene.fog.far = s.fog[1]; }
+        const gm = app.world && app.world.ground && app.world.ground.material;
+        if (gm && s.ground) gm.color.copy(s.ground);
       }
       this.keys.clear(); this.ptr.clear();
     }

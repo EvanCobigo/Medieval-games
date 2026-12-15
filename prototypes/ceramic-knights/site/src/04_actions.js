@@ -30,13 +30,20 @@ function regripPose(pose, hand, from, to, u) {
 // trunk follows and brakes, then the shoulder, the elbow, and the wrist snaps
 // last. Each segment moves the physical body, so the blade's speed comes out
 // of the chain. Afterwards the body brakes and settles back into its guard.
-const CUT_END = { zorn: ['langort', -1], ober: ['pflug', -1], scheitel: ['alber', 1], mittel: ['pflug', -1], unter: ['ochs', -1], mord: ['pflug', 1] };
+const CUT_END = { zorn: ['pflug', -1], ober: ['pflug', -1], scheitel: ['alber', 1], mittel: ['pflug', -1], unter: ['tag', -1], mord: ['pflug', 1] };
 // a stopped weapon's rebound when no blade impulse came with the clash (N s)
 const REBOUND = 3.2;
 function reboundKick(f, dirM, power = 1) {
   if (!f.body || f.time - f.body.lastImpulse < 0.05) return;   // B2's contact already pushed it
   const sw = f.body.B.sw, p = v3(0, 0.45, 0).sub(sw.com).applyQuaternion(sw.q).add(sw.x);
   f.body.impulse(p, dirM.clone().normalize().multiplyScalar(REBOUND * clamp(power, 0.5, 1.4)));
+}
+// a landed blow (Combat.applyHit): the damage is done; the blade drives on until it
+// meets the plate, where Combat.bodyContact (05b) stops it, throws it back and
+// calls onBounce. k scales the kick by the blow's speed and power.
+function bodyHitMark(act, pointW, nW, speed) {
+  act.bodyHit = { t: act.sim, pW: pointW.clone(), nW: nW.clone(), k: clamp(speed / BODY_CONTACT.speed, 0.4, 1.4) * clamp(act.power, 0.5, 1.4) };
+  act.bite = 0.09;
 }
 // the ready guard to return to
 const readyGuard = (f, o = {}) => ({ name: o.endGuard || f.guard.name || 'pflug', s: o.endGuard ? (o.endS ?? f.guard.s ?? 1) : (f.guard.s || 1) });
@@ -57,7 +64,8 @@ class Cut extends Act {
     const f = this.f, c = CUTS[this.kind], o = this.opts;
     this.power = c.power;
     const fast = o.quick ? 0.55 : 1;
-    this.tw = c.tw * fast * (o.windMul || 1); this.ts = c.ts; this.tr = o.tr || 0.6;
+    this.tw = c.tw * fast * (o.windMul || 1) * (c.windK || 1); this.ts = c.ts; this.tr = o.tr || 0.6;
+    this.oneHand = !!c.oneHand;
     const tm = f.toModel(this.targetW);
     const first = cutPlan(this.kind, this.s, tm);
     this.advance = o.noStep ? 0 : clamp(first.short + 0.05, 0, Math.min(o.maxStep ?? 0.62, f.distTo() - 0.9));
@@ -77,6 +85,7 @@ class Cut extends Act {
     const poseAt = (sig, out) => this.strikePose(P.th0 + (P.th1 - P.th0) * sig, out);
     this.prog = new ChainProgram(CHAIN.cut, this.T, k, clamp(this.ts / 0.38, 0.8, 1.15), poseAt, this.windPose, poseAt(1, new Pose()));
     this.prog.preRate = clamp(5.5 / Math.max(0.2, this.prog.start), 7, 16);
+    this.preBase = this.prog.preRate;
     this.prog.aimPose = (tau, out) => this.strikePose(cutTheta(P, (tau - this.tw) / this.ts), out);
     this.stepAt = Math.max(0, this.prog.start);
     // what the opponent can read: the blade's plane at impact, in world space
@@ -102,6 +111,14 @@ class Cut extends Act {
     out.b.weight = 0.5;
     cutBody(P, th < 0 ? -(th / P.th0) : th / P.th1, out.b);
     carryPose(out, cutBody(P, 0, Object.assign(this.bImp, out.b)), th < 0 ? KIN.cutCarry : KIN.cutFollow);
+    if (this.oneHand) this.freeLeft(out, 0);
+    return out;
+  }
+  // one-handed cut: the left hand off the sword (handW.l = w), hanging relaxed
+  // by the left hip, a little forward for balance
+  freeLeft(out, w) {
+    const F = this._fl || (this._fl = { p: v3(...ONE_HAND.p), q: new T.Quaternion().setFromUnitVectors(AY, v3(...ONE_HAND.down).normalize()) });
+    out.free.l = F; out.handW.l = w;
     return out;
   }
   onClash(kind) { // stopped by a blade: the impulse throws it back, combat decides what follows
@@ -110,6 +127,8 @@ class Cut extends Act {
     reboundKick(this.f, this.plan.m.clone().negate().add(v3(0, 0.3, -0.2)), this.power);
   }
   onHit() { this.bite = 0.09; }
+  onBodyHit(pointW, nW, speed) { if (this.phase === 'strike' && !this.stopped) bodyHitMark(this, pointW, nW, speed); else this.onHit(); }
+  onBounce() { if (!this.stopped) { this.stopped = 'body'; this.active = false; this.reboundAt = this.t; this.bite = 0; } }
   update(dt) {
     const f = this.f, P = this.plan, o = this.opts, D = f.drive;
     const t = this.t;
@@ -129,6 +148,12 @@ class Cut extends Act {
       this.phase = 'wind';
       this.committed = t > this.tw - 0.22;
       f.pose.copy(this.windPose);
+      // ease into the draw: the rate climbs from the guard's over the first part
+      // of the wind-up, so the arm starts back slowly instead of jumping
+      const cw = CUTS[this.kind], rf = cw.windRamp || 0;
+      if (rf > 0) { const ru = clamp(t / (this.tw * rf), 0, 1); this.prog.preRate = lerp(Math.min(5, this.preBase), this.preBase * (cw.windEnd || 1), ru * ru * (3 - 2 * ru)); }
+      if (D.prog === this.prog) D.rate = this.prog.preRate;
+      if (this.oneHand) this.freeLeft(f.pose, 1 - smooth(clamp(t / (this.tw * ONE_HAND.release), 0, 1)));
       return;
     }
     const t2 = t - this.tw;
@@ -154,42 +179,40 @@ class Cut extends Act {
     if (!this.recStart) { this.recStart = true; this.phase = this.stopped ? 'rebound' : 'recover'; this.endPose = guardPose(this.endName, this.endS); this.t3 = 0; }
     this.t3 += dt * f.ts;
     f.pose.copy(this.endPose);
-    D.prog = null; D.tone = 'recover'; D.rate = this.stopped ? 4.5 : 5.5; D.aim = 0.3;
+    // the rate runs up to the idle guard's (7) by the end: no step at the handoff
+    const rr = clamp(this.t3 / this.tr, 0, 1);
+    D.prog = null; D.tone = 'recover'; D.rate = lerp(this.stopped ? 4.5 : 5.5, 7, rr * rr); D.aim = 0.3;
+    if (this.oneHand) { const g = clamp(this.t3 / (this.tr * ONE_HAND.regrip), 0, 1); if (g < 1) this.freeLeft(f.pose, smooth(g)); }
     if (this.kind === 'mord' && this.t3 / this.tr < 0.98) f.pose.setGrip('murder');
     if (this.t3 >= this.tr) { this.done = true; f.setGuard(this.endName, this.endS); f.maxSpeed = 0.9; }
   }
 }
 
 // ---------------------------------------------------------------------------
-// Thrusts: long point, or with the left hand on the blade (half-sword) to the
-// gaps in the armour. Chamber, then the chain drives the point: the step and
+// Thrusts: the long point, to the body or the gaps in the armour. Chamber, then the chain drives the point: the step and
 // hips, the trunk forward, the shoulder, and the elbow extends last.
 class Thrust extends Act {
   constructor(kind, s, targetW, opts = {}) { super('thrust'); this.kind = kind; this.s = s; this.targetW = targetW.clone(); this.opts = opts; }
   init() {
     const f = this.f, o = this.opts;
-    this.half = this.kind === 'half';
-    this.power = this.half ? 1.0 : 0.85;
+    this.power = 0.85;
     const tm = f.toModel(this.targetW);
     let plan = thrustPlan(this.kind, this.s, tm);
-    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(this.half ? 0.38 : 0.55, f.distTo() - 0.85));
+    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(0.55, f.distTo() - 0.85));
     if (this.advance < 0.05) this.advance = 0;
     tm.z -= this.advance;
     this.plan = thrustPlan(this.kind, this.s, tm);
-    this.needRegrip = this.half && this.start.slots.l !== GRIPS.half.L;
-    this.tg = this.needRegrip ? 0.34 : 0;
-    this.tc = o.chamberT ?? (this.half ? 0.32 : 0.36); this.te = this.half ? 0.2 : 0.24; this.th = 0.12; this.tr = 0.55;
-    this.cost = this.half ? 12 : 11;
+    this.tc = o.chamberT ?? 0.27; this.te = 0.19; this.th = 0.10; this.tr = 0.42;   // was 0.36 / 0.24 / 0.12 / 0.55
+    this.cost = 11;
     const P = this.plan, k = 0.8;
-    if (this.half) { P.chamber.setGrip('half'); P.ext.setGrip('half'); }
     const follow = P.ext.clone(); follow.H.addScaledVector(P.D, 0.05); follow.b.cp += 0.03;
-    this.T = this.tg + this.tc + this.te * 0.8;
+    this.T = this.tc + this.te * 0.8;
     const pp = new Pose();
     const poseAt = (sig, out) => sig <= k ? out.lerp(P.chamber, P.ext, sig / k) : out.lerp(P.ext, follow, (sig - k) / (1 - k));
     this.prog = new ChainProgram(CHAIN.thrust, this.T, k, 1, poseAt, P.chamber, follow);
     this.prog.preRate = clamp(5.5 / Math.max(0.2, this.tc), 8, 16);
-    this.prog.aimPose = (tau, out) => out.lerp(P.chamber, P.ext, easeOut(clamp((tau - this.tg - this.tc) / this.te, 0, 1)));
-    this.stepAt = Math.max(this.tg, this.prog.start);
+    this.prog.aimPose = (tau, out) => out.lerp(P.chamber, P.ext, easeOut(clamp((tau - this.tc) / this.te, 0, 1)));
+    this.stepAt = Math.max(0, this.prog.start);
     const save = f.root.clone(); f.root.addScaledVector(f.fwd(), this.advance);
     const tipW = f.toWorld(this.plan.ext.point(SW.tip - 0.25));
     this.threat = { kind: this.kind, label: TECH_LABEL[this.kind], thrust: true, attacker: f, s: this.s, targetW: this.targetW.clone(), zone: o.zone || 'torso',
@@ -199,21 +222,15 @@ class Thrust extends Act {
   }
   onClash(kind) { if (this.phase === 'extend' && !this.stopped) { this.stopped = kind; this.active = false; reboundKick(this.f, this.plan.D.clone().negate().add(v3(0, 0.2, 0)), this.power); } }
   onHit() { this.bite = 0.08; }
+  onBodyHit(pointW, nW, speed) { if (this.phase === 'extend' && !this.stopped) bodyHitMark(this, pointW, nW, speed); else this.onHit(); }
+  onBounce() { if (!this.stopped) { this.stopped = 'body'; this.active = false; this.bite = 0; } }
   update(dt) {
     const f = this.f, t = this.t, P = this.plan, D = f.drive;
-    if (t < this.tg) { // slide the left hand onto the blade
-      this.phase = 'regrip';
-      const u = t / this.tg;
-      f.pose.lerp(this.start, P.chamber, easeIO(u * 0.7));
-      regripPose(f.pose, 'l', this.start.slots.l, GRIPS.half.L, u);
-      D.rate = 14; D.tone = 'guard';
-      return;
-    }
     if (!this.stepped && t >= this.stepAt && !this.stopped) {
       this.stepped = true;
       if (this.advance > 0) { const dur = Math.max(0.12, this.T - t); f.lungeBy(this.advance, dur * 0.97); f.forceStep(f.lead, dur); }
     }
-    const t1 = t - this.tg;
+    const t1 = t;
     this.committed = t1 > this.tc - 0.16;
     const t2 = t1 - this.tc;
     if (!this.stopped && t2 < this.te + this.th) { D.prog = this.prog; D.rate = this.prog.preRate; D.tone = 'guard'; D.aim = 0; }
@@ -228,7 +245,7 @@ class Thrust extends Act {
       return;
     }
     this.active = false; this.tsMul = 1;
-    if (!this.rStart) { this.rStart = true; this.phase = this.stopped ? 'rebound' : 'recover'; this.t3 = 0; const g = this.half ? { name: 'half', s: this.s } : readyGuard(f, this.opts); this.endG = g; this.endPose = guardPose(g.name, g.s); }
+    if (!this.rStart) { this.rStart = true; this.phase = this.stopped ? 'rebound' : 'recover'; this.t3 = 0; const g = readyGuard(f, this.opts); this.endG = g; this.endPose = guardPose(g.name, g.s); }
     this.t3 += dt * f.ts;
     f.pose.copy(this.endPose);
     D.prog = null; D.tone = 'recover'; D.rate = 5.5; D.aim = 0.3;
@@ -243,6 +260,7 @@ class Parry extends Act {
   init() {
     const f = this.f;
     this.err = this.opts.err || 0;
+    this.level = this.opts.level || this.threat0.level || null;   // a parry follows its blow's level
     this.plan(this.threat0);
     this.cost = 5;
   }
@@ -262,10 +280,9 @@ class Parry extends Act {
     if (th.thrust) {
       // beat the point aside: blade crosses the thrust line, sweeping outward
       const D = orth(v3(-0.6 * th.s, 0.75, 0.2), f.dirToModel((th.Dw || mw).clone()));
-      this.target = new Pose().setSword(im.clone().addScaledVector(D, -0.28), D, v3(th.s, 0, 0)).setGrip(f.pose.slots.l === GRIPS.half.L ? 'half' : 'normal');
+      this.target = new Pose().setSword(im.clone().addScaledVector(D, -0.28), D, v3(th.s, 0, 0)).setGrip('normal');
     } else {
       this.target = parryPose(null, im, n, m, 1);
-      if (f.pose.slots.l === GRIPS.half.L) this.target.setGrip('half');
     }
     this.target.b.cp = 0.05; this.target.b.crouch = 0.06; this.target.b.weight = 0.4;
     this.target.b.cy = clamp(-im.x * 0.9, -0.4, 0.4);
@@ -294,12 +311,30 @@ class Parry extends Act {
 // a parry: the blow is turned aside and the attacker is open to a riposte.
 // With no blow read yet it is a high hanging cover on the guard side.
 const PARRY_WIN = 0.12;
+// Levels: every blow goes to the head, the body or the thighs, and a block covers
+// one of them. A blow at another level passes the block (05_combat). A blow held
+// at body level costs staminaMul times the block's stamina.
+const BLOCK_LEVEL = { head: { staminaMul: 1 }, body: { staminaMul: 2 }, thigh: { staminaMul: 1 } };
+// counters for tests: blows per level, blocks raised per level, guesses, outcomes
+const LEVEL_LOG = { atk: { head: 0, body: 0, thigh: 0 }, blk: { head: 0, body: 0, thigh: 0 }, guess: { right: 0, wrong: 0, read: 0 },
+  held: { head: 0, body: 0, thigh: 0 }, parried: { head: 0, body: 0, thigh: 0 }, passed: { head: 0, body: 0, thigh: 0 }, stamina: [] };
+// the block across one level, on side s (model space)
+function blockLevelPose(level, s) {
+  let t;
+  if (level === 'head') t = parryPose(null, v3(-0.05 * s, 1.6, 0.4), v3(1, 0.1, 0), v3(0, -1, -0.2).normalize(), s);
+  else if (level === 'body') t = parryPose(null, v3(0.1 * s, 1.15, 0.46), v3(0.2 * s, 1, 0).normalize(), v3(-s, 0, -0.2).normalize(), s);
+  else { const D = v3(0.3 * s, -0.88, 0.36).normalize(); t = new Pose().setSword(v3(0.06 * s, 0.98, 0.4), D, orth(v3(-s, 0, 0.3), D)).setGrip('normal'); }
+  t.b.cp = 0.05; t.b.crouch = level === 'thigh' ? 0.1 : 0.06; t.b.weight = 0.4; t.b.cy = -0.1 * s;
+  return t;
+}
 class Block extends Parry {
   constructor(threat = null, opts = {}) { super(threat, opts); this.name = 'block'; }
   init() {
     const f = this.f, o = this.opts;
     this.err = o.err || 0; this.cost = 3; this.blocks = 0;
     this.until = this.sim + (o.hold ?? 0.6);
+    // the guessed level: the order's, else the knight's own choice
+    this.level = o.level || (f.brain && f.brain.guessLevel ? f.brain.guessLevel(this.threat0) : (this.threat0 && this.threat0.level) || 'body');
     if (this.threat0) this.plan(this.threat0); else this.cover();
     this.delay = o.delay || 0;
     f.maxSpeed = 0.45; f.goal = null;
@@ -309,15 +344,18 @@ class Block extends Parry {
     this.th = null;
     this.target = parryPose(null, v3(-0.1 * s, 1.36, 0.42), v3(1, 0.15, 0), v3(0.2 * s, -1, -0.3).normalize(), s);
     this.target.b.cp = 0.06; this.target.b.crouch = 0.07; this.target.b.weight = 0.42; this.target.b.cy = -0.1 * s;
+    if (this.level) this.target = blockLevelPose(this.level, s);
     this.reach = 0.26; this.t = 0; this.start = f.pose.clone(); this.holdUntil = Infinity;
   }
   plan(th) {
     super.plan(th);
+    // a guess at another level (and every low block) is the level's own pose, on the blow's side
+    if (this.level && (this.level === 'thigh' || this.level !== th.level)) this.target = blockLevelPose(this.level, th.s || this.f.guard.s || 1);
     this.raisedAt = null;
     this.until = Math.max(this.until || 0, th.impactAt + 0.3);
   }
   // re-aim at a new blow while still holding the block
-  retarget(th, delay = 0) { this.delay = delay; this.t = 0; this.plan(th); }
+  retarget(th, delay = 0, level = null) { this.delay = delay; this.t = 0; if (level) this.level = level; this.plan(th); }
   update() {
     const f = this.f;
     const D = f.drive; D.tone = 'block'; D.aim = 1;
@@ -343,7 +381,7 @@ class Dodge extends Act { // step straight back out of measure
   constructor(dist = 0.6, guard = null, opts = {}) { super('dodge'); this.dist = dist; this.g = guard; this.opts = opts; }
   init() {
     const f = this.f;
-    this.dur = this.opts.dur || 0.46; this.cost = 5; this.wait = this.opts.wait || 0;
+    this.dur = this.opts.dur || 0.38; this.cost = 5; this.wait = this.opts.wait || 0;
     this.guardP = guardPose(this.g ? this.g[0] : f.guard.name, this.g ? this.g[1] : f.guard.s);
     // mid-step: hips back and low, chest leaning away, the sword drawn in
     this.back = this.guardP.clone();
@@ -353,7 +391,13 @@ class Dodge extends Act { // step straight back out of measure
   go() {
     const f = this.f; this.going = true; this.start = f.pose.clone();
     // keep inside the rope
-    let d = this.dist; const back = f.fwd().clone().negate();
+    let d = this.dist; let back = f.fwd().clone().negate();
+    // step straight away from the blade that set off the dodge, even one from the next tile
+    const aw = this.opts.away;
+    if (aw && aw.app && f.app.origin && aw.app.origin) {
+      const dd = v3(f.root.x - aw.root.x - (aw.app.origin.x - f.app.origin.x), 0, f.root.z - aw.root.z - (aw.app.origin.z - f.app.origin.z));
+      if (dd.lengthSq() > 1e-4) back = dd.normalize();
+    }
     for (let i = 0; i < 6 && f.root.clone().addScaledVector(back, d).length() > 4.9; i++) d *= 0.75;
     f.lungeBy(d, this.dur * 0.8, back);
     f.forceStep(OTHER[f.lead], this.dur * 0.5);
@@ -426,33 +470,6 @@ class Salute extends Act {
 }
 
 // ---------------------------------------------------------------------------
-class Yield extends Act { // kneel, plant the point, bow the head
-  constructor() { super('yield'); }
-  init() {
-    const f = this.f;
-    this.kneel = guardPose('kneel', 1);
-    this.kneel.b.crouch = 0.36 * LEG_K;
-    this.lowered = guardPose('rest', 1);
-    f.noAutoStep = true; f.lockYaw = false;
-    this.lead = f.lead; this.rear = OTHER[f.lead];
-    this.leadP = f.toModel(f.feet[this.lead].p); this.rearP = f.toModel(f.feet[this.rear].p);
-  }
-  update() {
-    const f = this.f, t = this.t;
-    this.phase = 'yield'; f.drive.rate = 12;
-    if (t < 0.8) { this.blend(this.lowered, t / 0.8); return; }
-    const u = clamp((t - 0.8) / 1.3, 0, 1), e = easeIO(u);
-    f.pose.lerp(this.lowered, this.kneel, e);
-    // feet: lead stays, rear knee goes to the ground
-    const lp = this.leadP.clone(); lp.z = lerp(lp.z, 0.24, e); lp.x = lerp(lp.x, SIDE[this.lead] * 0.12, e);
-    const rp = this.rearP.clone(); rp.z = lerp(rp.z, -0.34, e); rp.x = lerp(rp.x, SIDE[this.rear] * 0.11, e); rp.y = lerp(ANKLE_Y, Y0 + 0.11, e);
-    f.feet[this.lead].override = { p: lp, yaw: lerp(0, 0, e), pitch: 0 };
-    f.feet[this.rear].override = { p: rp, yaw: lerp(SIDE[this.rear] * 0.9, 0, e), pitch: lerp(0, 1.25, e), kneel: e > 0.3 };
-    f.pose.b.weight = 0.5;
-    if (t > 2.3) f.pose.b.nod = 0.55 + 0.03 * Math.sin(t * 1.1);
-  }
-}
-
 class Victory extends Act {
   constructor() { super('victory'); }
   init() { this.rest = guardPose('rest', 1); this.rest.H.x -= 0.1; this.sal = guardPose('salute', 1); }

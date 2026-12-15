@@ -134,37 +134,78 @@ class ChipPool {
   }
 }
 
-// a blade trail: a ribbon between forte and point over the last few samples
+// a blade trail: a thin white streak along the path of the point, fading out over TRAIL_LIFE
+// seconds. Each sample is the point at one sim step; the strip between them is smoothed with a
+// Catmull-Rom curve, faces the camera and is TRAIL_W wide, added on top of the scene (additive),
+// so a still frame shows a hairline arc, not a coloured sheet.
+const TRAIL_LIFE = 0.1, TRAIL_W = 0.012, TRAIL_SUB = 4;
 class Trail {
   constructor(scene, color) {
-    this.N = 9; this.samples = [];
+    this.N = 24; this.samples = []; this.t = 0;
+    this.V = (this.N - 1) * TRAIL_SUB + 1;
     const g = new T.BufferGeometry();
-    this.pos = new Float32Array(this.N * 2 * 3); this.alpha = new Float32Array(this.N * 2); this.col = new Float32Array(this.N * 2 * 3);
-    const idx = []; for (let i = 0; i < this.N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    this.pos = new Float32Array(this.V * 2 * 3); this.alpha = new Float32Array(this.V * 2); this.col = new Float32Array(this.V * 2 * 3).fill(1);
+    const idx = []; for (let i = 0; i < this.V - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     g.setIndex(idx);
     g.setAttribute('position', new T.BufferAttribute(this.pos, 3).setUsage(T.DynamicDrawUsage));
     g.setAttribute('alpha', new T.BufferAttribute(this.alpha, 1).setUsage(T.DynamicDrawUsage));
-    g.setAttribute('color', new T.BufferAttribute(this.col, 3).setUsage(T.DynamicDrawUsage));
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ vertexShader: LN_VS, fragmentShader: `varying float vA; varying vec3 vC; void main(){ gl_FragColor = vec4(vC, vA); }`, transparent: true, depthWrite: false, side: T.DoubleSide }));
+    g.setAttribute('color', new T.BufferAttribute(this.col, 3));
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ vertexShader: LN_VS, fragmentShader: LN_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; scene.add(this.mesh);
-    this.color = new T.Color(color); this.level = 0;
+    this.color = new T.Color(color); this.level = 0;   // colour kept for callers; the streak is white
+    this._c = [v3(), v3(), v3(), v3()]; this._p = v3(); this._q = v3(); this._e = v3(); this._w = v3(); this._k = v3();
   }
+  // advance the clock and drop samples older than the fade
+  tick(dt) {
+    this.t += dt;
+    while (this.samples.length && this.t - this.samples[this.samples.length - 1].t > TRAIL_LIFE) this.samples.pop();
+  }
+  // a is kept in the signature for older callers; only the point (b) is traced
   push(a, b, strength) {
-    this.samples.unshift({ a: a.clone(), b: b.clone(), s: strength });
+    this.samples.unshift({ p: b.clone(), t: this.t, s: strength });
     if (this.samples.length > this.N) this.samples.pop();
   }
   clear() { this.samples.length = 0; this.alpha.fill(0); this.mesh.geometry.attributes.alpha.needsUpdate = true; }
-  draw() {
-    const n = this.samples.length;
-    for (let i = 0; i < this.N; i++) {
-      const s = this.samples[Math.min(i, n - 1)];
-      if (!s) { this.alpha[i * 2] = this.alpha[i * 2 + 1] = 0; continue; }
-      this.pos.set([s.a.x, s.a.y, s.a.z], i * 6); this.pos.set([s.b.x, s.b.y, s.b.z], i * 6 + 3);
-      const fade = i < n ? Math.pow(1 - i / this.N, 2.2) * s.s : 0;
-      this.alpha[i * 2] = 0; this.alpha[i * 2 + 1] = fade * 0.3;
-      const c = this.color; this.col.set([c.r, c.g, c.b], i * 6); this.col.set([c.r, c.g, c.b], i * 6 + 3);
+  // centripetal-ish uniform Catmull-Rom between p1 and p2
+  cr(p0, p1, p2, p3, u, out) {
+    const u2 = u * u, u3 = u2 * u;
+    return out.set(0, 0, 0).addScaledVector(p0, -0.5 * u3 + u2 - 0.5 * u).addScaledVector(p1, 1.5 * u3 - 2.5 * u2 + 1)
+      .addScaledVector(p2, -1.5 * u3 + 2 * u2 + 0.5 * u).addScaledVector(p3, 0.5 * u3 - 0.5 * u2);
+  }
+  draw(camPos) {
+    const S = this.samples, n = S.length;
+    this.alpha.fill(0);
+    if (n >= 2 && camPos) {
+      // the camera in the trail's own space (a pair's group may be offset on the field)
+      const eye = this._e.copy(camPos); if (this.mesh.parent) this.mesh.parent.worldToLocal(eye);
+      const pts = [], ag = [];
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = S[Math.max(0, i - 1)].p, p1 = S[i].p, p2 = S[i + 1].p, p3 = S[Math.min(n - 1, i + 2)].p;
+        for (let k = 0; k < TRAIL_SUB; k++) {
+          const u = k / TRAIL_SUB;
+          pts.push(this.cr(p0, p1, p2, p3, u, v3()));
+          ag.push({ t: S[i].t + (S[i + 1].t - S[i].t) * u, s: S[i].s + (S[i + 1].s - S[i].s) * u });
+        }
+      }
+      pts.push(S[n - 1].p.clone()); ag.push({ t: S[n - 1].t, s: S[n - 1].s });
+      const m = Math.min(pts.length, this.V);
+      for (let i = 0; i < m; i++) {
+        const p = pts[i], tan = this._k.copy(pts[Math.min(m - 1, i + 1)]).sub(pts[Math.max(0, i - 1)]);
+        const view = this._q.copy(eye).sub(p);
+        const w = this._w.crossVectors(tan, view); const L = w.length();
+        // full width at the point, narrowing and fading towards the tail
+        const life = clamp(1 - (this.t - ag[i].t) / TRAIL_LIFE, 0, 1);
+        const half = TRAIL_W * 0.5 * (0.3 + 0.7 * life);
+        if (L > 1e-6) w.multiplyScalar(half / L); else w.set(0, 0, 0);
+        this.pos.set([p.x + w.x, p.y + w.y, p.z + w.z], i * 6); this.pos.set([p.x - w.x, p.y - w.y, p.z - w.z], i * 6 + 3);
+        const a = 0.75 * life * life * ag[i].s;
+        this.alpha[i * 2] = this.alpha[i * 2 + 1] = a;
+      }
+      // collapse unused vertices onto the tail so no stray triangles are drawn
+      const last = pts[m - 1];
+      for (let i = m; i < this.V; i++) { this.pos.set([last.x, last.y, last.z], i * 6); this.pos.set([last.x, last.y, last.z], i * 6 + 3); }
     }
-    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.alpha.needsUpdate = g.attributes.color.needsUpdate = true;
+    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.alpha.needsUpdate = true;
   }
 }
 
@@ -402,8 +443,8 @@ class FX {
       const a = f.action, swinging = a && (a.phase === 'strike' || a.phase === 'extend') ;
       const want = clamp((vTip - 3.5) / 5, 0, 1) * (swinging ? 1 : 0);
       tr.level = damp(tr.level, want, 30, dt);
-      if (tr.level > 0.02) tr.push(W.base.clone().addScaledVector(W.dir, 0.22), W.tip, tr.level);
-      else if (tr.samples.length) tr.samples.pop();
+      tr.tick(dt);
+      if (tr.level > 0.02) tr.push(null, W.tip, tr.level);
       // the rune breathes
       if (f.runeMat) f.runeMat.emissiveIntensity = f.runeLevel ? 1.1 + 0.5 * Math.sin(this.app.simT * 3 + f.idx) + 1.4 * tr.level : 0;
     }
@@ -414,7 +455,7 @@ class FX {
     const R = this.app.R, cam = this.app.cam;
     const sc = R.domElement.height / (2 * Math.tan(T.MathUtils.degToRad(cam.fov) / 2));
     this.sparks.mat.uniforms.uScale.value = sc; this.dust.mat.uniforms.uScale.value = sc;
-    for (const t of this.trails) t.draw();
+    for (const t of this.trails) t.draw(cam.position);
   }
   onSwing(f, act) { this.app.sound && this.app.sound.swoosh(act, f); }
   onStepStart() {}

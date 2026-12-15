@@ -118,3 +118,85 @@ if (!Fighter.prototype.bladeShift) Fighter.prototype.bladeShift = function (poin
   rig.write(this.armorOffsets);
   bladeYieldFrame(this);
 };
+
+// ============================================================================
+// Blade on BODY: a sword never passes through the opponent. Each step (after the
+// blade-on-blade contact and the hit tests) each sword, sampled crossguard ->
+// tip, is tested against the opponent's body volume: the armoured torso, skirt,
+// helm and thigh hulls (rig.bodySD) and the head, thigh and arm capsules the
+// blade-self test uses (rig.selfCaps), grown by r (half the blade's thickness).
+// Where it is inside: the approach along the surface normal is stopped (an
+// impulse through the sword's effective mass, as for a blade clash) and the
+// blade is shifted out through the arms (bladeShift), so it rests on the
+// armour. A landed Cut/Thrust (Combat.applyHit -> act.onBodyHit) keeps driving
+// until the blade meets the surface (or `wait` s pass), then bounces: the stop
+// plus restitution e and a kick, both scaled by the blow's speed and power, and
+// the action goes to its 'rebound' phase. A point that impaled (act.impaling)
+// is left in the wound.
+// r, slop, maxShift m; step m between samples; kick N s; wait s; speed m/s for a full kick.
+const BODY_CONTACT = { on: 1, live: 0.07, r: 0.015, slop: 0.003, step: 0.03, iters: 5, maxShift: 0.1, e: 0.3, kick: 2.4, speed: 6, wait: 0.1 };
+if (typeof window !== 'undefined') window.__bodyContact = BODY_CONTACT;
+
+// deepest point of f's sword inside o's body: { d (m, > 0 inside), pW, nW (world, the way out), part } or null
+function bladeBodyDeepest(f, o, out) {
+  const r = o.rig, W = f.swordW, B = BODY_CONTACT;
+  if (!r || !r.hull || !r.hull.length || !r.bodySD) return null;
+  out = out || { pW: v3(), nM: v3(), nW: v3(), d: -1, part: '' };
+  const pW = out._p || (out._p = v3()), pm = out._m || (out._m = v3()), n = out._n || (out._n = v3()), c = out._c || (out._c = v3());
+  const caps = r.selfCaps();
+  out.d = -1;
+  for (let y = 0; y <= SW.tip + 1e-6; y += B.step) {
+    pW.copy(W.base).addScaledVector(W.dir, Math.min(y, SW.tip));
+    o.toModel(pW, pm);
+    const d = B.r - r.bodySD(pm, n);
+    if (d > out.d) { out.d = d; out.pW.copy(pW); out.nM.copy(n); out.part = 'body'; }
+    for (const C of caps) {
+      closestOnSeg(C.a, C.b, pm, c);
+      const dist = pm.distanceTo(c), e = C.r + B.r - dist;
+      if (e > out.d) { out.d = e; out.pW.copy(pW); out.part = C.k; if (dist > 1e-6) out.nM.subVectors(pm, c).divideScalar(dist); else out.nM.set(0, 1, 0); }
+    }
+  }
+  o.dirToWorld(out.nM, out.nW).normalize();
+  return out;
+}
+
+Combat.prototype.bodyContact = function (dt) {
+  const B = BODY_CONTACT, app = this.app;
+  if (!B.on) return;
+  for (const f of app.fighters) {
+    const o = f.opp, act = f.action;
+    f.bodyContact = null;
+    if (!o || !f.bladeShift || !f.swordW) continue;
+    if (act && act.impaling) continue;                       // the point stays in the wound
+    const pend = act && act.bodyHit && !act.stopped ? act.bodyHit : null;
+    const c = bladeBodyDeepest(f, o, f._bbc);
+    if (c) f._bbc = c;
+    if (!c || c.d <= B.slop) {
+      // a blow that registered on the hurt volume but never reached the plate: it still bounces
+      if (pend && app.simT - pend.t > B.wait) { act.onBounce && act.onBounce(); f.bladeImpulse && f.bladeImpulse(pend.pW, pend.nW.clone().multiplyScalar(B.kick * pend.k)); }
+      continue;
+    }
+    // a live blow that has not registered yet may cross the plate by up to B.live, so the hit test
+    // (which reads the hurt volume inside the armour) can land it; it bounces once it has landed
+    if (act && act.active && !act.hitDone && !act.clashDone && !act.stopped && c.d < B.live) continue;
+    const pW = c.pW.clone(), nW = c.nW.clone(), d0 = c.d, part = c.part;
+    const m = this.bladeMass(f), k = this.invMass(m, pW, nW);
+    const vn = this.pointVel(f, pW, dt).dot(nW);
+    let j = vn < 0 ? -vn / k : 0;                            // stop the approach
+    if (pend) { j = (1 + B.e) * j + B.kick * pend.k; act.onBounce && act.onBounce(); }   // and throw the blow back off the plate
+    if (j > 0 && f.bladeImpulse) f.bladeImpulse(pW, nW.clone().multiplyScalar(Math.min(j, BLADE_PHYS.maxImp)));
+    // out of the body: shift the touching point along the normal, re-measure
+    // (a step that leaves it deeper, e.g. out of an arm into the torso behind it, is taken back
+    // and retried as a half step; trapped between two parts the blade keeps its least depth)
+    let cc = c, scale = 1;
+    for (let it = 0; it < B.iters && cc && cc.d > B.slop; it++) {
+      const d0i = cc.d, p0 = cc.pW.clone(), disp = cc.nW.clone().multiplyScalar(scale * Math.min(cc.d - B.slop * 0.5, B.maxShift));
+      f.bladeShift(p0, disp);
+      cc = bladeBodyDeepest(f, o, c);
+      if (cc && cc.d > d0i + 0.002) { f.bladeShift(p0.clone().add(disp), disp.negate()); cc = bladeBodyDeepest(f, o, c); scale *= 0.5; }
+    }
+    f.bodyContact = { pointW: pW, normalW: nW, depth: d0, part, impulse: j, bounce: !!pend, after: cc ? cc.d : -1 };
+  }
+};
+
+// (Rig.smoothArms in 01 applies a dt = 0 contact re-solve on top of the smoothed arms.)

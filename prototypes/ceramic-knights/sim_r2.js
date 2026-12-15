@@ -1,5 +1,5 @@
 // PROTOTYPE - NOT FOR PRODUCTION
-// node sim_r2.js <secs> [seed] [counts=1,4,9]  -- the continuous tiled fight, headless
+// node sim_r2.js <secs> [seed] [counts=1,4]  -- the continuous tiled fight, headless
 // For each pair count: steps every pair at 1/90 s for <secs> sim seconds and reports falls, resets,
 // hits per pair, sim CPU ms per pair per 60 Hz frame (1.5 steps), then lets the page render for a
 // few seconds and reads draw calls / triangles a frame. TRACE=1 records which fields of the pair
@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const ARMOR = __dirname, VENDOR = path.join(ARMOR, '..', 'knight', 'vendor', 'package');
-const [, , secs = '30', seed = '7', countsArg = '1,4,9'] = process.argv;
+const [, , secs = '30', seed = '7', countsArg = '1,4'] = process.argv;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });

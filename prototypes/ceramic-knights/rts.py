@@ -120,6 +120,7 @@ ANK = np.array([0.104, 0.074, -0.010])
 TOE = np.array([0.104, 0.017, 0.112])
 HELM_TOP = 0.235                       # helm crown above the head joint
 PLUME = False                          # the feather plume on the helm (the page hangs it on the 'plume' socket)
+HELM_W, HELM_Z = 0.90, 0.90           # helm bowl scale, half width and depth (arms clear it in the oberhau wind-up)
 TORSO_W, TORSO_Z = 0.91, 0.95          # torso slimming: half width, depth (of TORSO_D and the padded skirt)
 
 
@@ -167,6 +168,8 @@ def helmet():
     # the gorget rim sits high and narrow so the pauldron cops clear it (was -0.085/0.086, -0.048/0.120)
     rows = [(-0.075, 0.084, 0.096, 0.086), (-0.042, 0.114, 0.132, 0.114), (0.068, 0.150, 0.164, 0.142),
             (0.100, 0.151, 0.165, 0.143), (HELM_TOP, 0.138, 0.150, 0.130)]
+    # the bowl is scaled by HELM_W/HELM_Z; the gorget rim (row 0) keeps its size so it still closes on the neck
+    rows = rows[:1] + [(dy, rx * HELM_W, zf * HELM_Z, zb * HELM_Z) for dy, rx, zf, zb in rows[1:]]
     R = []
     for dy, rx, zf, zb in rows:
         s, c = np.sin(OCT), np.cos(OCT)
@@ -178,12 +181,12 @@ def helmet():
     shell = loft(R, G, cap0='glaze', cap1='cloth')     # the crown in house colour
     # crest: a gilt fin fore and aft over the crown
     yt = hy + HELM_TOP
-    st = [(0.118, 0.000, 0.022), (0.010, 0.000, 0.060), (-0.110, 0.000, 0.030)]
+    st = [(0.118 * HELM_Z, 0.000, 0.022), (0.010, 0.000, 0.060), (-0.110 * HELM_Z, 0.000, 0.030)]
     C = [np.array([[-0.017, yt - 0.006, z], [0.0, yt + h, z], [0.017, yt - 0.006, z]]) for z, _, h in st]
     crest = loft(C, 'trim', 'trim', 'trim')
     mesh = K.merge(shell, crest)
     cols = [np.concatenate(R[:3]), np.concatenate(R[2:] + C)]
-    sock = {'plume': (np.array([0.0, yt + 0.004, -0.095]), K.unit(np.array([0.0, 0.88, -0.48])))} if PLUME else {}
+    sock = {'plume': (np.array([0.0, yt + 0.004, -0.095 * HELM_Z]), K.unit(np.array([0.0, 0.88, -0.48])))} if PLUME else {}
     p = K.Part('helmet', mesh, 'head', bone('head').head, orient='head', colliders=cols, sockets=sock,
                hit_zone='head', notes='chibi bucket helm, house-colour crown, gilt crest')
     p.phys_mesh = K.merge(hollow(R, 0.004), crest)     # a 4 mm shell: the bucket is oversized

@@ -5,69 +5,102 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
 
 ## Where things stand
 
-- **Live page:** the "Ceramic knights" artifact on claude.ai. Its version `1797292053-85af`
-  is the hard-armour-collision build. **This folder is newer than the artifact:** foot
-  friction, forward guards, output smoothing, knee bend and the mesh fixes are here but not published.
+- **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
+  2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
+  version (`1797292053-85af`) drew walking battle units metres away from their shadows.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
   with `site/knight.json` built from `site/knight.glb`). Battle mode test build:
   `battle_build.py` → `out/battle/index.html`.
 - **Mesh pipeline:** Python (`parts/`, `restyle.py`, `rigkit.py`, `export_rts.py`). Needs numpy,
-  scipy and pyfqmr (the working copy used a vendored `pylib/`, not committed:
-  `PYTHONPATH=<pylib>:. python3 export_rts.py <clips.json>`).
-- **Baked clips:** `site/knight.glb` holds 12 clips baked on the current mesh and motion code
-  (`clips9`). Re-bake after any change to poses or motion: `node bake.js out/knight/clips10.json`,
-  then `export_rts.py out/knight/clips10.json`, `build_site.py`, `battle_build.py`.
+  scipy and pyfqmr (`pip install numpy scipy pyfqmr`).
+- **Baked clips:** `site/knight.glb` holds 12 clips baked on the current mesh and motion code.
+  Re-bake after any change to poses, motion or the mesh, in this order:
+  `python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py`
+  (mesh first, only if `rts.py`/`parts/` changed), then
+  `node bake.js out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`.
+  Check the bake with an upper-arm snap scan (worst direction change per baked frame; every clip
+  should be under ~60°, b_walk under ~15°).
 
-## What changed in this session (not yet published)
+## What changed in this round
 
 | Change | Where | Knob |
 |---|---|---|
-| Ground friction: hips clamped to planted legs' reach; a near-straight leg forces a quick recovery step; a hard shove slips the foot instead of stretching the leg | `03_fighter.js` (`legReach`, `legStretch`, `updateFeet`, `build`) | `FOOT_GRIP` in `01_core.js` |
-| Pelvis tilt limit (hips rolled ~50° lifted a hip out of reach) | `03b_body.js` `out()` | `PHYS.pelTilt` |
-| Physics arm-to-torso contacts on | `03b_body.js` | `PHYS.armCont = 1` |
-| Guard grips 8–14 cm further forward (off hand was on the breastplate); block pose centre forward | `02_moves.js` `GUARDS`, `parryPose` | — |
-| Output smoother: critically damped spring on arm bone rotations after the contact pass | `01_core.js` `Rig.smoothArms` | `OUT_SMOOTH` |
-| The other arm's pauldron is a contact obstacle | `01_core.js` `armWorst` | `HARD.paul` |
-| Standing knee bend | `03_fighter.js` `build` | `FOOT_GRIP.kneeBend` |
-| Right pauldron cap was built over the left shoulder (sign bug); both caps narrowed on the neck side; helmet rim raised and narrowed | `rts.py` `pauldron()`, helmet rings | — |
-| Torso ~9% narrower, 5% shallower (plates and padded skirt); sim torso volume follows (baked into the GLB extras) | `rts.py` | `TORSO_W`, `TORSO_Z` |
-| Helmet plume removed (no `plume` socket is exported, so no feathers are added) | `rts.py` | `PLUME = False` |
+| **Cut:** half-sword guard and thrust, the 9-pair option, the top-left flag, the battle score pill, the `Yield` move (0% of fights) | `02_moves.js`, `04_actions.js`, `05_combat.js`, `shell.html`, `19_app.js`, `16_crowd.js` | — |
+| Guards are now three, distinct from the RTS camera: tag (high), pflug (middle), alber (low), hilt ≥11 cm in front of the chest | `02_moves.js` `GUARDS` | — |
+| Swing-trail ribbon replaced by a thin white streak at the point, fading over 0.1 s | `09_fx.js` | — |
+| Swords bounce off the opponent's armour instead of sliding through (blade-vs-body contact; a live blow may cross the plate by 7 cm so the hit test can land it) | `05b_contact.js` `bodyContact`, `04_actions.js` `onBodyHit` | `BODY_CONTACT` (`live`) |
+| **Body-body collision:** 11 capsules per knight (pelvis, chest, helm, upper/fore arms, thighs, shins) fitted every step; trunk, head and legs slide the two knights apart rigidly; a knight cannot pass or flip through the other (remembered side); arms are turned out of the opponent's body | `07_bout.js` `bodyCollide`, `03_fighter.js` `shiftWorld` | `BODY_COLL`, `BODY_CAPS`, plus the soft `BODY_SEP` |
+| **Joint maximum range:** one table of hard anatomical limits, enforced on the final pose after IK and smoothing (spine, neck, shoulder swing, elbow bend 0–150° and wrong-side bend, knee bend); the physics body's cone limits no longer widen past the hard maximum | `01_core.js` `JOINT_LIMITS`, `Rig.clampJoints`; `03b_body.js` `hardLim` | `JOINT_LIMITS` (`rate`, `planeRate`), `PHYS.hardCap` |
+| Upper arm never turns faster than 30° per 60 Hz frame (a solve that flips is spread over frames; teleports pass) | `01_core.js` `capArmRate` | `JOINT_LIMITS.rate` |
+| Arm flips while moving and dodging: forearm twist kept continuous, elbow-side hysteresis, smoother snaps only on real teleports | `01_core.js` `commitArm`, `ikArm`, `smoothArms` | `TWIST_KEEP`, `POLE_KEEP`, `OUT_SMOOTH.maxLag` |
+| AI reacts to any blade threatening it, including from the next tile; faster tempo (Thrust, Dodge, cut timings) | `06_ai.js` `perceive`, `nearby`; `16_crowd.js` | `AI_TUNE`, `BATTLE` |
+| **Strike levels:** every blow is head, body or thigh; the defender guesses a level; a wrong guess is beaten; a body-level block costs 2× stamina, head/thigh cost 1×; the AI guards its weakest armour | `04_actions.js` `BLOCK_LEVEL`, `05_combat.js`, `06_ai.js` `guessLevel` | `BLOCK_LEVEL[*].staminaMul` |
+| Zornhau one-handed (left hand lets go and hangs by the hip, regrips in recovery); lower path; elbows kept down (`ARM_TUNE.flare`) | `02_moves.js` `CUTS.zorn`, `ONE_HAND`; `04_actions.js` `Cut.freeLeft` | `windK`, `windRamp`, `ONE_HAND`, `ARM_TUNE.flare` |
+| Oberhau wind-up 1.35× longer before the blade accelerates; path kept off the helmet | `02_moves.js` `CUTS.ober` | `windK` |
+| Helmet 10% narrower and shallower | `rts.py` | `HELM_W`, `HELM_Z` |
+| Raised-arm pauldron flip fixed (it turned its white underside up and "teleported"); each pauldron follows its own upper arm through a mid-reference swing | `01_core.js` `swingFollow`, `PAUL_MID`; `15_battle.js` | `PAUL_MID` |
+| Knee bend aimed at 20° (stance geometry keeps it ~35°; left as is for now) | `01_core.js` `FOOT_GRIP`, `03_fighter.js` | `FOOT_GRIP.kneeBend` |
+| No sliding feet: friction clamp before the hip spring, acceleration-capped hips | `03_fighter.js` | `FOOT_GRIP.hipAcc` |
+| Battle: per-unit timing ±10%, facing ±14°, staggered march; ground tinted darker while battle is shown | `16_crowd.js` | `BATTLE.ground` |
+| **Walk clip fixed:** a recovery step aimed at the walk goal itself (40 m away in the bake), so the feet and hips jumped to it; steps now look only as far as the knight walks in one step. Bake lifts roam and collision for this clip | `03_fighter.js` `forceStep`, `bake.js` | — |
 
-Measured (60 s probes, seeds 7–8; runs are not deterministic, expect ±3–5 points):
+Measured (60 s probes, seeds 7 / 8, 1 pair unless noted; runs are not deterministic, expect ±3–5
+points). "Before" is commit 4d52770.
 
-| Metric | Published | Now |
+| Metric | Before | Now |
 |---|---|---|
-| Planted-foot slide >3 mm/frame | 14% | 0.6–1.3% |
-| Leg IK miss, worst | 50 cm | ~3.5 cm |
-| Hand jerk (left) | ~30% | ~18% |
-| Elbow jerk | ~22% | ~11% |
-| Tip jerk (includes fast strikes) | ~46% | ~43% |
-| Arm-in-body overlap | ~5–6% | ~7% |
-| Hit rate (attacks landed) | 24% | 29–31% |
-| Any armour piece >1 cm inside another (`armour_clip.js`) | 96.5% | 34% |
-| Right pauldron inside helmet | 42% | 0.6% |
-| Pauldron inside pauldron | 3–13% | 0% |
+| Arm in body (`probe.js` ALL arms) | 11.6 / 13.2% | 6.6 / 6.8% |
+| Blade in own body (`probe.js` ALL blade) | 8.1 / 9.3% | 9.2 / 5.9% |
+| Sword inside the opponent >1 cm (`blade_body.js`) | ~7% (worst 17.7 cm) | 0.41 / 0.31% (worst 13 cm) |
+| Trunk~trunk and leg~leg between knights >1 cm (`body_body.js`, 1 and 4 pairs) | 0.2–0.9%, worst 26 cm | 0%, worst 0 cm |
+| Arm~opponent trunk >1 cm (`body_body.js`) | 2.1–4.2% | 1.4–1.9%, worst 15–18 cm |
+| Torso/helm overlap >1 cm (`body_gap.js`) | 1.43 / 0.02%, worst 20.7 cm | 0.00 / 0.43%, worst 4.5 cm |
+| Wrong-side elbow bend (`joint_probe.js`, L/R) | 19 / 10% (worst 160°) | 6 / 5% |
+| Elbow over 150°, spine twist past limit | 0.4–3% | 0% |
+| Upper-arm turn per 1/90 s step | worst 132–171°, 1.9–3% of steps >20° | worst 20°, 0% |
+| Upper-arm snaps (`flip_probe.js`, moving) | ~1% | 0.21 / 0.18% |
+| Baked clips, worst upper-arm change per frame | zorn/ober 110–116° | zorn/ober 60°, b_walk 10° |
+| Any armour piece >1 cm in another (`armour_clip.js`) | 40.3 / 39.5% | 37.6 / 30.6% |
+| Planted-foot slide >3 mm/frame (`foot_probe.js`) | 1.3% (max 138 mm) | 0.6% (max 22 mm) |
+| Guard hilt clearance in front of chest (`guard_probe.js`) | — | 11–29 cm, depth 0 |
+| Attacks per 120 s, 1 pair / 4 pairs (`sim_r2.js`) | 101 / 372 | 167 / 628 |
+| Blocks + parries, 1 pair / 4 pairs | 4 / 25 | 11 / 45 |
+| Hit rate (attacks landed), 1 pair / 4 pairs | 37% / 33% | 19% / 20% |
+| `level_test.js` scripted cases / `threat_test.js` | — | PASS / 10 of 10 answered |
 
-## Known issues, ranked (from the QA subagents and probes)
+Screenshots: `evidence/rts_before.png`, `evidence/rts_after.png` (RTS view: the three guards, a
+held block, wind-up and strike of each cut), `evidence/pauldron_raised_before_after.png`.
 
-1. **RTS readability:** helmet and pauldrons hide the arms and hilt from above, so guards look
-   alike (checked before the pauldron fix; look again). Contrast the gauntlets or hilt.
-1a. **Forearm plates still cross** (`vambrace_l~vambrace_r` ~17% of frames): the two hands on one
-   grip bring the cuffs together. The contact pass trims the cuff by each hand on purpose.
-2. **Recovery poses read badly:** zorn recovery flings both arms up; ober recovery ducks the head
-   into the chest. Limit spine twist and head pitch in recovery.
-3. **Knights overlap at close range** (helms or torsos in mittel recovery). Roots keep 0.70 m
-   (`07_bout.js` ~194); limbs are not checked between fighters.
-4. **Act-transition pops:** cut wind starts and recover→idle handoffs jump in one frame
-   (`04_actions.js` ~126, ~153, ~218, ~230). The output smoother hides most of it; blending the
-   drive rate across the boundary would fix the cause.
-5. **Battle mode reads as noise:** identical poses and facing, white units on pale ground.
-   Randomise clip phase per unit, darken the ground or outline units.
-6. **Half-sword guard:** the right upper arm sits ~8 cm into the body near the shoulder (the
-   contact pass clears it every frame).
-7. **The sim is not deterministic:** `?seed=` is not read and some randomness is unseeded
-   (`19_app.js` ~262). Average several runs when comparing.
-8. **Swing-trail ribbon** looks like a rendering glitch in stills.
+## Known issues, ranked
+
+1. **Unterhau unchanged:** a slower backward swing roughly doubled arm-in-body overlap at the
+   strike in every variant tried (the step starts with the chain, so it moves with the wind-up
+   length), so it was reverted. Try decoupling the step from `prog.start` first.
+2. **Oberhau still touches the helmet** at the strike (arms 9–12 cm inside the helmet sphere in
+   `cut_probe.js`), even with the smaller helmet: the contact pass keeps the arms a fixed margin
+   from whatever helmet it measures.
+3. **Idle hand jerk is 13–16%** (target <3%). The faster AI leaves few true idle frames, so the
+   "idle" bucket is mostly transitions; the target was not met.
+4. **Wrist, forearm twist, shoulder twist and hip limits are measured, not enforced.** Clamping
+   them turned the held sword off its line; they need the arm IK's swivel and grip choice.
+   Wrong-side elbow bend is corrected by a rate-limited upper-arm twist (`planeRate`), so 5–6%
+   of frames still exceed it while the correction catches up.
+5. **Arm through the opponent's body** stays 15–18 cm worst: the arm push is capped
+   (`BODY_COLL.armCap`) and fast strikes outrun it. Arm~arm between knights is not resolved, by
+   design (binds and crossed swords touch). Neighbouring pairs in 4-pair mode are not checked
+   (the roam radius keeps them ≥1.4 m apart).
+6. **Hit rate fell to ~20%** (from ~35%): more attacks, more blocks and parries, the level-guess
+   rule and the body collision all contribute. AI stamina cost was lowered (`AI_TUNE.costMul`
+   0.6) to keep the faster tempo going; rebalance if fights feel too long.
+7. **Knee bend is ~35°**, not the 15–25° asked for: the 0.41 m leg cannot reach the 0.46 m stance
+   any straighter. Left as is on purpose; narrowing the stance is the likely fix.
+8. **Walk gait still stalls and catches up** (hips ~0.3 m in one frame at times) when a far goal
+   is used; the baked b_walk loop is clean.
+9. **Banner behind the score box** in the 4-pair overhead view: left as is on purpose.
+10. **Cross-tile blades are not physical:** a knight reacts to a neighbouring tile's blade but
+    the blades cannot clash or wound across tiles.
+11. **The sim is not deterministic** (`?seed=` is not read; some randomness is unseeded). Average
+    seeds 7 and 8 at least when comparing.
 
 ## How to check a change
 
@@ -99,8 +132,12 @@ QUIET=1 PACE=brisk node sim_r2.js 120 7 1
 - `foot_probe.js`: planted-foot slide and leg reach.
 - `guard_probe.js`: per-guard arm depth and jerk while holding.
 - `armour_clip.js`: mesh-accurate armour-vs-armour overlap.
-- `sim_r2.js`: hit rates, falls, page errors (the last argument is the number of pairs: 1, 4 or 9).
+- `sim_r2.js`: hit rates, falls, page errors (the last argument is the number of pairs: 1 or 4).
 - Screenshots: `node clip_shots.js out/shots 360` (every guard and technique phase).
+- `blade_body.js`, `body_body.js`, `body_gap.js`: sword in opponent, capsule overlap between knights (`OFF=1` for the build without the hard pass), torso/helm overlap.
+- `joint_probe.js <secs> <seed> <pairs>`: % of frames past each joint limit (`OFF=1` without limits) and the upper-arm turn rate.
+- `flip_probe.js`: bone snaps while moving and dodging. `cut_probe.js`: per-cut overlap, jerk and helmet clearance by phase.
+- `level_test.js`: strike levels and block guessing (scripted cases PASS/FAIL). `threat_test.js`: the AI answers nearby blades.
 - Regression pair: `./regress.sh <tag>`, then `python3 regress_cmp.py <tagA> <tagB>`.
 
 All harnesses expect three.js 0.147 unpacked at `../knight/vendor/package` (Playwright routes

@@ -33,7 +33,7 @@ const ZONE_MUL = { head: 1.4, neck: 1.6, chest: 1, belly: 1, shoulder: 1, arm: 0
 // the ordinary bare-flesh damage.
 // Point first: the touching sample must sit on the forward part of the blade
 // (>= tipY m from the cross), and
-//  - a thrust or half-sword stab in its extension must have the point aimed into
+//  - a thrust in its extension must have the point aimed into
 //    the body: the blade axis against the line from the point (last frame) to the
 //    hurt volume's axis, cosine >= minAim; its depth is power x stabDepth m plus
 //    along-blade tip speed x drive s;
@@ -56,7 +56,6 @@ if (typeof window !== 'undefined') window.__impale = IMPALE;
 const TECH_DMG = {
   blade: { armor: 1.0, trauma: 0.15, bare: 1.0 },
   thrust: { armor: 0.55, trauma: 0.10, bare: 1.25 },
-  half: { armor: 0.7, trauma: 0.12, bare: 1.4 },
   hilt: { armor: 2.2, trauma: 0.30, bare: 1.2 },
   pommel: { armor: 1.1, trauma: 0.30, bare: 0.8 },
   foot: { armor: 0.25, trauma: 0.2, bare: 0.5 },
@@ -165,8 +164,11 @@ class Combat {
     for (const f of app.fighters) {
       const act = f.action, D = f.opp;
       if (!act || !act.active || D.down) continue;
+      if (this.levelHold(f, act, D)) continue;
       if (act.active && !act.hitDone) this.hitTest(f, act, D, dt);
     }
+    // blade on body: no sword passes through the other knight; a landed blow bounces off (05b)
+    this.bodyContact && this.bodyContact(dt);
   }
   // ---------------------------------------------------------------------------
   // BLADE ON BLADE. Each sword is a thick blade (a capsule from just below the
@@ -340,6 +342,9 @@ class Combat {
     const relSp = c.rel.length(), approach = (sF.into + sD.into) / Math.max(0.5, relSp);
     let outcome;
     if (both) outcome = rho < O.bindEven ? 'bind' : 'beat';
+    // a block or parry covers one level: a blow at another level passes it (BLOCK_LEVEL, 04)
+    const wrongLevel = !both && (roleD === 'block' || roleD === 'parry') && dA.level && act.level && dA.level !== act.level;
+    if (wrongLevel) { outcome = 'beat'; LEVEL_LOG.passed[act.level]++; }
     else if (roleD === 'block') outcome = rho > O.beatBlock ? 'beat' : rho > O.bindBlock ? 'bind' : dA.timed() ? 'parried' : 'held';
     else if (roleD === 'parry') outcome = rho > O.beatParry ? 'beat' : rho > O.bindParry ? 'bind' : 'parried';
     else if (approach < O.glance) outcome = 'glance';
@@ -363,6 +368,7 @@ class Combat {
       act.onClash && act.onClash('parried');
       D.stats.parried++; D.brain && D.brain.onParried(f, act); f.brain && f.brain.onWasParried(D);
       app.tally(techKey(act), 'parried');
+      if (dA && dA.level) LEVEL_LOG.parried[dA.level]++;
     } else if (outcome === 'held') {
       act.onClash && act.onClash('blocked');
       if (dA) dA.blocks = (dA.blocks || 0) + 1;
@@ -371,7 +377,9 @@ class Combat {
       // the blow carries into the block: push-back and stamina by how hard it came
       const dir = D.root.clone().sub(f.root).setY(0).normalize(), hard = clamp(0.5 + rho, 0.5, 1.4);
       D.push.addScaledVector(dir, 0.9 * hard);
-      D.stamina = Math.max(0, D.stamina - 9 * clamp(hard, 0.6, 1.4));
+      const lv = BLOCK_LEVEL[dA && dA.level] || { staminaMul: 1 }, cost = 9 * clamp(hard, 0.6, 1.4) * lv.staminaMul;
+      D.stamina = Math.max(0, D.stamina - cost);
+      if (dA && dA.level) { LEVEL_LOG.held[dA.level]++; LEVEL_LOG.stamina.push([dA.level, +cost.toFixed(2), +(cost / ((BLOCK_LEVEL[dA.level] || { staminaMul: 1 }).staminaMul)).toFixed(2)]); if (LEVEL_LOG.stamina.length > 200) LEVEL_LOG.stamina.shift(); }
       D.rec.sw.kick(-3 * hard);
       if (D.stamina < 10) { D.begin(new Stagger(dir, 0.8)); app.say(`${D.name}'s guard breaks under the ${label}.`, 'hit', D); }
       else D.brain && D.brain.onParried(f, act, 'held');
@@ -397,6 +405,37 @@ class Combat {
     else if (outcome === 'blocked' && rnd() < 0.5) app.say(`${f.name}'s ${label} meets ${D.name}'s blade.`, 'parry', D);
     this.lastOutcome = { t: app.simT, outcome, rho, f: f.name, D: D.name, roleD, jn: c.jn };
     if (this.log) this.log.push({ t: +app.simT.toFixed(2), outcome, rho: +rho.toFixed(2), roleD, both, SF: +sF.S.toFixed(1), SD: +sD.S.toFixed(1), intoF: +sF.into.toFixed(1), approach: +approach.toFixed(2), jn: +c.jn.toFixed(1), part: f.bladeContact.part + '/' + D.bladeContact.part, kind: techKey(act) });
+  }
+  // a block raised at the blow's level stops it as it arrives, even where the blades
+  // themselves did not meet (the level guess decides, BLOCK_LEVEL in 04)
+  levelHold(f, act, D) {
+    const dA = D.action, app = this.app;
+    if (!dA || (dA.name !== 'block' && dA.name !== 'parry') || !dA.parrying || !dA.level || dA.level !== act.level) return false;
+    if (act.clashDone || act.hitDone || act.part === 'foot' || !act.threat) return false;
+    const W = f.swordW, aim = D.toModel(act.threat.targetW), p = D.toWorld(v3(aim.x * 0.5, aim.y, 0.12));
+    if (closestOnSeg(W.base, W.tip, p, v3()).distanceTo(p) > 0.42) return false;
+    act.clashDone = true;
+    const label = act.threat.label || 'blow', parried = dA.timed ? dA.timed() : dA.name === 'parry';
+    const point = closestOnSeg(W.base, W.tip, p, v3());
+    act.onClash && act.onClash(parried ? 'parried' : 'blocked');
+    if (parried) {
+      D.stats.parried++; D.brain && D.brain.onParried(f, act); f.brain && f.brain.onWasParried(D);
+      app.tally(techKey(act), 'parried'); LEVEL_LOG.parried[dA.level]++;
+      app.say(`${D.name} parries the ${label}.`, 'parry', D);
+    } else {
+      dA.blocks = (dA.blocks || 0) + 1; D.stats.blocked = (D.stats.blocked || 0) + 1;
+      app.tally(techKey(act), 'blocked');
+      const dir = D.root.clone().sub(f.root).setY(0).normalize(), hard = clamp(0.5 + (act.power || 1) * 0.5, 0.5, 1.4);
+      const cost = 9 * clamp(hard, 0.6, 1.4) * (BLOCK_LEVEL[dA.level] || { staminaMul: 1 }).staminaMul;
+      D.push.addScaledVector(dir, 0.9 * hard); D.stamina = Math.max(0, D.stamina - cost); D.rec.sw.kick(-3 * hard);
+      LEVEL_LOG.held[dA.level]++; LEVEL_LOG.stamina.push([dA.level, +cost.toFixed(2), +(cost / ((BLOCK_LEVEL[dA.level] || { staminaMul: 1 }).staminaMul)).toFixed(2)]); if (LEVEL_LOG.stamina.length > 200) LEVEL_LOG.stamina.shift();
+      if (D.stamina < 10) { D.begin(new Stagger(dir, 0.8)); app.say(`${D.name}'s guard breaks under the ${label}.`, 'hit', D); }
+      else { D.brain && D.brain.onParried(f, act, 'held'); app.say(`${D.name} blocks the ${label}.`, 'parry', D); }
+    }
+    app.hitStop = Math.max(app.hitStop, 0.05);
+    app.fx && app.fx.clash(point, 0.8, f, D, parried ? 'parried' : 'held');
+    this.lastOutcome = { t: app.simT, outcome: parried ? 'parried' : 'held', rho: 1, f: f.name, D: D.name, roleD: dA.name, jn: 0, level: dA.level };
+    return true;
   }
   // sparks for a hard touch that decided nothing (guards knocking together, a blade hitting a held bind)
   contactFx(c) {
@@ -450,11 +489,11 @@ class Combat {
   }
   applyHit(f, act, D, cap, point, sample, speed) {
     const app = this.app, [cname, , , , , , pieceKey, zone] = cap.h;
-    const kind = act.part === 'blade' ? (act.name === 'thrust' ? (act.half ? 'half' : 'thrust') : 'blade') : act.part;
+    const kind = act.part === 'blade' ? (act.name === 'thrust' ? 'thrust' : 'blade') : act.part;
     const T = TECH_DMG[kind];
     let sf;
     if (kind === 'blade') sf = clamp(speed / 6.5, 0.35, 1.35) * (sample.y < 0.3 ? 0.6 : 1);
-    else if (kind === 'thrust' || kind === 'half') sf = clamp(speed / 2.6, 0.55, 1.25);
+    else if (kind === 'thrust') sf = clamp(speed / 2.6, 0.55, 1.25);
     else if (kind === 'hilt') sf = clamp(speed / 5.5, 0.5, 1.3);
     else sf = clamp(speed / 2.5, 0.6, 1.2);
     const rune = f.rune === 'keen' ? 1.4 : 1;
@@ -470,16 +509,16 @@ class Combat {
     }
     // gaps: a point slipped into the visor or under the arm
     let gap = null;
-    if ((kind === 'half' || kind === 'thrust') && act.opts && (act.opts.zone === 'visor' || act.opts.zone === 'armpit')) {
+    if (kind === 'thrust' && act.opts && (act.opts.zone === 'visor' || act.opts.zone === 'armpit')) {
       const z = act.opts.zone;
       const gm = z === 'visor' ? v3(0, 1.43, 0.095) : v3((act.s > 0 ? -1 : 1) * 0.17, 1.12, 0.03);
       const gw = D.toWorld(gm.applyAxisAngle(AY, 0));
       const tip = f.swordW.tip;
-      if (tip.distanceTo(gw) < (kind === 'half' ? 0.075 : 0.055)) gap = z;
+      if (tip.distanceTo(gw) < 0.055) gap = z;
     }
     let body = 0, armorDmg = 0, broke = false, verb;
     const A = piece && D.armor[piece];
-    const imp = kind === 'blade' || kind === 'thrust' || kind === 'half' ? this.impaleTest(f, act, cap, sample, gap || zone, !A || A.broken || !!gap) : null;
+    const imp = kind === 'blade' || kind === 'thrust' ? this.impaleTest(f, act, cap, sample, gap || zone, !A || A.broken || !!gap) : null;
     if (gap) {
       body = base * (gap === 'visor' ? 2.0 : 1.6);
       verb = gap === 'visor' ? 'slips into the visor' : 'finds the gap under the arm';
@@ -503,8 +542,9 @@ class Combat {
     if (imp) { f.stats.impaled = (f.stats.impaled || 0) + 1; app.tally(techKey(act), 'impaled'); }
     if (broke) f.stats.broke++;
     app.tally(techKey(act), 'landed'); if (broke) app.tally(techKey(act), 'broke');
-    act.onHit && act.onHit();
-    if (imp) { act.bite = imp.hold; act.biteMul = IMPALE.slow; }
+    if (!imp && act.onBodyHit) act.onBodyHit(point, point.clone().sub(closestOnSeg(cap.a, cap.b, point, v3())).normalize(), speed);
+    else act.onHit && act.onHit();
+    if (imp) { act.bite = imp.hold; act.biteMul = IMPALE.slow; act.impaling = true; }
     // feedback
     const power = clamp(base / BLOW, 0.3, 2.2);
     if (A && D.pieces[piece]) {
@@ -527,7 +567,7 @@ class Combat {
     } else if (heavy && !D.down) {
       const dA = D.action;
       if (!dA || !(dA.active && dA.phase === 'strike' && !broke)) {
-        if (!(dA && (dA.name === 'yield'))) D.begin(new Stagger(dirW, kind === 'foot' ? 1.2 : clamp(power, 0.5, 1.2)));
+        D.begin(new Stagger(dirW, kind === 'foot' ? 1.2 : clamp(power, 0.5, 1.2)));
       }
       D.stamina = Math.max(0, D.stamina - (kind === 'foot' ? 22 : 8));
     }

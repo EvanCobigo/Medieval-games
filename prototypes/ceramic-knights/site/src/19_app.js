@@ -79,7 +79,7 @@ function dressKnight(scene3d, house) {
 // The App owns the renderer, the field and the camera, and a list of Pairs laid
 // out as tiles. Only the focused pair feeds the cards, log, orders, sound and
 // the following cameras; every visible pair runs the full live sim.
-const PAIR_COUNTS = [1, 4, 9];
+const PAIR_COUNTS = [1, 4];
 class App {
   constructor() {
     this.S = { mode: 'duel', cam: 'director', pace: 'game', paused: false, slow: false, sound: false, runeA: 'keen', runeB: 'swift', house: 'aurel', pairs: '1' };
@@ -132,18 +132,15 @@ class App {
   get stats() { return this.focus ? this.focus.stats : {}; }
   say(text, kind = 'info', f = null) { this.focus && this.focus.say(text, kind, f); }
   // --- the tiles ------------------------------------------------------------------------------------
-  // tile centres for an n x n grid, the middle first, so a 3 x 3 field keeps pair 1 in the centre
+  // tile centres for an n x n grid, the middle first, so pair 1 sits nearest the centre
   slots(g) {
     const out = [];
     for (let j = 0; j < g; j++) for (let i = 0; i < g; i++) out.push([(i - (g - 1) / 2) * TILE, (j - (g - 1) / 2) * TILE]);
     return out.sort((a, b) => (Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1])) || (a[1] - b[1]) || (a[0] - b[0]));
   }
   setPairs(n) {
-    n = PAIR_COUNTS.includes(n) ? n : 1;
-    // Nine live pairs is about 900 draw calls a frame: offered on wide, mouse-driven screens only.
-    const small = matchMedia('(max-width: 720px), (pointer: coarse)').matches;
-    const b9 = document.querySelector('.seg.pairs [data-v="9"]'); if (b9) b9.hidden = small;
-    if (small && n > 4) n = 4;
+    // 1 or 4 pairs; a stale larger count (old saved settings, URL) falls back to 4
+    n = PAIR_COUNTS.includes(n) ? n : (n > 4 ? 4 : 1);
     this.S.pairs = String(n);
     const g = Math.round(Math.sqrt(n));
     while (this.pairs.length < n) this.pairs.push(new Pair(this, this.pairs.length));
@@ -279,9 +276,9 @@ window.__sideCam = (dist = 3.4, h = 1.25, side = 1, fov = 30) => {
   a.cam.fov = fov; a.cam.updateProjectionMatrix(); a.ctl.update();
   if (a.director) a.director.hold = true;
 };
-window.__k = { Brain, Combat, Pair, Collapse, Triumph, Act, Cut, Thrust, Parry, Block, Dodge, Bind, Stagger, GuardShift, guardPose, Pose, v3, cutPlan, cutAt, GRIPS, GUARDS, TILE, dims: () => ({ Y0, ANKLE_Y, LEG_L, KNEE_Y }), ARM_TUNE };
+window.__k = { Brain, Combat, Pair, Collapse, Triumph, Act, Cut, Thrust, Parry, Block, Dodge, Bind, Stagger, GuardShift, guardPose, Pose, v3, cutPlan, cutAt, GRIPS, GUARDS, TILE, dims: () => ({ Y0, ANKLE_Y, LEG_L, KNEE_Y }), ARM_TUNE, FOOT_GRIP };
 // kept by the motion code for older callers; the pairs do not use them
-if (typeof Salute !== 'undefined') Object.assign(window.__k, { Salute, Yield, Victory });
+if (typeof Salute !== 'undefined') Object.assign(window.__k, { Salute, Victory });
 // onion-skin trace of a sword for tests: steps the sim n frames, drawing the blade each frame
 window.__trace = (fi, n, every = 1) => {
   const app = window.__duel, f = app.fighters[fi];

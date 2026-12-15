@@ -106,7 +106,10 @@ class Fighter {
     if (leadAfter) this.lead = leadAfter;
     const f = this.feet[s];
     if (f.override) return;
-    const rootEnd = this.lunge ? this.lunge.from.clone().addScaledVector(this.lunge.dir, this.lunge.dist) : this.goal ? this.goal.clone() : this.root.clone().addScaledVector(this.rootVel, dur * 0.8);
+    let rootEnd = this.lunge ? this.lunge.from.clone().addScaledVector(this.lunge.dir, this.lunge.dist) : this.goal ? this.goal.clone() : this.root.clone().addScaledVector(this.rootVel, dur * 0.8);
+    // a far walking goal is not where the root will be when this step lands: look only as far ahead
+    // as the root can walk in the step (a 40 m goal sent the foot, and the hips after it, 40 m)
+    if (!this.lunge && this.goal) { const ahead = rootEnd.sub(this.root).setY(0), lim = this.maxSpeed * dur * 0.8; if (ahead.length() > lim) ahead.setLength(lim); rootEnd = ahead.add(this.root); }
     const d = this.footDesired(s);
     const save = this.root.clone(); this.root.copy(rootEnd);
     const target = this.toWorld(d.p); this.root.copy(save);
@@ -169,6 +172,10 @@ class Fighter {
     this.goal = null;
   }
   updateRoot(dt) {
+    // a nudge queued by the pair (Pair.separate) since the last build: taken here,
+    // before build, so the rig and the root never disagree within a frame
+    const nu = this.rootNudge;
+    if (nu && (nu.x || nu.z)) { this.root.x += nu.x; this.root.z += nu.z; if (this.lunge) this.lunge.from.add(nu); nu.set(0, 0, 0); }
     if (this.lunge) {
       const L = this.lunge; L.t += dt * this.ts;
       const u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
@@ -264,47 +271,90 @@ class Fighter {
     this.weight = !this.kinInit ? wt : damp(this.weight, wt, 10, dt);
     const c = fm[rearS].p.clone().lerp(fm[leadS].p, this.weight);
     const stanceYaw = this.stanceYaw;
-    // pelvis height: as low as the guard asks, never so high a leg straightens
-    let maxY = this.rig.pelvisRestY;
+    // pelvis height: as low as the guard asks, never so high a planted leg is
+    // near straight. Standing in guard, the height is trimmed by feedback from the
+    // solved legs (kneeAdj) until the planted knees bend FOOT_GRIP.kneeBend on
+    // average, and the straighter knee no less than kneeMin.
     const pc = v3(c.x + bh.sway, 0, c.z + bh.lean);
+    // hip-ankle distance of a leg bent kneeMin degrees
+    const l1 = this.rig.L.th, l2 = this.rig.L.sh, kneeD = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOOT_GRIP.kneeMin * Math.PI / 180));
+    let maxY = this.rig.pelvisRestY;
     for (const s of ['l', 'r']) {
       if (fm[s].kneel || fm[s].air) continue;
       const st = this.feet[s].step, w = st ? 1 - clamp(Math.sin(Math.PI * clamp(st.t, 0, 1)) * 2.5, 0, 1) : 1;
       if (w <= 0) continue;
       const hx = pc.x + HIP_OFF[s].x * Math.cos(stanceYaw) - fm[s].p.x, hz = pc.z - HIP_OFF[s].x * Math.sin(stanceYaw) - fm[s].p.z;
-      const h2 = hx * hx + hz * hz, L = LEG_L * 0.975;
-      const my = fm[s].p.y + Math.sqrt(Math.max(0.09, L * L - h2)) - HIP_OFF[s].y;
+      const h2 = hx * hx + hz * hz, L = kneeD;
+      const my = fm[s].p.y + Math.sqrt(Math.max(0.09 * LEG_K * LEG_K, L * L - h2)) - HIP_OFF[s].y;
       maxY = Math.min(maxY, lerp(this.rig.pelvisRestY, my, w));
     }
     let stepBob = 0;
     for (const s of ['l', 'r']) if (this.feet[s].step) stepBob += 0.012 * Math.sin(Math.PI * clamp(this.feet[s].step.t, 0, 1));
-    const wantY = Math.min(this.rig.pelvisRestY - bh.crouch - 0.012 - FOOT_GRIP.kneeBend, maxY - FOOT_GRIP.kneeBend * 0.5) + stepBob + this.breath * 0.15;
+    const authY = this.rig.pelvisRestY - bh.crouch - 0.012;
+    const standing = (!this.action || this.action.name === 'guard') && !this.down;
+    const K = this.kneeMeas, KG = FOOT_GRIP;
+    if (!this.kinInit) this.kneeAdj = 0;
+    else if (standing && K && K.n) {
+      // + = too bent: raise the hips; a knee straighter than kneeMin always lowers them
+      let e = K.mean - KG.kneeBend;
+      if (K.straight < KG.kneeMin) e = Math.min(e, K.straight - KG.kneeMin);
+      if (K.deep > KG.kneeMax && K.straight > KG.kneeMin + 3) e = Math.max(e, 0.5 * (K.deep - KG.kneeMax));
+      this.kneeAdj = clamp(this.kneeAdj + KG.kneeGain * LEG_K * e * dt, -KG.kneeAdjMax * LEG_K, KG.kneeAdjMax * LEG_K);
+    } else this.kneeAdj = damp(this.kneeAdj, 0, KG.kneeW, dt);
+    // no windup against the reach limit
+    if (this.kneeAdj > 0) this.kneeAdj = Math.min(this.kneeAdj, Math.max(0, maxY - authY));
+    const wantY = Math.min(authY + this.kneeAdj, maxY) + stepBob + this.breath * 0.15;
     const py0 = this.pelvisY;
     if (!this.kinInit) this.pelvisY = wantY;
     this.pelvisY = damp(this.pelvisY, wantY, 18, dt);
     if (this.pelvisY > maxY) this.pelvisY = damp(this.pelvisY, maxY, 30, dt);
     if (this.kinInit) this.pelvisY = clamp(this.pelvisY, py0 - 1.4 * dt, py0 + 1.4 * dt);
+    // friction, ahead of time: the place the hips head for is kept where the
+    // planted legs can reach, so the spring below never has to be stopped short
+    const reachClamp = (q, tol, land = false) => {
+      let hit = false;
+      for (let it = 0; it < 3; it++) for (const s of ['l', 'r']) {
+        const f = this.feet[s]; if (f.override) continue;
+        const st = f.step;
+        // a foot in the air does not hold the hips, except, when this is the
+        // target (land), the second half of a step, at where it will land
+        let fp = fm[s].p;
+        if (st && st.t > 0.05) { if (!land || st.t < 0.5) continue; fp = this.toModel(st.to, this._stM || (this._stM = v3())); }
+        const R = this.legReach(s) + tol, h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+        const hx = q.x + c * h.x + sn * h.z - fp.x, hz = q.z - sn * h.x + c * h.z - fp.z, d = Math.hypot(hx, hz);
+        if (d > R) { const k = (d - R) / d; q.x -= hx * k; q.z -= hz * k; hit = true; }
+      }
+      return hit;
+    };
+    // the pair keeps the two bodies apart (Pair.separate): its offset moves where the hips head
+    if (this.sepOff) { const so = this.dirToModel(this.sepOff, this._soM || (this._soM = v3())); pc.x += so.x; pc.z += so.z; }
+    if (this.kinInit && FOOT_GRIP.on) reachClamp(pc, -FOOT_GRIP.hipRoom * LEG_K, true);
     // the hips carry mass: their place follows the stance through a critically
-    // damped spring, so a step's first frame accelerates them instead of teleporting
+    // damped spring with a capped acceleration (FOOT_GRIP.hipAcc), so a step's
+    // first frame accelerates them instead of teleporting
     const pf = this._pcF || (this._pcF = v3()), pv = this._pcV || (this._pcV = v3());
     if (!this.kinInit) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }
     else {
-      const w = 26, ex = pc.x - pf.x, ez = pc.z - pf.z;
+      const w = 26, ex = pc.x - pf.x, ez = pc.z - pf.z, aMax = FOOT_GRIP.hipAcc * LEG_K;
       const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
       for (let i = 0; i < n; i++) {
-        pv.x += h * (w * w * (pc.x - pf.x) - 2 * w * pv.x); pv.z += h * (w * w * (pc.z - pf.z) - 2 * w * pv.z);
+        let ax = w * w * (pc.x - pf.x) - 2 * w * pv.x, az = w * w * (pc.z - pf.z) - 2 * w * pv.z;
+        const am = Math.hypot(ax, az); if (am > aMax) { ax *= aMax / am; az *= aMax / am; }
+        pv.x += h * ax; pv.z += h * az;
         pf.x += h * pv.x; pf.z += h * pv.z;
       }
       if (ex * ex + ez * ez > 0.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // a teleport (place, knockdown) stays one
     }
-    // friction: the hips stay where the planted legs can reach (feet never drag)
+    // friction, the last word: hips that still overrun a planted leg's reach (the
+    // stance moved faster than the capped spring) are held at it, and only the
+    // outward part of their velocity is dropped: they slide along the reach
+    // instead of stopping dead
     if (this.kinInit && FOOT_GRIP.on) {
-      for (let it = 0; it < 3; it++) for (const s of ['l', 'r']) {
-        const f = this.feet[s]; if (f.override) continue;
-        const st = f.step; if (st && st.t > 0.05) continue;
-        const R = this.legReach(s), h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
-        const hx = pf.x + c * h.x + sn * h.z - fm[s].p.x, hz = pf.z - sn * h.x + c * h.z - fm[s].p.z, d = Math.hypot(hx, hz);
-        if (d > R) { const k = (d - R) / d; pf.x -= hx * k; pf.z -= hz * k; pv.multiplyScalar(0.5); }
+      const q = this._rcq || (this._rcq = v3()); q.copy(pf);
+      if (reachClamp(q, 0)) {
+        const dx = q.x - pf.x, dz = q.z - pf.z, dl = Math.hypot(dx, dz);
+        pf.x = q.x; pf.z = q.z; this.__clamp = (this.__clamp || 0) + dl;
+        if (dl > 1e-6) { const vn = (pv.x * dx + pv.z * dz) / dl; if (vn < 0) { pv.x -= vn * dx / dl; pv.z -= vn * dz / dl; } }
       }
     }
     // kinetic friction: when the hips cannot reach both planted feet (a hard shove),
@@ -328,6 +378,7 @@ class Fighter {
     P.anchored = true; P.dt = dt; P.pole = null;
     this.kinInit = true;
     rig.solve(P);
+    this.measureKnees(fm);
     rig.write(this.armorOffsets);
     this.group.position.set(this.root.x, 0, this.root.z);
     this.group.rotation.set(0, this.yaw, 0);
@@ -338,7 +389,44 @@ class Fighter {
     this.swordFrame();
     this.headW = this.toWorld(rig.mP.head.clone().add(v3(0, 0.05, 0).applyQuaternion(rig.mQ.head)), this.headW || v3());
   }
+  // the solved knee bends (deg, 0 = straight) of the planted legs, for the
+  // standing-height feedback in build(): mean, straightest and deepest
+  measureKnees(fm) {
+    const R = this.rig, K = this.kneeMeas || (this.kneeMeas = { n: 0, mean: 0, straight: 0, deep: 0 });
+    const u = this._ku || (this._ku = v3()), w = this._kw || (this._kw = v3());
+    K.n = 0; K.mean = 0; K.straight = 180; K.deep = 0;
+    for (const s of ['l', 'r']) {
+      if (this.feet[s].step || this.feet[s].override || fm[s].kneel || fm[s].air) continue;
+      u.subVectors(R.mP['calf_' + s], R.mP['thigh_' + s]).normalize(); w.subVectors(R.mP['foot_' + s], R.mP['calf_' + s]).normalize();
+      const b = Math.acos(clamp(u.dot(w), -1, 1)) * 180 / Math.PI;
+      K.n++; K.mean += b; K.straight = Math.min(K.straight, b); K.deep = Math.max(K.deep, b);
+    }
+    if (K.n) K.mean /= K.n;
+  }
   // the world sword frame from the solved rig (prev* untouched)
+  // a rigid slide of the whole knight along the ground by world d (Pair.bodyCollide): the root,
+  // planted feet, a step under way, a lunge's start and the rendered group move together, so the
+  // solved pose (model space) stays exactly as it is and nothing within the body changes
+  shiftWorld(d) {
+    if (!d || (!d.x && !d.z)) return;
+    this.root.x += d.x; this.root.z += d.z;
+    for (const s of ['l', 'r']) {
+      const f = this.feet[s]; f.p.x += d.x; f.p.z += d.z;
+      if (f.step) { if (f.step.from) { f.step.from.x += d.x; f.step.from.z += d.z; } if (f.step.to && f.step.to.isVector3) { f.step.to.x += d.x; f.step.to.z += d.z; } }
+    }
+    if (this.lunge) { this.lunge.from.x += d.x; this.lunge.from.z += d.z; }
+    if (this.goal) { this.goal.x += d.x; this.goal.z += d.z; }
+    this.group.position.set(this.root.x, 0, this.root.z); this.group.updateMatrixWorld(true);
+    const W = this.swordW; for (const v of [W.base, W.tip, W.prevBase, W.prevTip]) { v.x += d.x; v.z += d.z; }
+    if (this.headW) { this.headW.x += d.x; this.headW.z += d.z; }
+  }
+  // the arm re-posed after a same-frame push (Pair.bodyCollide): limits, armour, sword
+  reposeArms() {
+    this.rig.clampJoints(0); this.rig.applyConstraints(); this.rig.write(this.armorOffsets);
+    const W = this.swordW; this.swordFrame(); this.group.updateMatrixWorld(true);
+    this.headW = this.toWorld(this.rig.mP.head.clone().add(v3(0, 0.05, 0).applyQuaternion(this.rig.mQ.head)), this.headW || v3());
+    return W;
+  }
   swordFrame() {
     const W = this.swordW, rig = this.rig;
     this.toWorld(rig.swordP, W.base);
