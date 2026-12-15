@@ -13,6 +13,7 @@ const ARMOR = __dirname, VENDOR = path.join(ARMOR, '..', 'knight', 'vendor', 'pa
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('http://site.local/');
   await p.waitForFunction('window.__duel && window.__duel.bout', null, { timeout: 120000 });
+  if (process.env.PRE) await p.evaluate(process.env.PRE);   // e.g. PRE='HIP_ROM.on = 0' for a before/after pair
   const r = await p.evaluate((secs) => {
     const a = window.__duel; a.S.paused = true;
     const st = {}, prev = {}; let tot = { n: 0, slide: 0, miss: 0, sum: 0, max: 0 };
