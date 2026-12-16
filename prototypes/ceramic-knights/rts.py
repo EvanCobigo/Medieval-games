@@ -163,22 +163,27 @@ HEX = deg(*(30 + 60 * np.arange(6)))
 
 
 def helmet():
+    """Bucket helm: an 8-facet pot with a flat lid. Gilt rim -> flared neck -> straight sides with a
+    horizontal eye slit split by a gilt nasal bar -> shoulder -> gilt chamfer -> a flat house-colour
+    lid. The head shape underneath is untouched."""
     hy = bone('head').head[1]
-    # (dy, half width, front, back): a flat-topped bucket, oversized for the cartoon read
-    # the gorget rim sits high and narrow so the pauldron cops clear it (was -0.085/0.086, -0.048/0.120)
-    rows = [(-0.075, 0.084, 0.096, 0.086), (-0.042, 0.114, 0.132, 0.114), (0.068, 0.150, 0.164, 0.142),
-            (0.100, 0.151, 0.165, 0.143), (HELM_TOP, 0.138, 0.150, 0.130)]
-    # the bowl is scaled by HELM_W/HELM_Z; the gorget rim (row 0) keeps its size so it still closes on the neck
+    # (dy, half width, front, back); the rim (row 0) keeps its size so it still closes on the neck
+    # and the pauldron cops clear the widest rings (rows 2-3)
+    rows = [(-0.075, 0.084, 0.096, 0.086), (-0.042, 0.114, 0.132, 0.114),
+            (0.072, 0.152, 0.166, 0.143), (0.106, 0.152, 0.166, 0.143), (0.200, 0.148, 0.160, 0.138),
+            (HELM_TOP, 0.126, 0.138, 0.120)]
     rows = rows[:1] + [(dy, rx * HELM_W, zf * HELM_Z, zb * HELM_Z) for dy, rx, zf, zb in rows[1:]]
     R = []
     for dy, rx, zf, zb in rows:
         s, c = np.sin(OCT), np.cos(OCT)
         R.append(np.stack([rx * s, np.full(8, hy + dy), np.where(c > 0, zf, zb) * c], 1))
     G = np.full((len(rows) - 1, 8), 'glaze', object)
-    G[0, :] = 'trim'                      # gorget rim
-    for j in (6, 7, 0):                   # quads 6, 7, 0 face forward: the sight slit
+    G[0, :] = 'trim'                      # gilt rim round the neck
+    G[4, :] = 'trim'                      # gilt chamfer under the lid
+    G[2, 7] = 'trim'                      # nasal bar (quad 7 faces front)
+    for j in (6, 0):                      # the eye slit either side of the bar
         G[2, j] = 'leather'
-    shell = loft(R, G, cap0='glaze', cap1='cloth')     # the crown in house colour
+    shell = loft(R, G, cap0='glaze', cap1='cloth')     # the lid in house colour
     # crest: a gilt fin fore and aft over the crown
     yt = hy + HELM_TOP
     st = [(0.118 * HELM_Z, 0.000, 0.022), (0.010, 0.000, 0.060), (-0.110 * HELM_Z, 0.000, 0.030)]
