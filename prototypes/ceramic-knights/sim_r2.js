@@ -25,6 +25,7 @@ const [, , secs = '30', seed = '7', countsArg = '1,4'] = process.argv;
   p.on('console', (m) => { if (m.type() === 'error' && !/fonts|ERR_FAILED/.test(m.text())) errs.push('console: ' + m.text()); });
   await p.goto('http://site.local/');
   await p.waitForFunction('window.__duel && window.__duel.focus && window.__duel.fighters.length === 2', null, { timeout: 120000 });
+  if (process.env.PRE) await p.evaluate(process.env.PRE);   // e.g. PRE='HIP_ROM.on = 0' for a before/after pair
   for (const n of countsArg.split(',').map(Number)) {
     const res = await p.evaluate(([n, secs, seed]) => {
       __seed(seed); if (window.__impale) window.__impale.log = []; if (window.__PACE) window.__duel.S.pace = window.__PACE;

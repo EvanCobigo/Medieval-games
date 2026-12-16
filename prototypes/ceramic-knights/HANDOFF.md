@@ -1,14 +1,24 @@
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
 # Handoff — ceramic knights sword-fight prototype
 
-Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
+Last updated 2026-12-16. Read `README.md` first for the hypothesis and layout.
 
 ## Where things stand
 
-- **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
-  2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
-  version (`1797292053-85af`) drew walking battle units metres away from their shadows.
-  **Not yet republished** with the mannequin body and head (this round): `site/` holds the new build.
+- **Live page:** the "Ceramic knights" artifact on claude.ai, version `1797381286-0f7e`
+  (2026-12-16): the merge of the mannequin body and head (third round) with the joint ranges and
+  regrip (second round, PR #2), built from this folder's `site/`. The version before it
+  (`1797362796-e4fe`) was commit dc6f39e's build.
+- **Merged build (2026-12-16), probes, seed 7 unless noted:** no page errors in any probe. Arm in body
+  1.6%, blade in own body 3.5% (`probe.js 60 7`); 170 attacks, 26 landed, 2 falls (`sim_r2.js 120 7 1`);
+  shoulder past range back ≤0.08%, hip 0% (`rom_probe.js`); blade turn >60°/step 0.000%, off hand
+  off its slot p50/p95 6.4 / 26.9 cm, grip order crossed 5.8% (`grip_probe.js`); planted-foot slide
+  4.5%, leg IK misses 7.0% (`foot_probe.js 40`); mannequin fit unchanged (`body_fit.py`, the baked
+  clips are the same). **Armour piece >1 cm in another rose to 67.0 / 69.0% (seeds 7 / 8)**, from
+  ~38%. PR #2's own build reads 68.5 / 68.7%, so it comes from the joint-range solver, not the merge
+  or the mannequin: mostly the left rerebrace grazing the breastplate (52.5% of frames >1 cm, only
+  1.1% >3 cm) and the two vambraces crossing (31.9%, 18.9% >3 cm). The baked clips are still not
+  re-baked with the new ranges (second round, issue 5).
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
   with `site/knight.json` built from `site/knight.glb`). Battle mode test build:
   `battle_build.py` → `out/battle/index.html`.
@@ -26,7 +36,7 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
   `python3 extract_clips.py site/knight.glb out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`
   (an unchanged mesh round-trips byte-identical).
 
-## This round: a mannequin body under the plates, and a mannequin head
+## Mannequin body and head (third round, 2026-12-15)
 
 | Change | Where | Knob |
 |---|---|---|
@@ -60,7 +70,80 @@ without the helm, the armour see-through, armour off, the mannequin alone, and t
 old and new GLB), `evidence/body_shatter_live.png` (the live page: whole, then helm, right pauldron
 and breastplate shattered, from two sides). Re-render: `node body_shots.js <out.png> <label> <glb> [<label> <glb>]`.
 
-## Previous round (commit dc6f39e)
+## Joint ranges and the grip (second round, 2026-12-15)
+
+Four changes, made and measured one at a time. Not yet on the live page, and `site/knight.glb`
+is **not re-baked** (the baked RTS clips still carry the old ranges).
+
+| Change | Where | Knob |
+|---|---|---|
+| **1. Shoulder range:** the humerus goes at most 30° behind the shoulder's frontal plane straight back and 45° out to the side (an ellipse between). Enforced inside the arm solve: the elbow swivels to the in-range edge (`romSwivel`), and only if no swivel fits does the whole arm (on two hands, the whole grip) move to the boundary (`romShift`, then `keepReach`). The contact pass's turns and the arm smoothing are held to the same range (`romTurn`) | `01_core.js` `SHOULDER_ROM`, `shoulderEx`, `armLimEx`, `ikArm`, `romSwivel`, `romShift`, `romTurn` | `SHOULDER_ROM` (`back`, `backOut`, `contact`, `clear`) |
+| **2. No arm clamps after the fact:** the old post-solve arm clamps (shoulder cone, elbow bend, upper-arm rate) moved into the solve as constraints: the shoulder cone and the 30°-per-frame turn cap are limits of the swivel search; the elbow's 150° bend is a minimum reach (`elbowMinReach`) and a bounded forearm turn in the contact pass (`bendTurn`). `clampJoints` keeps only the spine, neck, knee and elbow-plane fixes | `01_core.js` `JOINT_LIMITS.armPost`, `postFix`, `armRateBegin`, `bendTurn` | `JOINT_LIMITS.armPost` (1 = the old clamps, for comparison) |
+| **3. Hip range:** the thigh stays within a 30° cone of its rest line in every direction. The knee swivels first (±50°); if that is not enough the leg turns about the hip; the pelvis is planned no lower than the legs can stand within the cone, and rises a little in the rig if it must. To make that standable the stance is narrower (lead 0.12, rear 0.14 m) and the hip tilt is capped at 0.1 rad. Kneeling and airborne feet (defeat, falls) are exempt | `01_core.js` `HIP_ROM`, `hipEx`, `hipRange`, `hipLift`, `legFits`; `03_fighter.js` `legReach`, `stanceW`, `build`; `03b_body.js` `out` | `HIP_ROM` (`cone`, `swivel`, `lift`, `pelTilt`, `stance`) |
+| **4a. Sword flips:** the physics sword could spin 100–2,300 rad/s (it turns easily about its own grip axis, and the wrist anchors sit 6.5 cm off that axis), so it went upside down in one frame. Spin is capped at 60 rad/s, and one joint correction may turn a body by at most 0.15 rad | `03b_body.js` `step`, `capRot` | `PHYS.wMax`, `PHYS.dRot`, `PHYS.swIy` |
+| **4b. The second hand lets go and regrips:** the contact pass pushed the off arm out of the body bone by bone, so the off hand drifted a median 15 cm off the hilt and was on the wrong side of the master hand in ~15% of two-handed frames. Now, after that pass, the sword first gives toward where the hand was pushed (≤57°, ≤25 rad/s, never deeper into the body, and only when the sword is not at work: not in wind, strike, chamber, extend, raise, block or bind). Then the hand closes on its slot as far as its arm stays ≤1.5 cm in the body. Short of the slot the hand has let go, and it regrips (0.22 s) when the slot is clear again | `01_core.js` `aimGrip`, `holdGrip`, `GRIP_AIM_BUSY`; `03_fighter.js` (`rig.gripAim`) | `GRIP_HOLD` (`aim`, `aimMax`, `aimRate`, `hold`, `releaseT`, `regripT`) |
+
+**Hand order.** The check uses the authored grips: on the normal grip the right hand is at the
+crossguard and the left hand at the pommel (`GRIPS.normal`, R y −0.055, L y −0.155). The
+request read "right hand on bottom, left hand above right"; with the point up, that is the
+reverse of the authored grip. If that order is wanted, swap the two `y` values in `GRIPS`
+(and `half`); the let-go/regrip logic follows the slots, whatever they are. The AI never uses
+the reversed (mordhau) grip.
+
+Measured before/after each item (60 s probes, seeds 7 / 8 unless noted; `probe.js` is the mean of
+seeds 7–10; runs are not deterministic, expect ±3–5 points).
+
+*Item 1, shoulder range (old post-hoc clamps still on):*
+
+| Metric | Before | After |
+|---|---|---|
+| Shoulder past 30°/45° back (`rom_probe.js`) | 16.7 / 11.1%, worst ~59° | 3.5 / 2.1%, all from the old post-hoc clamps (0.00% without them) |
+| Guard poses | — | visually unchanged |
+
+*Item 2, old arm clamps (`armPost` 1) vs limits in the solve (`armPost` 0):*
+
+| Metric | Post-hoc clamps | In the solve |
+|---|---|---|
+| Arm in body (`probe.js` ALL arms) | 14.2% | 1.1% |
+| Blade in own body (ALL blade) | 6.7% | 5.7% |
+| Hand misses its target >1 cm (GRIP) | 4.8% | 2.6% |
+| Shoulder past range back / cone | 4.1 / 2.9% / 1.1% | 0.00% / 0% |
+| Upper arm >20° per step | ~1.7% (clamped at 20°) | 0.10–0.15% (worst 30–73°) |
+| Forearm / blade snaps >20° per step | ~4% / 5.1, 4.75% | ~1.7% / 3.4, 4.0% |
+| Elbow past 150° | 0% | 0.09% (worst 19°) |
+| Off hand off its slot, p95 | 46 / 42 cm | 31 / 29 cm |
+
+*Item 3, hip range (`HIP_ROM.on` 0 vs 1, same build):*
+
+| Metric | Off | On |
+|---|---|---|
+| Thigh past 30° from rest, all legs / planted (`rom_probe.js`) | 76.2% / 69.8% | 0% / 0% |
+| Planted-foot slide >3 mm/frame (`foot_probe.js`) | 1.9% | 4.3% |
+| Leg IK misses (`foot_probe.js`) | 5.3% | 7.7% |
+| Attacks landed, 3 seeds × 120 s (`sim_r2.js`) | 105 / 455 (23%) | 68 / 460 (15%) |
+| Falls, page errors | similar, none | similar, none |
+
+*Item 4, the sword in the hands (`PRE='__phys.wMax=0;__phys.dRot=0;GRIP_HOLD.on=0'` vs default):*
+
+| Metric | Before | After |
+|---|---|---|
+| Blade direction turns >60° in one step (`grip_probe.js`) | 0.176 / 0.213% | 0.010 / 0.028% |
+| Whole sword frame (incl. roll) >60° in one step | 0.42 / 0.43% | 0.04 / 0.08% |
+| Second hand off its slot, p50 / p95 | 16.0 / 31.7, 14.2 / 29.5 cm | 5.5 / 24.7, 2.5 / 23.3 cm |
+| Second hand >5 cm off | 91 / 90% | 51 / 42% |
+| Grip order crossed (second hand past the master hand) | 14.6 / 16.9% | 10.0 / 7.9% |
+| Hands in the authored order (`rom_probe.js`) | 72.5 / 72.5% | 89.0 / 85.0% |
+| Blade snaps >20°/step, worst (`rom_probe.js`) | 2.75 / 3.83%, 124 / 146° | 2.18 / 1.98%, 56 / 74° |
+| Edge-roll snap, worst | 166 / 166° | 66 / 85° |
+| Off upper arm snaps >20°/step, worst | 0.13 / 0.13%, 31 / 29° | 0.17 / 0.26%, 131 / 128° |
+| Arm in body / blade in own body (`probe.js`) | 1.6% / 6.1% | 2.6% / 6.1% |
+| Attacks landed, 3 seeds × 120 s (`sim_r2.js`) | 95 / 452 (21%) | 90 / 454 (20%) |
+| Falls, page errors | 3, none | 3, none |
+
+Screenshot: `evidence/grip_hold_before_after.png` (seed 7, steps 450 / 1350 / 2250; the sim is not
+deterministic, so before and after are different moments of the same bout).
+
+## What changed in the first round
 
 | Change | Where | Knob |
 |---|---|---|
@@ -112,6 +195,27 @@ held block, wind-up and strike of each cut), `evidence/pauldron_raised_before_af
 
 ## Known issues, ranked
 
+Second round (joint ranges and the grip):
+
+1. **The off hand is still off the hilt in ~45% of two-handed frames** (median 2.5–5.5 cm, 10%
+   crossed). In those poses the authored animation cannot hold both hands on the hilt without the
+   off arm in the body (fully closed, it sits a median 1 cm and p90 5 cm in the torso), and while
+   the sword is at work (wind, strike, block) the grip may not give. Moving the whole grip (both
+   arms) out of the body in the contact pass, instead of the off arm alone, is the likely fix.
+2. **Rare off upper-arm pops** (worst ~130° in one step, 0.17–0.26% of steps >20°, up from
+   0.13%): a let-go or regrip, or the closed arm changing elbow side. A per-step turn cap on that
+   arm held the hand off the hilt in fast strikes (13–17 cm), so it was removed.
+3. **The hip range costs foot grip:** planted-foot slide 1.9 → 4.3%, leg IK misses 5.3 → 7.7%,
+   the stance is narrower, and hits landed fell in that comparison (23% → 15%). The item 4
+   comparison, later and with the hip range in both, measured 20–21%, so most of that drop is
+   noise; re-measure with more seeds before rebalancing.
+4. **Remaining in-solve arm snaps:** upper arm >20° per step 0.05–0.15% (worst 30–96°), mostly at
+   Zornhau regrip frames, where the second hand switches between two-handed and free. More
+   iterations did not help.
+5. **Baked clips not re-baked** (`site/knight.glb`): the RTS view still shows the old ranges.
+
+First round:
+
 1. **Unterhau unchanged:** a slower backward swing roughly doubled arm-in-body overlap at the
    strike in every variant tried (the step starts with the chain, so it moves with the wind-up
    length), so it was reverted. Try decoupling the step from `prog.start` first.
@@ -121,7 +225,8 @@ held block, wind-up and strike of each cut), `evidence/pauldron_raised_before_af
    passes through it in 2 baked oberhau frames (`body_fit.py`).
 3. **Idle hand jerk is 13–16%** (target <3%). The faster AI leaves few true idle frames, so the
    "idle" bucket is mostly transitions; the target was not met.
-4. **Wrist, forearm twist, shoulder twist and hip limits are measured, not enforced.** Clamping
+4. **Wrist, forearm twist and shoulder twist limits are measured, not enforced** (the shoulder's
+   backward range and the hip are enforced since the second round). Clamping
    them turned the held sword off its line; they need the arm IK's swivel and grip choice.
    Wrong-side elbow bend is corrected by a rate-limited upper-arm twist (`planeRate`), so 5–6%
    of frames still exceed it while the correction catches up.
@@ -195,6 +300,9 @@ python3 body_fit.py out/knight/clips10.json --every 1
 - `body_fit.py [clips.json] [--every N]`: the mannequin against the armour, mesh-accurate, rest and baked clips (Python; no browser).
 - `body_shots.js <out.png> <label> <glb> ...`: before/after sheet of one or more GLBs.
 - `level_test.js`: strike levels and block guessing (scripted cases PASS/FAIL). `threat_test.js`: the AI answers nearby blades.
+- `rom_probe.js <secs> <seed> <pairs>`: shoulder back past range, thigh from rest, off hand off its slot, hand order, per-step snaps (upper arms, forearms, blade, edge roll), with p50/p95.
+- `grip_probe.js <secs> <seed>`: sword flips per step, the second hand off its slot, grip order crossed, let-gos.
+- `PRE='js'` (in `rom_probe.js`, `grip_probe.js`, `joint_probe.js`, `foot_probe.js`, `sim_r2.js`, `clip_shots.js`) runs in the page before the bout, for a before/after with a knob off, e.g. `PRE='HIP_ROM.on=0'`, `PRE='JOINT_LIMITS.armPost=1'`, `PRE='__phys.wMax=0;__phys.dRot=0;GRIP_HOLD.on=0'`.
 - Regression pair: `./regress.sh <tag>`, then `python3 regress_cmp.py <tagA> <tagB>`.
 
 All harnesses expect three.js 0.147 unpacked at `../knight/vendor/package` (Playwright routes
