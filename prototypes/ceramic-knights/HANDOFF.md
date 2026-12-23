@@ -6,7 +6,7 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
 ## Where things stand
 
 - **Live page:** the "Ceramic knights" artifact on claude.ai is published from this folder
-  (`site/index.html` and `site/knight.json`). The page live until 2026-12-23 (`1797381286-0f7e`)
+  (`site/index.html` and `site/knight.json`); live version `1798008656-0843`, from commit `ecfd404`. The page live until 2026-12-23 (`1797381286-0f7e`)
   came from work that was never committed; it is merged here, see the next section. Before publishing,
   compare the live files with the last commit, so uncommitted work is not overwritten again.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
