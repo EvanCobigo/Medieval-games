@@ -65,7 +65,13 @@ class Fighter {
       this.toWorld(d.p, this.feet[s].p); this.feet[s].yaw = d.yaw + this.yaw; this.feet[s].step = null; this.feet[s].override = null;
     }
   }
-  stanceW() { return this.stance || (this.stance = { lead: 0.21, rear: 0.25, wl: 0.10, wr: 0.12, turn: 0.95 }); }
+  // the guard stance (model, m): lead / rear foot ahead of / behind the hips, their widths, the rear
+  // foot's turn (rad). With the hip's range on, the narrower stance whose planted legs fit its cone
+  // (a 0.41 m leg within 40 deg less the margin reaches ~0.2 m off from under the hip at standing height)
+  stanceW() {
+    if (this.stance) return this.stance;
+    return HIP_ROM.on ? HIP_ROM.stance : (this._stance0 || (this._stance0 = { lead: 0.21, rear: 0.25, wl: 0.10, wr: 0.12, turn: 0.95 }));
+  }
   footDesired(s) {
     const st = this.stanceW(), isLead = s === this.lead;
     const p = v3(SIDE[s] * (isLead ? st.wl : st.wr), ANKLE_Y, isLead ? st.lead : -st.rear);
@@ -82,7 +88,9 @@ class Fighter {
     // (build() has already lowered the hips as far as the stance lets them)
     const f = this.feet[s], L = LEG_L * FOOT_GRIP.reach;
     const dy = Math.max(0, (pelY ?? this.pelvisY) + HIP_OFF[s].y - (f.p.y + Y0));
-    return Math.sqrt(Math.max(0.0025, L * L - dy * dy));
+    const R = Math.sqrt(Math.max(0.0025, L * L - dy * dy));
+    // the hip's range (01 HIP_ROM): the hip-ankle line within the cone, less a margin for the knee's bend
+    return HIP_ROM.on ? Math.min(R, Math.max(0.05, dy * Math.tan((HIP_ROM.cone - HIP_ROM.reachMargin) * Math.PI / 180))) : R;
   }
   // the most the hips can ever reach from a foot: legs at full stretch with the hips at their lowest
   legReachMax() { const L = LEG_L * FOOT_GRIP.reach; return Math.sqrt(L * L - FOOT_GRIP.minDrop * FOOT_GRIP.minDrop); }
@@ -93,7 +101,8 @@ class Fighter {
   legStretch(s) {
     const f = this.feet[s]; if (f.step || f.override || !this.kinInit) return 0;
     const hip = this.hipModel(s, this._hipM || (this._hipM = v3())), fm = this.toModel(f.p, this._ftM || (this._ftM = v3()));
-    return Math.hypot(hip.x - fm.x, hip.z - fm.z) / this.legReachMax();
+    // with the hip's range on, the reach at the hips' height now (lower hips reach less within the cone)
+    return Math.hypot(hip.x - fm.x, hip.z - fm.z) / (HIP_ROM.on ? this.legReach(s) : this.legReachMax());
   }
   // --- steps ----------------------------------------------------------------
   startStep(s, dur, lift, target, yawW) {
@@ -227,7 +236,7 @@ class Fighter {
     for (const s of ['l', 'r']) {
       const f = this.feet[s];
       if (f.override) { fm[s] = { p: f.override.p.clone(), yaw: f.override.yaw, pitch: f.override.pitch || 0, kneel: f.override.kneel, air: f.override.air }; continue; }
-      fm[s] = { p: this.toModel(f.p), yaw: angWrap(f.yaw - this.yaw), pitch: f.pitch };
+      fm[s] = { p: this.toModel(f.p), yaw: angWrap(f.yaw - this.yaw), pitch: f.pitch, swing: f.step ? smooth(f.step.t / 0.25) * (1 - smooth((f.step.t - 0.55) / 0.35)) : 0 };
     }
     // stance twist from the feet: the hips square off between them
     const v = fm.l.p.clone().sub(fm.r.p);
@@ -291,6 +300,22 @@ class Fighter {
       const my = fm[s].p.y + Math.sqrt(Math.max(0.09 * LEG_K * LEG_K, L * L - h2)) - HIP_OFF[s].y;
       maxY = Math.min(maxY, lerp(this.rig.pelvisRestY, my, w));
     }
+    // the hip's range (01 HIP_ROM): the hips no lower than both planted legs can stand within it
+    // (a deep crouch bends the knee so far the thigh leans past the cone whatever the knee's swivel)
+    let minY = -Infinity;
+    if (HIP_ROM.on && this.kinInit) {
+      const hp = this._mhp || (this._mhp = v3()), pl = this._mpl || (this._mpl = v3()), lo0 = maxY - 0.3;
+      for (const s of ['l', 'r']) {
+        if (fm[s].kneel || fm[s].air || this.feet[s].step) continue;
+        const at = (y) => hp.set(pc.x + HIP_OFF[s].x * Math.cos(stanceYaw), y + HIP_OFF[s].y, pc.z - HIP_OFF[s].x * Math.sin(stanceYaw));
+        this.rig.legPole(s, fm[s], pl);
+        if (this.rig.legFits(s, at(lo0), fm[s].p, pl)) continue;
+        if (!this.rig.legFits(s, at(maxY), fm[s].p, pl)) { minY = Math.max(minY, maxY); continue; }
+        let lo = lo0, hi = maxY;
+        for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.rig.legFits(s, at(m), fm[s].p, pl)) hi = m; else lo = m; }
+        minY = Math.max(minY, hi);
+      }
+    }
     let stepBob = 0;
     for (const s of ['l', 'r']) if (this.feet[s].step) stepBob += 0.012 * Math.sin(Math.PI * clamp(this.feet[s].step.t, 0, 1));
     const authY = this.rig.pelvisRestY - bh.crouch - 0.012;
@@ -306,11 +331,12 @@ class Fighter {
     } else this.kneeAdj = damp(this.kneeAdj, 0, KG.kneeW, dt);
     // no windup against the reach limit
     if (this.kneeAdj > 0) this.kneeAdj = Math.min(this.kneeAdj, Math.max(0, maxY - authY));
-    const wantY = Math.min(authY + this.kneeAdj, maxY) + stepBob + this.breath * 0.15;
+    const wantY = Math.max(Math.min(authY + this.kneeAdj, maxY), minY) + stepBob + this.breath * 0.15;
     const py0 = this.pelvisY;
     if (!this.kinInit) this.pelvisY = wantY;
     this.pelvisY = damp(this.pelvisY, wantY, 18, dt);
     if (this.pelvisY > maxY) this.pelvisY = damp(this.pelvisY, maxY, 30, dt);
+    if (this.pelvisY < minY) this.pelvisY = damp(this.pelvisY, minY, 30, dt);
     if (this.kinInit) this.pelvisY = clamp(this.pelvisY, py0 - 1.4 * dt, py0 + 1.4 * dt);
     // friction, ahead of time: the place the hips head for is kept where the
     // planted legs can reach, so the spring below never has to be stopped short
@@ -392,6 +418,11 @@ class Fighter {
     // the physics: trunk, arms and sword
     body.step(dt);
     P.anchored = true; P.dt = dt; P.pole = null;
+    // the grip may give toward a pushed second hand (Rig.aimGrip) only when the sword
+    // is not doing its work: Combat reads the solved sword, so a turned blade in a wind,
+    // strike, thrust, parry or bind would move the hit (landed hits fell 21% -> 15%)
+    const ph = this.action && this.action.phase;
+    rig.gripAim = GRIP_AIM_BUSY.includes(ph) ? 0 : 1;
     rig.smFresh = !this.kinInit; this.kinInit = true;
     rig.solve(P); rig.smFresh = false;
     this.measureKnees(fm);

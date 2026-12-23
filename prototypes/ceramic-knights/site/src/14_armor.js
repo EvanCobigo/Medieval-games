@@ -45,7 +45,7 @@ class ArmorView {
         const p = this.pieces[ex.armor_part] = { name: ex.armor_part, ex, meshes: [], bone: null };
         o.traverse((m) => { if (m.isMesh && !(m.userData && m.userData.collider)) { p.meshes.push(m); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.userData.matName = m.material.name; m.material = M[m.material.name] || M.glaze; } });
       }
-      if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { this.under.push(m); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material = m.material.name === 'leather' ? M.leather : M.gambeson; } });
+      if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { this.under.push(m); m.userData.without = ex.shown_without || null; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.material = m.material.name === 'leather' ? M.leather : m.material.name === 'bisque' ? M.bisque : M.gambeson; } });
       if (ex.prop === 'sword') o.traverse((m) => { if (m.isMesh) { m.frustumCulled = false; m.castShadow = true; m.material = M[m.material.name] && M[m.material.name].isMaterial ? M[m.material.name] : M.trim; this.swordMeshes.push(m); } });
       if (ex.socket) this.sockets[ex.part + ':' + ex.socket] = o;
     });
@@ -166,7 +166,7 @@ class ArmorView {
     for (const m of clipMats) m.clippingPlanes = sec ? [this.plane] : null;
     for (const k of [...this.ARM, 'gambeson', 'blade', 'edge', 'rune']) for (const m of [M[k], this.HL[k]]) { if (!m) continue; const side = sec ? T.DoubleSide : T.FrontSide; if (m.side !== side) { m.side = side; m.needsUpdate = true; } m.wireframe = S.wire; }
     const on = this.root.visible;
-    this.under.forEach((m) => (m.visible = S.under));
+    this.under.forEach((m) => (m.visible = S.under && (!m.userData.without || S.hidden.includes(m.userData.without))));
     this.colliders.forEach((m) => (m.visible = on && S.colliders));
     this.skel.visible = on && S.skeleton; this.axes.forEach((a) => (a.visible = S.skeleton));
     for (const p of Object.values(this.pieces)) p.meshes.forEach((m) => (m.visible = !S.hidden.includes(p.name)));

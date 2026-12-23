@@ -224,9 +224,12 @@ class FX {
     app.shake = 0;
     for (const f of app.fighters) this.makeHood(f);
   }
-  // a padded arming cap with a shadowed face opening, seen only when the helmet is gone
+  // the helmet's loss now shows the bare bisque mannequin head of the underlayer; the old
+  // padded hood is kept only for a model without one
   makeHood(f) {
     const head = f.rig.bones.head; if (!head) return;
+    let bare = false; f.under && f.under.forEach((m) => { if (m.material && m.material.name === 'bisque') bare = true; });
+    if (bare) return;
     const g = new T.Group();
     const cap = new T.Mesh(new T.SphereGeometry(1, 18, 14), f.M.gambeson); cap.scale.set(0.088, 0.108, 0.1); cap.position.set(0, 0.07, -0.004);
     // the shadowed opening faces +Z (anterior in the head bone frame)
@@ -383,6 +386,7 @@ class FX {
     for (let i = 0; i < (isPad ? 10 : 30); i++) this.chips.emit(point, dirW.clone().multiplyScalar(rr(0.5, 2.5)).add(v3(rr(-2, 2), rr(0.4, 3), rr(-2, 2))), rr(0.005, 0.014), isPad ? HOUSES[D.house].padding : (i % 2 ? HOUSES[D.house].glaze : HOUSES[D.house].bisque));
     // hide the piece (and what rode on it)
     P.meshes.forEach((m) => (m.visible = false)); P.charges.forEach((c) => (c !== P.plume) && (c.visible = false));
+    (P.reveal || []).forEach((m) => (m.visible = true));
     if (pieceBase(piece) === 'helmet' && D.hood) D.hood.visible = true;
     this.app.shake = Math.max(this.app.shake, 0.05);
     this.app.sound && this.app.sound.shatter(isPad, point);

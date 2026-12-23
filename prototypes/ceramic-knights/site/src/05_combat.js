@@ -14,7 +14,7 @@ const pieceSide = (n) => (/_l$/.test(n) ? 'left ' : /_r$/.test(n) ? 'right ' : '
 const pieceName = (n) => pieceSide(n) + PIECE_LABEL[pieceBase(n)];
 // [name, bone, from, toBone, to, radius, piece, zone]; from/to are metres along the bone's Y
 const HURT = [];
-HURT.push(['head', 'head', 0.055, 'head', 0.055, 0.125, 'helmet', 'head']);
+HURT.push(['head', 'head', 0.105, 'head', 0.105, 0.118, 'helmet', 'head']);
 HURT.push(['neck', 'neck', 0.02, 'head', 0.0, 0.078, 'helmet', 'neck']);
 HURT.push(['chest', 'spine_02', 0.04, 'spine_02', 0.17, 0.178, 'torso', 'chest']);
 HURT.push(['belly', 'pelvis', 0.05, 'spine_02', 0.0, 0.165, 'torso', 'belly']);
@@ -108,7 +108,7 @@ class Combat {
     for (const n in f.pieces) {
       const p = f.pieces[n], max = ARMOR_PTS[pieceBase(n)];
       f.armor[n] = { hp: max, max, broken: false };
-      p.meshes.forEach((m) => (m.visible = true)); p.charges.forEach((c) => (c.visible = true));
+      p.meshes.forEach((m) => (m.visible = true)); p.charges.forEach((c) => (c.visible = true)); (p.reveal || []).forEach((m) => (m.visible = false));
       p.glaze.userData.u.uCrack.value = 0; p.glaze.userData.u.uFlash.value = 0;
     }
   }

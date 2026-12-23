@@ -5,11 +5,10 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
 
 ## Where things stand
 
-- **The repo is ahead of the live page.** Both 2026-12-23 rounds below are committed
-  here only; the live page was deliberately left as it was.
-- **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
-  2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
-  version (`1797292053-85af`) drew walking battle units metres away from their shadows.
+- **Live page:** the "Ceramic knights" artifact on claude.ai is published from this folder
+  (`site/index.html` and `site/knight.json`). The page live until 2026-12-23 (`1797381286-0f7e`)
+  came from work that was never committed; it is merged here, see the next section. Before publishing,
+  compare the live files with the last commit, so uncommitted work is not overwritten again.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
   with `site/knight.json` built from `site/knight.glb`). Battle mode test build:
   `battle_build.py` → `out/battle/index.html`.
@@ -20,7 +19,34 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
   `python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py`
   (mesh first, only if `rts.py`/`parts/` changed), then
   `node bake.js out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`.
+  **Now:** do not run `export_rts.py`, it would bring the old mesh back (the generator of the current helm,
+  bare head and shoulder stubs was never committed). Re-bake clips only, with
+  `node bake.js out/knight/clips10.json && python3 set_clips.py out/knight/clips10.json --keep b_walk && python3 build_site.py && python3 battle_build.py`.
   Check the bake with an upper-arm snap scan (worst direction change per baked frame; the cuts are now 35 to 70°, b_walk under ~15°).
+
+## Merge of the uncommitted live build (2026-12-23, third round)
+
+Three-way merge from `dc6f39e`: this repo's tournament, continuity and body motion, plus the live page's limits.
+
+| From the live page | Where | Knob |
+|---|---|---|
+| Shoulder range inside the arm solve; the hand target moves, no hand leaves the hilt | `01_core.js` | `SHOULDER_ROM` |
+| Hip range inside the leg solve, with the guard stance to match | `01_core.js`, `03_fighter.js` | `HIP_ROM` |
+| Off hand lets go and regrips | `01_core.js` `holdGrip`, `aimGrip` | `GRIP_HOLD` |
+| Spin caps in the body physics | `03b_body.js` | `PHYS.dRot`, `wMax` |
+| Smooth helm without a visor, bare mannequin head, arms under the pauldrons | `site/knight.glb` | - |
+
+Changed to fit the continuity work:
+- Those limits switched on and off in one frame (an arm turned up to 103 deg in a step). The smoothed arm now
+  moves to the edge of its range (`smoothArms`), the re-gripping arm is capped (`capArm`), the knee follows on a
+  spring (`HIP_ROM.w`) and the hip lift is eased (`HIP_ROM.liftRate`).
+- The hip cone is 40 deg, not 30, with a longer stance, so the blows keep their lunge. A foot in mid-step is drawn
+  in to respect it; a planted foot is not, so a planted thigh can be a few degrees over (worst seen 15).
+- Replays show and hide the bare shoulders with their plates.
+
+Checked: `show_continuity.js` seeds 11-14 and 21: no jumps, no line crossings; `level_test.js` PASS;
+`threat_test.js` 10/10; planted feet slide 0.1 % (max 3 mm); arm overlap 2.9 % (4.7 before); worst upper-arm turn
+20 deg per step. About 1.6 ms a step, 1.2 before the merge. Not measured on a real GPU.
 
 ## Continuity and whole-body motion (2026-12-23, second round)
 

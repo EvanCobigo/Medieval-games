@@ -12,7 +12,7 @@ function chargeShape(kind, r) {
 function dressKnight(scene3d, house) {
   const M = houseMaterials(house);
   const pieces = {};
-  const under = [], swordMeshes = [];
+  const under = [], swordMeshes = [], reveal = {};
   scene3d.traverse((o) => {
     const ex = o.userData || {};
     if (ex.collider) { o.visible = false; return; }
@@ -26,9 +26,11 @@ function dressKnight(scene3d, house) {
         m.castShadow = m.receiveShadow = true; m.frustumCulled = false; p.meshes.push(m);
       });
     }
-    if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { m.material = m.material.name === 'leather' ? M.leather : M.gambeson; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; under.push(m); } });
+    if (ex.underlayer) o.traverse((m) => { if (m.isMesh) { m.material = m.material.name === 'leather' ? M.leather : m.material.name === 'bisque' ? M.bisque : M.gambeson; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; under.push(m); if (ex.shown_without) { m.visible = false; (reveal[ex.shown_without] = reveal[ex.shown_without] || []).push(m); } } });
     if (ex.prop === 'sword') o.traverse((m) => { if (m.isMesh) { const n = m.material.name; m.material = M[n] && M[n].isMaterial ? M[n] : M.trim; m.castShadow = true; m.frustumCulled = false; swordMeshes.push(m); } });
   });
+  // body parts that show once a piece is gone (the arm under a pauldron)
+  for (const k in reveal) if (pieces[k]) pieces[k].reveal = reveal[k];
   // charges on the sockets
   const H = HOUSES[house];
   scene3d.traverse((o) => {
