@@ -460,6 +460,11 @@ class FX {
   }
   // put a fallen crest back on its helm
   homePlume(p) { if (p.plume && p.plumeHome && p.plume.parent !== p.plumeHome.parent) { p.plumeHome.parent.add(p.plume); p.plume.position.copy(p.plumeHome.p); p.plume.quaternion.copy(p.plumeHome.q); p.plume.scale.copy(p.plumeHome.s); } }
+  // one knight made whole mid-scene: their pieces leave the floor, the crest and the bare head are put right
+  tidy(f) {
+    this.shards = this.shards.filter((s) => { if (s.f !== f && s.obj !== f.pieces.helmet.plume) return true; if (s.own) { this.app.scene.remove(s.obj); s.obj.traverse((m) => m.geometry && m.geometry.dispose()); } return false; });
+    this.homePlume(f.pieces.helmet); if (f.hood) f.hood.visible = false;
+  }
   // every shard goes back to the knight it came from, glowing, over dur seconds
   // only: just this knight's pieces
   recall(dur, only = null) {

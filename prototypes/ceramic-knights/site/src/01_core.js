@@ -135,8 +135,8 @@ const BODY = ['pelvis', 'spine_01', 'spine_02', 'neck', 'head', 'clavicle_l', 'u
 const AUTH_PELVIS_Y = 0.8686;
 // ground friction (03_fighter): reach = share of leg length the hips may use from a planted foot (the IK limit),
 // stepAt = stretch (of that reach) at which the foot gives way to a quick step of `dur` s
-// output smoother (Rig.smoothArms): spring rate (1/s) before and after the contact pass, snap = a jump (rad) taken at once
-const OUT_SMOOTH = { pre: 0, post: 32, snap: 1.6, maxLag: 0.5 };   // maxLag (rad): the most the smoothed bone may trail the solved one   // pre/post: spring rate before/after the contact pass (0 = off)
+// output smoother (Rig.smoothArms): spring rate (1/s) before and after the contact pass, rate/handRate = the fastest (rad/s) an arm bone or a hand may turn on its parent, redo = the most (rad) a same-frame re-solve may
+const OUT_SMOOTH = { pre: 0, post: 32, maxLag: 0.5, rate: 26, handRate: 36, redo: 0.3 };   // maxLag (rad): the most the smoothed bone may trail the solved one   // pre/post: spring rate before/after the contact pass (0 = off)
 // minDrop: the 0.3 m floor build() keeps under the hips.
 // kneeBend (deg, 0 = straight): the knee bend the hips are set for while standing in guard;
 //   kneeMin: no planted knee straighter than this, ever; kneeMax: the deepest a standing guard
@@ -230,7 +230,7 @@ const BLADE_TUNE = { on: 1, armArm: 1, margin: 0.012, rise: 80, fall: 60, iters:
 //    overshoot after the blow); past maxLag (rad) the wrists stiffen steeply
 //    (lagStiff), with a hard stop at 1.5 maxLag; ff: how far the blade
 //    catches up with the hands as a blow lands. pivot: BLADE_TUNE.pivot.
-const KIN = { on: 1, hip: 0.35, leadHip: 0.09, leadChest: 0.05, leadMax: 0.22, vK: 22, vMax: 8, carry: 1, slow: 4, aim: 0.6, aimThrust: 1,
+const KIN = { on: 1, hip: 0.48, leadHip: 0.09, leadChest: 0.05, leadMax: 0.22, vK: 22, vMax: 8, carry: 1, slow: 4, aim: 0.6, aimThrust: 1,
   cutCarry: 1, cutFollow: 1, chestLerp: 1, lag: 1, w: 45, z: 0.42, maxLag: 0.3, lagStiff: 8, ff: 1, maxCarry: 0.1, carryW: 16, aimK: 18 };
 const KIN_KEYS = ['cy', 'cp', 'cr', 'py', 'crouch', 'lean', 'sway', 'weight'];
 if (typeof window !== 'undefined') window.__coll = { OUT_SMOOTH, FOOT_GRIP, SELF, BLADE_TUNE, KIN, ARM_CLEAR, BODY_FIT, ARM_SAMPLES, HARD };
@@ -1146,16 +1146,15 @@ class Rig {
     for (const n of ARM) {
       const par = this.mQ[this.parent[n]];
       tq.copy(pi.copy(par).invert()).multiply(this.mQ[n]);            // the solved local rotation
-      let st = S[n];
+      let st = this.smFresh ? null : S[n];                             // placed anew (Fighter.build): start from the solve
       if (!st) st = S[n] = { q: tq.clone(), w: v3(), t: tq.clone() };
       if (dt > 0) {
-        // a teleport (reset, knockdown) is a jump of the solved pose itself, not
-        // a large lag: snapping on lag threw a fast-moving arm ~90 deg in one frame
-        const jump = 2 * Math.acos(clamp(Math.abs(tq.dot(st.t)), 0, 1)); st.t.copy(tq);
+        // no jump is ever taken at once, however big: a solve that flips an elbow or a hand
+        // over is followed at a bounded rate. Only a fresh placing starts from the solve.
+        st.t.copy(tq); const q0 = (this._smQ || (this._smQ = new T.Quaternion())).copy(st.q);
         dq.copy(tq).multiply(pi.copy(st.q).invert()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
         const sa = Math.sqrt(Math.max(0, 1 - dq.w * dq.w)), an = 2 * Math.atan2(sa, dq.w);
-        if (jump > OUT_SMOOTH.snap) { st.q.copy(tq); st.w.set(0, 0, 0); }
-        else {
+        {
           if (sa > 1e-8) e.set(dq.x, dq.y, dq.z).multiplyScalar(an / sa); else e.set(0, 0, 0);
           const h = dt / 2;
           for (let i = 0; i < 2; i++) {
@@ -1166,12 +1165,18 @@ class Rig {
           // the lag is bounded: past maxLag the bone is carried along with the solve
           const lag = 2 * Math.acos(clamp(Math.abs(tq.dot(st.q)), 0, 1));
           if (lag > OUT_SMOOTH.maxLag) st.q.slerp(tq, 1 - OUT_SMOOTH.maxLag / lag);
+          const turn = 2 * Math.acos(clamp(Math.abs(q0.dot(st.q)), 0, 1)), cap = (n.startsWith('hand') ? OUT_SMOOTH.handRate : OUT_SMOOTH.rate) * dt;
+          if (turn > cap) { st.q.copy(q0.slerp(st.q, cap / turn)); const wl = st.w.length(); if (wl > cap / dt) st.w.multiplyScalar(cap / dt / wl); }
         }
       }
       // dt = 0 (a re-solve in the same frame, e.g. B2's blade push-out): the held
       // state keeps its lag, but carries the re-solve's change since this frame's solve
       if (dt > 0) tq.copy(par).multiply(st.q);
-      else { dq.copy(tq).multiply(pi.copy(st.t).invert()).multiply(st.q); tq.copy(par).multiply(dq); }
+      else {
+        dq.copy(tq).multiply(pi.copy(st.t).invert()); const a = 2 * Math.acos(clamp(Math.abs(dq.w), 0, 1));
+        if (a > OUT_SMOOTH.redo) dq.copy(pi.identity().slerp(dq, OUT_SMOOTH.redo / a));
+        dq.multiply(st.q); tq.copy(par).multiply(dq);
+      }
       if (n.startsWith('upperarm')) this.mQ[n].copy(tq); else this.place(n, tq);
     }
   }

@@ -39,7 +39,7 @@ const BODY_SEP = window.BODY_SEP = { on: 1, torsoR: 0.16, helmR: 0.13, margin: 0
 // and re-limited (Rig.clampJoints). The pair also remembers which side of B A stands on: roots
 // never cross (no flip through), whatever a dodge, lunge or the 0.70 m root push asks.
 // iters: contact passes; slop (m): extra slide past contact; armCap (rad): most an arm turns.
-const BODY_COLL = window.BODY_COLL = { on: 1, iters: 3, slop: 0.003, armIters: 2, armCap: 0.5, minRoot: 0.5,
+const BODY_COLL = window.BODY_COLL = { on: 1, iters: 3, slop: 0.003, armIters: 2, armCap: 0.5, minRoot: 0.5, slide: 2,   // slide: m/s, the most each knight is moved apart
   r: { pelvis: 0.13, chest: 0.16, head: 0.13, ua: 0.05, fa: 0.045, thigh: 0.08, shin: 0.06 } };
 const BODY_CAPS = window.BODY_CAPS = ['pelvis', 'chest', 'head', 'ua_l', 'fa_l', 'ua_r', 'fa_r', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r'];
 const BODY_TRUNK = ['pelvis', 'chest', 'head', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r'];
@@ -205,7 +205,7 @@ class Pair {
   // --- a fresh start (first time, or Restart): new tempers, knights at their marks -------------
   start(first = false) {
     const app = this.app, [A, B] = this.fighters;
-    this.state = 'fight'; this.t = 0; this.fightT = 0; this.final = false; this.recalled = false;
+    this.state = 'fight'; this.t = 0; this.fightT = 0; this.final = false; this.recalled = false; this.lastBlow = null; this.hitStop = 0; this.shake = 0; this.roundAt = this.simT;
     if (!first) { this.round = 1; this.falls = { aurel: 0, vesper: 0 }; this.history = []; this.stats = {}; }
     if (!first && !(app.show && app.show.on)) for (const f of this.fighters) f.gold = {};
     this.fx.clear();
@@ -244,7 +244,14 @@ class Pair {
     // (queued as a root nudge that the next updateRoot takes, before the rig is built from the root)
     if (L < min && L > 1e-4) { d.multiplyScalar((min - L) / L * 0.5); (A.rootNudge || (A.rootNudge = v3())).sub(d); (B.rootNudge || (B.rootNudge = v3())).add(d); }
     if (BODY_SEP.on && this.state === 'fight') this.separate(dt);
-    for (const f of this.fighters) { const r = Math.hypot(f.root.x, f.root.z); if (r > this.roam) { f.root.x *= this.roam / r; f.root.z *= this.roam / r; } }
+    for (const f of this.fighters) {
+      const r = Math.hypot(f.root.x, f.root.z); if (r <= this.roam) continue;
+      const nx = f.root.x / r, nz = f.root.z / r, over = r - this.roam; f.root.x -= nx * over; f.root.z -= nz * over;
+      // a leap that meets the rope goes on along it, and stops pushing out: measured from its old
+      // start it built up 20 m/s against the rope and flung the knight sideways as it ended
+      if (f.lunge) { f.lunge.from.x -= nx * over; f.lunge.from.z -= nz * over; }
+      const vn = f.rootVel.x * nx + f.rootVel.z * nz; if (vn > 0) { f.rootVel.x -= nx * vn; f.rootVel.z -= nz * vn; }
+    }
     // the hard pass, last: this frame's rendered bodies apart (after the roam clamp, which moves roots)
     if (BODY_COLL.on && this.state === 'fight' && !A.down && !B.down && A.kinInit && B.kinInit) this.bodyCollide(A, B);
     if (this.combat) this.combat.update(dt);
@@ -333,7 +340,9 @@ class Pair {
     if (along < C.minRoot) { sh.copy(side).multiplyScalar((C.minRoot - along) * 0.5); A.shiftWorld(sh.clone().negate()); B.shiftWorld(sh); this.moveCaps(ca, sh, -1); this.moveCaps(cb, sh, 1); root.addScaledVector(side, C.minRoot - along); this.collStat('root'); }
     if (root.lengthSq() > 1e-6) side.copy(root).normalize();
     // trunk, head and legs: slide the two apart along the ground
-    for (let it = 0; it < C.iters; it++) {
+    // (a deep overlap is let out over a few steps: cleared at once, both knights hopped sideways)
+    let left = C.slide * (this._dt || 1 / 90);
+    for (let it = 0; it < C.iters && left > 1e-5; it++) {
       this.capsDeepest(ca, BODY_TRUNK, cb, BODY_TRUNK, o);
       if (o.d <= 0) break;
       // the horizontal slide that clears depth d along a contact normal tilted from the ground
@@ -341,7 +350,7 @@ class Pair {
       const n = o.n.setY(0);
       if (n.lengthSq() < 1e-8 || n.dot(side) < 0.2 * Math.sqrt(n.lengthSq())) n.copy(side); else n.normalize();
       const s = (o.d + C.slop) / Math.max(0.35, hz);
-      sh.copy(n).multiplyScalar(0.5 * s);
+      const mv = Math.min(0.5 * s, left); left -= mv; sh.copy(n).multiplyScalar(mv);
       A.shiftWorld(sh.clone().negate()); B.shiftWorld(sh); this.moveCaps(ca, sh, -1); this.moveCaps(cb, sh, 1);
       this.collStat('trunk');
     }
@@ -432,7 +441,7 @@ class Pair {
       const u = clamp((t - this.mendT) / R.flash, 0, 1), v = 0.75 * (1 - u) * (1 - u);
       for (const f of this.fighters) for (const n in f.pieces) f.pieces[n].glaze.userData.u.uFlash.value = v;
       if (t >= R.fight) {
-        this.state = 'fight'; this.fightT = 0;
+        this.state = 'fight'; this.fightT = 0; this.lastBlow = null; this.roundAt = this.simT;
         for (const f of this.fighters) { f.goal = null; if (f.brain && !f.action) f.brain.newGuard(); }
       }
     }
@@ -440,7 +449,7 @@ class Pair {
   // a winner made whole while they stand there: gold in the seams, the plates back on
   mendOne(f) {
     for (const n in f.pieces) { const g = this.goldFor(f, n); if (g) f.gold[n] = Math.max(f.gold[n] || 0, g); }
-    const hp = f.hp; this.combat.reset(f); f.hp = hp; this.showGold(f, 1); this.mendGlow(f); this.sound && this.sound.mend();
+    this.fx.tidy(f); const hp = f.hp; this.combat.reset(f); f.hp = hp; this.showGold(f, 1); this.mendGlow(f); this.sound && this.sound.mend();
   }
   // a rising shimmer of glaze-coloured motes over each piece as it is made whole
   mendGlow(f) {

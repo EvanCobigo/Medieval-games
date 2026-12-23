@@ -5,7 +5,7 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
 
 ## Where things stand
 
-- **The repo is ahead of the live page.** The spectacle overhaul below (2026-12-23) is committed
+- **The repo is ahead of the live page.** Both 2026-12-23 rounds below are committed
   here only; the live page was deliberately left as it was.
 - **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
   2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
@@ -20,8 +20,47 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
   `python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py`
   (mesh first, only if `rts.py`/`parts/` changed), then
   `node bake.js out/knight/clips10.json && python3 export_rts.py out/knight/clips10.json && cp out/knight/knight.glb site/knight.glb && python3 build_site.py && python3 battle_build.py`.
-  Check the bake with an upper-arm snap scan (worst direction change per baked frame; every clip
-  should be under ~60°, b_walk under ~15°).
+  Check the bake with an upper-arm snap scan (worst direction change per baked frame; the cuts are now 35 to 70°, b_walk under ~15°).
+
+## Continuity and whole-body motion (2026-12-23, second round)
+
+| Change | Where | Knob |
+|---|---|---|
+| **The blade follows its plan.** The joint cap on the physics was measured from another rest pose and held the wrists up to 150 deg off; it is off there, and `Rig.clampJoints` still has the last word | `03b_body.js` | `PHYS.hardCap` |
+| Cuts and thrusts are carried by hips, trunk and weight: bigger coil and drive, a smaller arm arc, hands that load by the shoulder instead of behind the back | `02_moves.js` | `CUT_BODY`, `CUTS.gw/gf`, `ARM_OUT`, `CHAIN.D1` |
+| Parry, block, dodge, stagger and bind brace with the trunk | `04_actions.js` | `braceBody` |
+| Hips no longer teleport when a step lands out of reach: a foot in the air stays on the end of its leg | `03_fighter.js` `build` | - |
+| A dodge into the rope runs along it. It used to build up 20 m/s against the edge and fling the knight sideways; a deep body overlap is also let out over a few steps | `07_bout.js` `step`, `bodyCollide` | `BODY_COLL.slide` |
+| The sword cannot be flung or spun by a contact | `03b_body.js` `capSword` | `PHYS.swW/swRoll/swV` |
+| Arms never flip in one frame; the off hand eases back onto the grip | `01_core.js` `smoothArms`, `03b_body.js` | `OUT_SMOOTH`, `PHYS.gripIn` |
+| The camera keeps its side of the knights through introductions, cuts, finish and replay; near the fence it swings over in one move | `11_director.js` `cross`, `wrongSide` | - |
+| Replays start on the frame of the cut, never reach back past the bell, show the cracks and glow of that moment, and go to the winner in one cut | `12_show.js` | `SHOW.replay` |
+| A mended winner's crest goes back on the helm (it used to stay where it fell); no bare head under the helm | `09_fx.js` `tidy` | - |
+| Visiting the armour, the battle or four pairs no longer throws the draw away | `12_show.js` `leave`, `rejoin`, `resume` | - |
+| Skipping the introduction lowers the sword instead of dropping the salute; bouts open from black | `12_show.js`, `13_hud.js` `dip` | - |
+| Damage lowered, because true blades land about half their blows | `19_app.js` `paceDamage` | 2 to 1.25 (brisk), 1 to 0.65 |
+| Battle clips baked again from the new motion; `b_walk` is the old one (the new loop cut was rougher) | `site/knight.glb` | - |
+
+Same harnesses, before and after:
+
+| Metric | Before | Now |
+|---|---|---|
+| Frames where a knight jumped, camera cuts over the line, 150 s of tournament (`show_continuity.js`) | dozens, 3 (seeds 11, 12) | 0, 0 (seeds 11 to 14) |
+| Leg turns over 15 deg in one step, 25 s, seeds 7 / 8 | 179 / 185 | 53 / 43 |
+| Median hand travel in a cut, 30 s, seed 7 | 1.61 m | 1.05 m |
+| Share of the tip's travel in a cut that comes from legs and trunk, seed 7 | 9% | 18% |
+| Arm in body, blade in body (`probe.js`, seed 7) | 5.2%, 6.5% | 4.2%, 2.2% |
+| Attacks, landed in 90 s, seeds 7 / 8 | about 120, 18 | 101, 42 / 107, 46 |
+| `level_test.js` scripted cases | FAIL | PASS |
+| `threat_test.js` | 10 of 10 | 10 of 10 |
+| Sim cost per pair per step | 1.55 ms | 1.9 ms |
+| Worst turn in one frame of the baked Oberhau | 128 deg | 70 deg |
+
+Known: the Scheitelhau and the thrust are still led by the arms (their tip travel is mostly
+extension); forearms still make about 10 quick turns over 40 deg in 25 s; the knights' arms still
+overlap in close quarters about as often as before; `clip_shots.js` times out in software drawing,
+on the old build too. Stills: `evidence/body_motion_strips.jpg` (top row is the old Zornhau),
+`evidence/continuity_replay.jpg`.
 
 ## The spectacle overhaul (2026-12-23)
 
@@ -172,6 +211,10 @@ node armour_clip.js 60 7
 
 ```bash
 QUIET=1 PACE=brisk node sim_r2.js 120 7 1
+```
+
+```bash
+node show_continuity.js 11
 ```
 
 - `probe.js`: arm and blade overlap, jerk.

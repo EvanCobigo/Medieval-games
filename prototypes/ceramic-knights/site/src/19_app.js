@@ -94,7 +94,7 @@ class App {
     if (this.framed) this.post.render(this.scene, this.cam);   // a new size clears the canvas: fill it before the browser paints
   }
   setQuality(q) { const P = this.post; P.level = q === 'low' ? 2 : 0; P.slowT = 0; P.on = q !== 'low' && !!this.R.capabilities.isWebGL2; if (P.w) P.size(P.w, P.h); }
-  get paceDamage() { return this.S.pace === 'brisk' ? 2 : 1; }
+  get paceDamage() { return this.S.pace === 'brisk' ? 1.25 : 0.65; }
   get paceTempo() { return 1; }
   // the pairs on the field now
   get active() { return this.pairs.slice(0, this.grid * this.grid); }
@@ -125,7 +125,7 @@ class App {
     this.pairs.forEach((P, i) => { if (i < n) P.setOrigin(sl[i][0], sl[i][1]); P.setVisible(i < n && this.S.mode !== 'battle'); });
     this.world.setField(g);
     if (this.pairs.indexOf(this.focus) >= n) this.setFocus(this.pairs[0]);
-    if (this.show && this.hud) { this.show.endReplay(); this.show.phase = 'idle'; this.hud.versus(null); this.hud.result(null); }
+    if (this.show && this.hud) { this.show.leave(); if (n > 1) this.show.phase = 'idle'; }
     if (this.show && !this.show.on) this.show.freeCast(!!this.hud);
     this.setMode(this.S.mode);
     if (this.director) { this.director.ovDir = null; this.director.snap = true; if (this.director.shot && this.director.shot.kind === 'overhead') this.director.setShot('overhead', 1e9); }
@@ -157,7 +157,8 @@ class App {
   step(dt) { for (const P of this.active) P.step(dt); }
   setMode(m) {
     this.S.mode = m;
-    if (this.show && m !== 'duel') { this.show.endReplay(); if (this.hud) { this.hud.versus(null); this.hud.result(null); this.hud.toggleBracket(false); } if (this.show.on || this.show.phase !== 'idle') this.show.phase = 'idle'; }
+    if (this.show && m !== 'duel') { this.show.leave(); if (this.hud) this.hud.toggleBracket(false); }
+    if (this.show && this.hud && m === 'duel') this.show.rejoin();
     if (this.hud && m === 'armor') this.hud.drawer(true);
     document.body.dataset.mode = m;
     $('#duelPanel').hidden = m !== 'duel'; $('#armorPanel').hidden = m !== 'armor';

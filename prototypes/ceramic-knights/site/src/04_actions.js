@@ -284,8 +284,8 @@ class Parry extends Act {
     } else {
       this.target = parryPose(null, im, n, m, 1);
     }
-    this.target.b.cp = 0.05; this.target.b.crouch = 0.06; this.target.b.weight = 0.4;
-    this.target.b.cy = clamp(-im.x * 0.9, -0.4, 0.4);
+    // the trunk turns to face the blow and steps its weight in under it, so the arms need not reach
+    braceBody(this.target.b, clamp(im.x * 1.3, -0.45, 0.45), im.y);
     const left = Math.max(0.1, th.impactAt - this.sim);
     this.reach = clamp(left * 0.8, 0.12, 0.32);
     this.t = 0; this.start = f.pose.clone(); this.holdUntil = th.impactAt + 0.35;
@@ -318,13 +318,19 @@ const BLOCK_LEVEL = { head: { staminaMul: 1 }, body: { staminaMul: 2 }, thigh: {
 // counters for tests: blows per level, blocks raised per level, guesses, outcomes
 const LEVEL_LOG = { atk: { head: 0, body: 0, thigh: 0 }, blk: { head: 0, body: 0, thigh: 0 }, guess: { right: 0, wrong: 0, read: 0 },
   held: { head: 0, body: 0, thigh: 0 }, parried: { head: 0, body: 0, thigh: 0 }, passed: { head: 0, body: 0, thigh: 0 }, stamina: [] };
+// the trunk behind a parry or a block: turned toward the blade, sunk on both legs, folded over a
+// low blow and upright under a high one
+function braceBody(b, cy, y) {
+  b.cy = cy; b.cp = clamp(0.10 - 0.35 * (y - 1.15), -0.04, 0.24); b.cr = -0.12 * cy;
+  b.crouch = clamp(0.10 - 0.08 * (y - 1.15), 0.08, 0.15); b.weight = 0.56; b.lean = 0.05;
+}
 // the block across one level, on side s (model space)
 function blockLevelPose(level, s) {
   let t;
   if (level === 'head') t = parryPose(null, v3(-0.05 * s, 1.6, 0.4), v3(1, 0.1, 0), v3(0, -1, -0.2).normalize(), s);
   else if (level === 'body') t = parryPose(null, v3(0.1 * s, 1.15, 0.46), v3(0.2 * s, 1, 0).normalize(), v3(-s, 0, -0.2).normalize(), s);
   else { const D = v3(0.3 * s, -0.88, 0.36).normalize(); t = new Pose().setSword(v3(0.06 * s, 0.98, 0.4), D, orth(v3(-s, 0, 0.3), D)).setGrip('normal'); }
-  t.b.cp = 0.05; t.b.crouch = level === 'thigh' ? 0.1 : 0.06; t.b.weight = 0.4; t.b.cy = -0.1 * s;
+  braceBody(t.b, (level === 'head' ? 0.12 : 0.3) * s, level === 'head' ? 1.6 : level === 'body' ? 1.15 : 0.75);
   return t;
 }
 class Block extends Parry {
@@ -343,7 +349,7 @@ class Block extends Parry {
     const f = this.f, s = f.guard.s || 1;
     this.th = null;
     this.target = parryPose(null, v3(-0.1 * s, 1.36, 0.42), v3(1, 0.15, 0), v3(0.2 * s, -1, -0.3).normalize(), s);
-    this.target.b.cp = 0.06; this.target.b.crouch = 0.07; this.target.b.weight = 0.42; this.target.b.cy = -0.1 * s;
+    braceBody(this.target.b, -0.12 * s, 1.36);
     if (this.level) this.target = blockLevelPose(this.level, s);
     this.reach = 0.26; this.t = 0; this.start = f.pose.clone(); this.holdUntil = Infinity;
   }
@@ -385,8 +391,9 @@ class Dodge extends Act { // step straight back out of measure
     this.guardP = guardPose(this.g ? this.g[0] : f.guard.name, this.g ? this.g[1] : f.guard.s);
     // mid-step: hips back and low, chest leaning away, the sword drawn in
     this.back = this.guardP.clone();
-    this.back.b.cp -= 0.14; this.back.b.crouch += 0.035; this.back.b.weight = 0.25;
-    this.back.H.add(v3(0, 0.02, -0.07));
+    const b0 = Object.assign({}, this.back.b), gs = this.g ? this.g[1] : f.guard.s || 1;
+    this.back.b.cp -= 0.24; this.back.b.crouch += 0.06; this.back.b.weight = 0.12; this.back.b.cy -= 0.26 * gs; this.back.b.lean = -0.05;
+    carryPose(this.back, b0);   // the sword goes back because the chest does
   }
   go() {
     const f = this.f; this.going = true; this.start = f.pose.clone();
@@ -429,7 +436,7 @@ class Bind extends Act { // blades crossed: hold, press, feel
     const c = f.bladeContact, into = c ? c.normalW.clone().negate() : this.contactW.clone().sub(f.root).setY(0).normalize();
     if (c) this.into = into.clone(); else if (this.into) into.copy(this.into);
     f.pose.H.addScaledVector(f.dirToModel(into), 0.03 + press);
-    f.pose.b.cp = this.base.b.cp + 0.06; f.pose.b.weight = 0.62;
+    f.pose.b.cp = this.base.b.cp + 0.10; f.pose.b.weight = 0.72; f.pose.b.lean = 0.06; f.pose.b.crouch = 0.12; f.pose.b.cy = this.base.b.cy + Math.sin(t * 3.1 + f.idx * 2) * 0.10;
     const D = f.drive; D.rate = 12; D.tone = 'block'; D.aim = 1;
     this.phase = 'bind';
     if (t > this.max) { this.done = true; f.queue.push(new Dodge(0.5)); }
@@ -442,7 +449,7 @@ class Stagger extends Act {
   init() {
     const f = this.f;
     f.push.addScaledVector(this.dirW, 1.6 * this.p);
-    this.target = this.start.clone(); this.target.H.y -= 0.12 * this.p; this.target.H.z -= 0.05; this.target.b.cp = -0.12 * this.p; this.target.b.crouch = 0.08;
+    this.target = this.start.clone(); this.target.H.y -= 0.12 * this.p; this.target.H.z -= 0.05; this.target.b.cp = -0.20 * this.p; this.target.b.crouch = 0.10; this.target.b.weight = 0.2; this.target.b.cy += 0.2 * this.p * (f.guard.s || 1);
     this.dur = 0.35 + 0.35 * this.p; this.g = guardPose(f.guard.name, f.guard.s);
   }
   update() {

@@ -119,7 +119,10 @@ class Hud {
     el.style.setProperty('--h2', hex(h.trim)); el.innerHTML = `<h2>${h.name} ${fin ? 'wins the yard' : 'goes through'}</h2><p>${g ? `${g} of 13 pieces now run with gold.` : 'Not a crack to mend.'} ${b}</p>${fin ? '' : ''}`;
     el.hidden = false; document.body.classList.add('cine'); if ($('#bracket').classList.contains('open')) this.drawBracket();
   }
-  replayTag(on) { $('#replay').hidden = !on; document.body.classList.toggle('cine', on); }
+  // hold: another card follows at once, so the picture stays letterboxed between them
+  replayTag(on, hold = false) { $('#replay').hidden = !on; document.body.classList.toggle('cine', on || hold); }
+  // time has passed: a new bout comes up out of the dark instead of the knights jumping to their marks
+  dip() { const el = $('#dip'); el.getAnimations().forEach((a) => a.cancel()); el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }); }
   toggleBracket(on = !$('#bracket').classList.contains('open')) { const el = $('#bracket'); if (on) this.drawBracket(); el.classList.toggle('open', on); el.inert = !on; $('#i-bracket').setAttribute('aria-pressed', String(on)); }
   drawBracket() {
     const s = this.app.show; if (!s || !s.bracket) { $('#bracket').innerHTML = '<h2>The draw</h2><p class="note">The tournament runs with one pair on the field.</p>'; return; }
@@ -133,7 +136,7 @@ class Hud {
     app.S.seen = true; if (app.show.on && app.show.bracket) app.show.startBout(); this.syncButtons(); $('#cv').focus();
   }
   orderTaken(k) { const o = VERBS.find((x) => x[0] === k), P = this.app.focus; P && P.say(`${P.fighters[0].name} takes the shout: ${o ? o[1].toLowerCase() : k}.`, 'order', P.fighters[0]); this.syncButtons(); }
-  paceNote() { $('#paceNote').textContent = this.app.S.pace === 'brisk' ? 'Every blow counts double. A round lasts about half a minute.' : 'The design numbers: 300 body, 300 armor, 30 a blow. A round can pass a minute.'; }
+  paceNote() { $('#paceNote').textContent = this.app.S.pace === 'brisk' ? 'Blows bite harder. A round lasts about half a minute.' : 'Lighter blows, so the armor lasts. A round can pass a minute.'; }
   syncButtons() {
     const S = this.app.S, P = this.app.focus, brain = P && P.fighters[0].brain, ord = brain && brain.order, one = (this.app.grid || 1) < 2;
     document.querySelectorAll('[data-k]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));

@@ -93,13 +93,13 @@ function carryPose(pose, bFrom, k = 1) {
 const GUARDS = {
   // HIGH, vom Tag: hilt by the right shoulder, blade up and back over it
   tag: { label: 'Vom Tag', c: [-0.15, 1.24, 0.36], D: [-0.12, 1, -0.6], E: [0.25, 0.1, 1], grip: 'normal',
-    b: { cy: -0.22, cp: 0.04, cr: 0.03, crouch: 0.02, weight: 0.45 }, high: 1 },
+    b: { cy: -0.34, cp: 0.02, cr: 0.04, crouch: 0.04, weight: 0.38 }, high: 1 },
   // MIDDLE, pflug: hilt in front of the belly, point at the opponent's face
   pflug: { label: 'Pflug', c: [-0.07, 0.99, 0.31], D: [0.12, 0.38, 1], E: [0, -1, 0.2], grip: 'normal',
-    b: { cy: -0.12, cp: 0.08, cr: 0.0, crouch: 0.05, weight: 0.5 }, high: 0.5 },
+    b: { cy: -0.18, cp: 0.08, cr: 0.0, crouch: 0.06, weight: 0.48 }, high: 0.5 },
   // LOW, alber: hilt low in front, point down to the ground ahead
   alber: { label: 'Alber', c: [0.0, 0.88, 0.32], D: [0.4, -0.7, 1], E: [0, -0.6, -1], grip: 'normal',
-    b: { cy: -0.05, cp: 0.10, cr: 0.0, crouch: 0.05, weight: 0.45 }, high: 0.1 },
+    b: { cy: 0.04, cp: 0.13, cr: 0.0, crouch: 0.07, weight: 0.52 }, high: 0.1 },
   salute: { label: 'Salute', c: [0.0, 1.20, 0.20], D: [0, 1, 0.06], E: [1, 0, 0], grip: 'normal',
     b: { cy: 0, cp: -0.02, crouch: 0.0, weight: 0.5 }, high: 1 },
   rest: { label: 'At rest', c: [-0.05, 0.88, 0.24], D: [0.02, -1, 0.42], E: [0, 0.3, 1], grip: 'normal',
@@ -126,16 +126,19 @@ function guardPose(name, s, out = new Pose()) {
 // Cuts: a swing plane through the target. Dc is the blade direction at impact
 // (from the swing centre C to the target), m the cut's motion direction. At
 // angle th the blade points D = Dc cos th + m' sin th, the true edge leads
-// (E = n x D), and the crossguard rides H = C + a(th) D: near the shoulder in
-// the wind-up, arms long at impact.
+// (E = n x D). The hands go from gw (loaded by the shoulder, in front of the chest) through
+// the blow to gf, both written for a chest facing square and carried with it: the blade turns
+// about the grip, and the hands never have to reach behind the back, as they once were asked to.
 // ---------------------------------------------------------------------------
+// th0/th1 are the ARMS' share of the swing, in the chest's own frame. They were 112-140 deg back
+// and 58-72 through; the coil of the hips and trunk (CUT_BODY) now carries the rest of the arc.
 // tw/ts were zorn .60/.40, ober .46/.34, scheitel .50/.36, mittel .44/.34, unter .42/.32 (x0.75 wind, x0.88 strike: faster tempo)
 const CUTS = {
-  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -128, th1: 72, C: [-0.11, 1.17, 0.09], a0: 0.12, a1: 0.26, power: 1.15, tw: 0.45, ts: 0.35, oneHand: 1, windK: 1.12, windRamp: 0.45 },
-  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -118, th1: 62, C: [-0.12, 1.20, 0.14], a0: 0.12, a1: 0.24, power: 1.0, tw: 0.35, ts: 0.30, windK: 1.35 },
-  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -140, th1: 58, C: [-0.03, 1.24, 0.04], a0: 0.10, a1: 0.25, power: 1.05, tw: 0.38, ts: 0.32 },
-  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -118, th1: 70, C: [-0.04, 1.14, 0.05], a0: 0.10, a1: 0.22, power: 0.95, tw: 0.33, ts: 0.30 },
-  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -112, th1: 58, C: [-0.04, 1.06, 0.06], a0: 0.12, a1: 0.22, power: 0.9, tw: 0.32, ts: 0.28 },
+  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -78, th1: 42, C: [-0.11, 1.17, 0.09], gw: [-0.17, 1.25, 0.30], gf: [0.12, 0.96, 0.33], power: 1.15, tw: 0.45, ts: 0.35, oneHand: 1, windK: 1.12, windRamp: 0.45 },
+  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -74, th1: 40, C: [-0.12, 1.20, 0.14], gw: [-0.15, 1.27, 0.30], gf: [0.10, 0.95, 0.33], power: 1.0, tw: 0.35, ts: 0.30, windK: 1.35 },
+  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -74, th1: 40, C: [-0.03, 1.24, 0.04], gw: [-0.05, 1.40, 0.28], gf: [0.02, 0.92, 0.36], power: 1.05, tw: 0.38, ts: 0.32 },
+  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -76, th1: 34, C: [-0.04, 1.14, 0.05], gw: [-0.17, 1.10, 0.30], gf: [0.15, 1.08, 0.33], power: 0.95, tw: 0.33, ts: 0.30 },
+  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -74, th1: 36, C: [-0.04, 1.06, 0.06], gw: [-0.13, 0.93, 0.31], gf: [0.10, 1.28, 0.33], power: 0.9, tw: 0.32, ts: 0.28 },
 };
 // windK: wind-up time x (a slower, controlled draw back); windRamp: share of the
 // wind-up over which the drive rate toward the wind-up pose climbs from the guard's
@@ -148,6 +151,9 @@ const ONE_HAND = { p: [0.21, 0.93, 0.17], down: [0.15, -1, 0.35], release: 0.35,
 // to the part of the weapon meant to land
 const HIT_Y = 0.56, MORD_HAND = 0.58, MORD_REACH = 0.58 + 0.03;
 
+// how far the hands may go from the swing's centre or the shoulder (m, authored arms), so that
+// what is missing is made up by the step and the hips: cuts, thrusts, parries (were 0.40, 0.45, 0.40)
+const ARM_OUT = { cut: 0.35, thrust: 0.33, parry: 0.36 };
 function cutPlan(kind, s, target, opts = {}) {
   const c = CUTS[kind];
   const C = reachFit(mirX(c.C, s));
@@ -158,27 +164,29 @@ function cutPlan(kind, s, target, opts = {}) {
   const m = orth(mirX(c.m, s), Dc);
   const n = new T.Vector3().crossVectors(Dc, m).normalize();
   const reach = c.reverse ? MORD_REACH : HIT_Y;
-  const aHit = clamp(dist - reach, 0.14 * ARM_K, 0.40 * ARM_K);
-  return { kind, s, C, Dc, m, n, dist, aHit, th0: (opts.th0 ?? c.th0) * Math.PI / 180, th1: (opts.th1 ?? c.th1) * Math.PI / 180,
-    a0: c.a0 * ARM_K, a1: c.a1 * ARM_K, reverse: !!c.reverse, short: dist - reach - aHit, power: c.power, label: c.label, target: target.clone() };
+  const aHit = clamp(dist - reach, 0.14 * ARM_K, ARM_OUT.cut * ARM_K);
+  const P = { kind, s, C, Dc, m, n, dist, aHit, th0: (opts.th0 ?? c.th0) * Math.PI / 180, th1: (opts.th1 ?? c.th1) * Math.PI / 180,
+    reverse: !!c.reverse, short: dist - reach - aHit, power: c.power, label: c.label, target: target.clone() };
+  // the grip centre at the wind-up, the blow and the follow-through, all in the chest as it is at the blow
+  P.gHit = C.clone().addScaledVector(Dc, aHit + GRIP_CENTER.normal);
+  P.gWind = toImpactChest(P, reachFit(mirX(c.gw, s))); P.gFollow = toImpactChest(P, reachFit(mirX(c.gf, s)));
+  return P;
 }
-// tool direction at angle th, and its distance from C
+// a point written for a knight standing square, moved to the chest frame of the blow
+const SQUARE = { cy: 0, cp: 0.06, cr: 0, py: 0, crouch: 0.05, weight: 0.5, lean: 0, sway: 0 };
+function toImpactChest(P, p) {
+  if (!CHEST_RIG) return p;
+  const A = poseChest(SQUARE, _pcA), B = poseChest(cutBody(P, 0, Object.assign({}, SQUARE)), _pcB);
+  return p.sub(A.p).applyQuaternion(_iq.copy(A.q).invert()).applyQuaternion(B.q).add(B.p);
+}
+// the sword at angle th
 function cutAt(P, th, out) {
   const D = P.Dc.clone().multiplyScalar(Math.cos(th)).addScaledVector(P.m, Math.sin(th));
-  let a;
-  if (th <= 0) { const u = (th - P.th0) / (0 - P.th0); a = lerp(P.a0, P.aHit, smooth(u)); }
-  else { const u = th / P.th1; a = lerp(P.aHit, P.a1, smooth(u)); }
-  const E = new T.Vector3().crossVectors(P.n, D);
-  if (!P.reverse) {
-    out.setSword(P.C.clone().addScaledVector(D, a), D, E);
-  } else {
-    // hands at C + a D hold the blade at sword y = MORD_HAND; the hilt leads
-    const hands = P.C.clone().addScaledVector(D, a);
-    const Ys = D.clone().negate();
-    out.setSword(hands.addScaledVector(D, MORD_HAND), Ys, E);
-  }
-  return out;
+  const E = new T.Vector3().crossVectors(P.n, D), G = _cg.copy(P.gHit);
+  if (th <= 0) G.lerpVectors(P.gWind, P.gHit, smooth(1 - th / P.th0)); else G.lerp(P.gFollow, smooth(th / P.th1));
+  return out.setSword(G.addScaledVector(D, -GRIP_CENTER.normal), D, E);
 }
+const _cg = v3();
 // the strike's angle over normalised time u: slow start, fastest near impact
 function cutTheta(P, u) {
   u = clamp(u, 0, 1);
@@ -190,17 +198,34 @@ function cutTheta(P, u) {
 // body motion through a cut: load, uncoil, follow through. Continuous through
 // the blow (keys: wind-up -> impact -> follow-through); the hips and chest run
 // ahead of the arms in the fighter (KIN.leadHip, leadChest).
+// Each cut has its own: the coil is mostly about the spine for the flat and rising cuts, an arch
+// and a fold for the falling ones, and the legs sink into a falling cut and stand up into a rising one.
 const CUT_BODY = {
-  wind: { cy: -0.38, cp: -0.02, cr: 0.05, crouch: 0.07, weight: 0.35, lean: 0 },
-  hit: { cy: 0.12, cp: 0.20, cr: -0.04, crouch: 0.07, weight: 0.70, lean: 0.05 },
-  follow: { cy: 0.42, cp: 0.26, cr: -0.08, crouch: 0.09, weight: 0.66, lean: 0.05 },
+  zorn: {
+    wind: { cy: -0.72, cp: -0.10, cr: 0.09, crouch: 0.05, weight: 0.18, lean: -0.02 },
+    hit: { cy: 0.16, cp: 0.25, cr: -0.06, crouch: 0.11, weight: 0.76, lean: 0.06 },
+    follow: { cy: 0.62, cp: 0.34, cr: -0.10, crouch: 0.13, weight: 0.78, lean: 0.05 } },
+  ober: {
+    wind: { cy: -0.60, cp: -0.14, cr: 0.07, crouch: 0.04, weight: 0.20, lean: -0.02 },
+    hit: { cy: 0.14, cp: 0.27, cr: -0.05, crouch: 0.11, weight: 0.76, lean: 0.06 },
+    follow: { cy: 0.50, cp: 0.36, cr: -0.08, crouch: 0.13, weight: 0.76, lean: 0.05 } },
+  scheitel: {
+    wind: { cy: -0.34, cp: -0.22, cr: 0.04, crouch: 0.03, weight: 0.18, lean: -0.03 },
+    hit: { cy: 0.06, cp: 0.31, cr: -0.02, crouch: 0.12, weight: 0.78, lean: 0.07 },
+    follow: { cy: 0.24, cp: 0.42, cr: -0.04, crouch: 0.15, weight: 0.78, lean: 0.06 } },
+  mittel: {
+    wind: { cy: -0.82, cp: 0.05, cr: 0.03, crouch: 0.08, weight: 0.18, lean: -0.02 },
+    hit: { cy: 0.18, cp: 0.16, cr: -0.03, crouch: 0.10, weight: 0.74, lean: 0.05 },
+    follow: { cy: 0.76, cp: 0.18, cr: -0.06, crouch: 0.10, weight: 0.74, lean: 0.05 } },
+  unter: {
+    wind: { cy: -0.66, cp: 0.24, cr: -0.06, crouch: 0.15, weight: 0.24, lean: -0.01 },
+    hit: { cy: 0.16, cp: 0.08, cr: 0.03, crouch: 0.06, weight: 0.74, lean: 0.06 },
+    follow: { cy: 0.56, cp: -0.02, cr: 0.06, crouch: 0.03, weight: 0.76, lean: 0.05 } },
 };
 function cutBody(P, ph, out) { // ph: -1 wind-up .. 0 impact .. 1 follow
-  const s = P.s, low = P.kind === 'unter' ? 0.12 : 0;
-  const a = CUT_BODY.hit, b = ph < 0 ? CUT_BODY.wind : CUT_BODY.follow, u = clamp(Math.abs(ph), 0, 1);
+  const s = P.s, K = CUT_BODY[P.kind] || CUT_BODY.ober;
+  const a = K.hit, b = ph < 0 ? K.wind : K.follow, u = clamp(Math.abs(ph), 0, 1);
   for (const k in a) out[k] = lerp(a[k], b[k], u) * (k === 'cy' || k === 'cr' ? s : 1);
-  // an upward cut stays more upright through and after the blow
-  out.cp -= low * (ph < 0 ? 1 - u : 1);
   return out;
 }
 
@@ -209,24 +234,26 @@ function cutBody(P, ph, out) { // ph: -1 wind-up .. 0 impact .. 1 follow
 // ---------------------------------------------------------------------------
 function thrustPlan(kind, s, target) {
   // chamber from the middle guard, drawn back a little before the point drives
-  const chamber = guardPose('pflug', s);
-  chamber.H.add(v3(0, target.y > 1.15 ? 0.06 : 0, -0.07));
+  const chamber = guardPose('pflug', s), g0 = Object.assign({}, chamber.b);
+  // the trunk gathers over the rear leg and takes the sword back with it; the arms stay where they were on the chest
+  Object.assign(chamber.b, { crouch: 0.10, cp: 0.04, cy: -0.52 * s, weight: 0.20, lean: -0.03 });
+  carryPose(chamber, g0);
+  chamber.H.add(v3(0, target.y > 1.15 ? 0.05 : 0, 0));
   const D = target.clone().sub(chamber.H).normalize();
   // the right hand limits reach
   const handY = GRIPS.normal.R.y;
   const shoulder = reachFit(v3(-0.165, 1.238, 0.03));
   const reachY = SW.tip - 0.07;
   const hand = target.clone().addScaledVector(D, -(reachY - handY));
-  const off = hand.clone().sub(shoulder), lim = 0.45 * ARM_K;
+  const off = hand.clone().sub(shoulder), lim = ARM_OUT.thrust * ARM_K;
   let short = 0;
   if (off.length() > lim) { short = off.length() - lim; off.setLength(lim); hand.copy(shoulder).add(off); }
   const Hext = hand.addScaledVector(D, -handY);
   const E = orth(mirX([0, 1, 0], s), D);
   const ext = new Pose().setSword(Hext, D, E).setGrip('normal');
-  chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.3).normalize(), E);
+  chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.1).normalize(), E);
   // the trunk through the thrust: gathered in the chamber, driving forward into the point
-  Object.assign(chamber.b, { crouch: 0.07, cp: 0.08, cy: -0.15 * s });
-  Object.assign(ext.b, { cp: 0.24, weight: 0.72, lean: 0.04, crouch: 0.09, cy: 0.1 * s, cr: chamber.b.cr, nod: chamber.b.nod });
+  Object.assign(ext.b, { cp: 0.27, weight: 0.82, lean: 0.09, crouch: 0.12, cy: 0.36 * s, cr: chamber.b.cr, nod: chamber.b.nod });
   return { kind, s, chamber, ext, short, target: target.clone(), D };
 }
 
@@ -246,7 +273,7 @@ function parryPose(myModel, interceptM, attackN, attackM, s, out = new Pose()) {
   // pull the crossguard inside reach of the chest
   const C = reachFit(v3(0, 1.17, 0.20));   // in front of the chest, not on it
   const off = H.clone().sub(C);
-  if (off.length() > 0.40 * ARM_K) { off.setLength(0.40 * ARM_K); H.copy(C).add(off); }
+  const lim = ARM_OUT.parry * ARM_K; if (off.length() > lim) { off.setLength(lim); H.copy(C).add(off); }
   if (H.y < 0.85) H.y = 0.85;
   out.setSword(H, D, E).setGrip('normal');
   return out;

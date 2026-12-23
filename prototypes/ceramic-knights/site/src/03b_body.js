@@ -20,7 +20,7 @@
 const PHYS = {
   hz: 360, iters: 2,                      // substep rate, joint iterations per substep
   g: 9.81, gComp: 0.85,                   // gravity; the share muscle tone holds up
-  fict: 1, fictMax: 25,                   // inertial force of the moving root (lunges, steps)
+  fict: 0.5, fictMax: 25,                 // inertial force of the moving root (lunges, steps)
   // per stage of the chain: pelvis, thorax, shoulder, elbow, wrist
   Ieff: [2.4, 1.5, 0.45, 0.22, 0.16],     // inertia each muscle group moves (kg m^2)
   tmax: [320, 240, 300, 200, 140],        // peak torque (N m), lumped per muscle group (the wrist's is both hands' couple on the grip)
@@ -36,14 +36,21 @@ const PHYS = {
   offLin: 9000, offAng: 1,                // the off hand's grip: N/m; share of the wrist drive
   maxRate: 28,                            // reference speed cap (rad/s)
   margin: 0.05, blade: 0.022, fist: 0.04, armR: 0.035, armComp: 1 / 1500, // contact detection margin, blade and fist radii (m)
+  gripIn: 0.16,                           // how long the off hand takes to close on the grip (s)
+  swW: 45, swRoll: 25, swV: 22,           // caps on the sword's turn, roll about its length (rad/s) and flight (m/s)
+  oppPush: 0.012, oppDeep: 0.2,           // the most one pass moves the blade off the other's (m); past this depth it is not a contact
   brace: 0.12, braceZ: 2.5,               // the lead foot landing brakes the hips (s, extra damping)
   kick: 0.55,                             // a blow's recoil, as angular velocity on the thorax
+  lead5: [1.3, 1.2, 1.0, 0.95, 0.95],     // outside a blow too, the hips and trunk settle faster than the arms
   lead: [0, 0, 0, 0, 0],                  // the program may run this far ahead of the clock per stage (s): the muscles' lag
   arc: 0.7,                               // share of joint travel (vs pose parameter) the chain profile runs on
   ff: 1, ffMax: 600,                      // acceleration feed-forward (share of Ieff * reference acceleration; cap rad/s^2)
   pelTilt: 0.32,                          // hip tilt limit (rad), pitch and roll, from standing on planted legs
   armCont: 1,                             // forearm and fist contacts with the torso (off: they block the cuts' arm paths; B1's solve clears the drawn arms)
-  hardCap: 1,                             // limitsForRefs never widens a cone past 01 JOINT_LIMITS
+  // 1: limitsForRefs never widens a cone past 01 JOINT_LIMITS. Off: those cones are measured from the
+  // rig's rest pose and these from the guards' mean (q0), so the cap stood in the way of poses well
+  // inside the real range and held the wrists up to 150 deg off the plan. Rig.clampJoints has the last word.
+  hardCap: 0,
   limPad: 0.25,                           // a cone limit stays this far past the reference (rad)
   aim: 0.55, aimW: 0.09,                  // feedback toward the planned blade near impact (weight, s)
 };
@@ -161,8 +168,8 @@ class Joint {
 // falling to zero (eccentric). poseAt(sigma, out) gives the planned pose on the
 // path, pre the pose a stage holds before it fires, post after it has run out.
 const CHAIN = {
-  cut: { D1: [0.42, 0.37, 0.32, 0.27, 0.22], r: [0.3, 0.8, 1.3, 1.6, 2.0], m2: 1.6, D2: [0.15, 0.5] },
-  thrust: { D1: [0.30, 0.26, 0.21, 0.16, 0.12], r: [0.3, 0.6, 1.0, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
+  cut: { D1: [0.44, 0.40, 0.31, 0.26, 0.21], r: [0.9, 1.3, 1.4, 1.6, 2.0], m2: 1.6, D2: [0.18, 0.5] },
+  thrust: { D1: [0.32, 0.29, 0.21, 0.16, 0.12], r: [0.8, 1.2, 1.2, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
 };
 if (typeof window !== 'undefined') window.__chain = CHAIN;
 class ChainProgram {
@@ -224,7 +231,7 @@ class UpperBody {
       fa_l: new RB('lowerarm_l', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
       ua_r: new RB('upperarm_r', 2.4, [0.012, 0.003, 0.012], [0, 0.45 * L.ua, 0]),
       fa_r: new RB('lowerarm_r', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
-      sw: new RB('sword', 2.4, [0.16, 0.004, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
+      sw: new RB('sword', 2.4, [0.16, 0.012, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
     };
     this.list = [B.pel, B.tho, B.ua_l, B.fa_l, B.ua_r, B.fa_r, B.sw];
     this.dyn = this.list.filter((b) => b.im > 0);
@@ -250,6 +257,7 @@ class UpperBody {
     this.ref = {};
     for (const k of REF_KEYS) this.ref[k] = { key: k, stage: REF_STAGE[k], q: new T.Quaternion(), w: v3(), qPrev: new T.Quaternion(), qt: new T.Quaternion(), mode: 'filter', ho: null, wt: v3(), qd: new T.Quaternion(), wl: v3(), a: v3(), aw: v3() };
     this.gain = { w: PHYS.tones.guard.w.slice(), z: PHYS.tones.guard.z.slice() };
+    this.gripT = { l: 9, r: 9 };
     this.bk = {}; this.bv = {}; for (const k of KEY_B) { this.bk[k] = 0; this.bv[k] = 0; }
     this.clav = { l: { sh: 0, pr: 0 }, r: { sh: 0, pr: 0 } }; this.swv = { l: 0, r: 0 };
     this.Jf = newJ(); this.Jp = [newJ(), newJ(), newJ(), newJ(), newJ()]; this.Jx = newJ(); this.Jy = newJ();
@@ -421,7 +429,7 @@ class UpperBody {
       // filter toward the target: critically damped, from wherever the reference is
       r.mode = 'filter'; r.ho = null;
       r.qt.copy(src === 'pre' ? Jpre[k] : src === 'post' ? Jpost[k] : Jf[k]);
-      const Wk = src === 'pre' ? (pr.preRate || W) : W;
+      const Wk = (src === 'pre' ? (pr.preRate || W) : W) * PHYS.lead5[j];   // the body moves first, the arms follow it
       for (let i = 0; i < n; i++) {
         qLog(_pq.copy(r.qt).multiply(_pqi.copy(r.q).conjugate()), e);
         r.w.addScaledVector(e, h * Wk * Wk).addScaledVector(r.w, -2 * Wk * h);
@@ -534,9 +542,12 @@ class UpperBody {
       wr.rb.set(0, slot.y, -WRIST_BACK).sub(B.sw.com);
       wr.cq.copy(slot.rev ? Q_REVERSE : Q_NORMAL);
       const w = po.handW[s], free = !po.slots[s] || (po.free[s] && w < 0.5);
+      if (wr.on && free || !wr.on && !free) this.gripT[s] = this.reset ? 9 : 0;   // letting go, or taking hold again
       wr.on = !free;
-      wr.comp = s === this.master ? 0 : 1 / (PHYS.offLin * Math.max(0.05, w));
-      wr.drive = s === this.master ? 1 : PHYS.offAng;
+      // a hand that takes hold closes on the grip over a moment instead of being snatched to it
+      const g = smooth(clamp(this.gripT[s] / PHYS.gripIn, 0, 1)); this.gripT[s] += this.swDt || 1 / 90;
+      wr.comp = s === this.master ? 0 : 1 / (PHYS.offLin * Math.max(0.004, w * g * g));
+      wr.drive = s === this.master ? 1 : PHYS.offAng * Math.max(0.05, g);
     }
   }
   // ---- contacts: found once a frame, kept as planes through the substeps -------------
@@ -597,8 +608,9 @@ class UpperBody {
     let d = nn.length();
     if (d < 1e-6) { nn.copy(this.oppN); d = 0; } else nn.divideScalar(d);
     if (nn.dot(this.oppN) < -0.2) { nn.copy(this.oppN); d = -d; }   // passed through: push back the way it came
-    const C = d - 2 * PHYS.blade;
-    if (C >= 0) return;
+    let C = d - 2 * PHYS.blade;
+    if (C >= 0 || d < -PHYS.oppDeep) return;   // far through: not a contact any more, do not fling it back
+    C = Math.max(C, -2 * PHYS.oppPush);
     const r = this._or || (this._or = v3()); r.subVectors(pm, sw.x);
     const w = wPos(sw, r, nn);
     pushPos(sw, r, nn, -C * 0.5 / w);
@@ -646,7 +658,7 @@ class UpperBody {
         const dq = _pq.copy(b.q).multiply(_pqi.copy(b.pq).conjugate());
         b.w.set(dq.x, dq.y, dq.z).multiplyScalar((dq.w >= 0 ? 2 : -2) * hi);
       }
-      B.pel.v.set(0, 0, 0);
+      B.pel.v.set(0, 0, 0); this.capSword();
       for (const j of this.drives) this.dampDrive(j, h);
       for (let c = 0; c < this.nC; c++) this.contactVel(this.contacts[c]);
     }
@@ -794,8 +806,14 @@ class UpperBody {
   }
   // ---- impulses from outside -------------------------------------------------------------
   impulse(pM, JM) { // a blade impulse (model space, N s) on the sword, through it the arms
-    const sw = this.B.sw, r = _pt2.subVectors(pM, sw.x);
+    // the point is taken on the blade's axis and the spin about that axis is left out: the
+    // sword has next to no inertia there, and a hit a centimetre off centre spun it at 1000 rad/s
+    const sw = this.B.sw, r = _pt2.subVectors(pM, sw.x), ax = this._iax || (this._iax = v3());
+    ax.copy(AY).applyQuaternion(sw.q); r.copy(ax).multiplyScalar(_pt.subVectors(pM, sw.x).dot(ax));
+    const w0 = this._iw || (this._iw = v3()); w0.copy(sw.w);
     pushVel(sw, r, JM);
+    w0.subVectors(sw.w, w0); sw.w.addScaledVector(ax, -w0.dot(ax));
+    this.capSword();
     this.lastImpulse = this.f.time;
   }
   // B2's positional correction (model space): move point pM of the blade by dM
@@ -803,6 +821,13 @@ class UpperBody {
   // effective mass (M at the grip, I about it). The forearms go with the
   // sword, the upper arms half way; the joints take up the rest next step.
   // No velocity changes: x and its substep start move together.
+  // the sword never turns or flies faster than a hard blow drives it (PHYS.swW, swV)
+  capSword() {
+    const sw = this.B.sw, ax = this._cax || (this._cax = v3()); ax.copy(AY).applyQuaternion(sw.q);
+    const roll = sw.w.dot(ax), rc = clamp(roll, -PHYS.swRoll, PHYS.swRoll); if (rc !== roll) sw.w.addScaledVector(ax, rc - roll);
+    const w = sw.w.length(); if (w > PHYS.swW) sw.w.multiplyScalar(PHYS.swW / w);
+    const v = sw.v.length(); if (v > PHYS.swV) sw.v.multiplyScalar(PHYS.swV / v);
+  }
   shift(pM, dM, M, I, gripM) {
     const L = dM.length(); if (L < 1e-6) return;
     const n = _pt.copy(dM).divideScalar(L), r = _pt2.subVectors(pM, gripM);

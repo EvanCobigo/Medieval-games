@@ -36,10 +36,10 @@ class Show {
     P.cast(a, b, this.scars[a], this.scars[b]); P.start(); P.state = 'intro';
     for (const f of P.fighters) f.begin(new Salute());
     this.phase = 'intro'; this.t = 0; this.heat = Math.max(this.heat, 0.45);
-    const app = this.app; app.world.setSides(a, b); app.hud && app.hud.versus(this, P); app.director && app.director.intro();
+    const app = this.app; app.world.setSides(a, b); app.hud && (app.hud.dip(), app.hud.versus(this, P)); app.director && app.director.intro();
     app.sound && app.sound.horn();
   }
-  begin() { const P = this.P; if (this.phase !== 'intro') return; for (const f of P.fighters) if (f.action && f.action.name === 'salute') { f.action = null; f.setGuard('pflug', 1); } P.state = 'fight'; P.t = 0; this.phase = 'fight'; this.t = 0; this.app.hud.versus(null); this.app.director && this.app.director.newPair(); this.app.sound && this.app.sound.bell(); }
+  begin() { const P = this.P; if (this.phase !== 'intro') return; for (const f of P.fighters) if (f.action && f.action.name === 'salute') f.begin(new GuardShift('pflug', 1, 0.6)); P.state = 'fight'; P.t = 0; this.phase = 'fight'; this.t = 0; this.app.hud.versus(null); this.app.director && this.app.director.newPair(true); this.app.sound && this.app.sound.bell(); }
   back(i) { if (this.phase !== 'intro') return; this.backed = this.backed === i ? null : i; this.app.hud.versus(this, this.P); }
   next() {
     if (this.stage === 2) return this.newTournament();
@@ -81,18 +81,19 @@ class Show {
       const B = f._recB || (f._recB = Object.values(f.rig.bones)), a = new Float32Array(B.length * 7), n = Object.keys(f.pieces); let k = 0;
       for (const b of B) { const q = b.quaternion, p = b.position; a[k++] = q.x; a[k++] = q.y; a[k++] = q.z; a[k++] = q.w; a[k++] = p.x; a[k++] = p.y; a[k++] = p.z; }
       const c = P.capes && P.capes[f.idx], cp = c && new Float32Array(c.geo.attributes.position.array);
-      return { a, x: f.root.x, z: f.root.z, yaw: f.yaw, vis: n.map((m) => f.armor[m].broken ? 0 : 1), crack: n.map((m) => f.pieces[m].glaze.userData.u.uCrack.value), cp, tip: f.swordW.tip.toArray(), base: f.swordW.base.toArray(), dir: f.swordW.dir.toArray(), swing: !!(f.action && (f.action.phase === 'strike' || f.action.phase === 'extend')) };
+      return { a, x: f.root.x, z: f.root.z, yaw: f.yaw, vis: n.map((m) => f.armor[m].broken ? 0 : 1), crack: n.map((m) => f.pieces[m].glaze.userData.u.uCrack.value), flash: n.map((m) => f.pieces[m].glaze.userData.u.uFlash.value), heat: n.map((m) => f.pieces[m].glaze.userData.u.uHeat.value), cp, tip: f.swordW.tip.toArray(), base: f.swordW.base.toArray(), dir: f.swordW.dir.toArray(), swing: !!(f.action && (f.action.phase === 'strike' || f.action.phase === 'extend')) };
     }) };
     this.buf.push(fr); const old = fr.t - SHOW.replay.keep - 2; while (this.buf.length && this.buf[0].t < old) this.buf.shift(); while (this.ev.length && this.ev[0].t < old) this.ev.shift();
   }
   startReplay() {
-    const P = this.P, blow = P.lastBlow ? P.lastBlow.t : P.simT, t1 = Math.min(P.simT, blow + SHOW.replay.tail), t0 = blow - SHOW.replay.keep;
+    const P = this.P, blow = P.lastBlow ? P.lastBlow.t : P.simT, t1 = Math.min(P.simT, blow + SHOW.replay.tail), t0 = Math.max(blow - SHOW.replay.keep, P.roundAt || 0);   // never back past the bell into the mending
     const fr = this.buf.filter((x) => x.t >= t0 && x.t <= t1); if (fr.length < 8) return false;
     this.rep = { fr, i: 0, t: fr[0].t, t1: fr[fr.length - 1].t, ev: this.ev.filter((e) => e.t > fr[0].t && e.t <= t1), e: 0, blow, end: this.buf[this.buf.length - 1], plumes: [] };
     P.fx.replayBegin(fr[0].t); P.replaying = true;
     // a crest that fell inside the window goes back on its helm until it falls again
     P.fighters.forEach((f, k) => { const p = f.pieces.helmet; if (p && p.plume && p.plumeHome && p.plume.parent !== p.plumeHome.parent && fr[0].f[k].vis[Object.keys(f.pieces).indexOf('helmet')]) { const g = p.plume; this.rep.plumes.push({ g, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone(), par: g.parent }); P.fx.homePlume(p); g.visible = true; } });
     if (this.app.sound) this.app.sound.slow = 0.55; this.app.director.replay(this.D, this.W); this.app.hud.replayTag(true);
+    P.fighters.forEach((f, k) => this.pose(f, k, fr[0], fr[0], 0));   // on the same frame as the camera's cut
     return true;
   }
   pose(f, k, A, B, u) {
@@ -100,7 +101,7 @@ class Show {
     for (const bn of bones) { bn.quaternion.set(a.a[i], a.a[i + 1], a.a[i + 2], a.a[i + 3]); q.set(b.a[i], b.a[i + 1], b.a[i + 2], b.a[i + 3]); bn.quaternion.slerp(q, u); bn.position.set(lerp(a.a[i + 4], b.a[i + 4], u), lerp(a.a[i + 5], b.a[i + 5], u), lerp(a.a[i + 6], b.a[i + 6], u)); i += 7; }
     f.group.position.set(lerp(a.x, b.x, u), 0, lerp(a.z, b.z, u)); f.group.rotation.set(0, a.yaw + angWrap(b.yaw - a.yaw) * u, 0); f.group.updateMatrixWorld(true);
     const W = f.swordW, mix3 = (v, x, y) => v.set(lerp(x[0], y[0], u), lerp(x[1], y[1], u), lerp(x[2], y[2], u)); W.prevTip.copy(W.tip); mix3(W.tip, a.tip, b.tip); mix3(W.base, a.base, b.base); mix3(W.dir, a.dir, b.dir).normalize(); f.repSwing = a.swing;
-    Object.keys(f.pieces).forEach((n, j) => { const p = f.pieces[n]; p.meshes.forEach((m) => (m.visible = !!a.vis[j])); p.charges.forEach((c) => { if (c !== p.plume) c.visible = !!a.vis[j]; }); p.glaze.userData.u.uCrack.value = a.crack[j]; if (n === 'helmet' && f.hood) f.hood.visible = !a.vis[j]; });
+    Object.keys(f.pieces).forEach((n, j) => { const p = f.pieces[n]; p.meshes.forEach((m) => (m.visible = !!a.vis[j])); p.charges.forEach((c) => { if (c !== p.plume) c.visible = !!a.vis[j]; }); const U = p.glaze.userData.u; U.uCrack.value = a.crack[j]; U.uFlash.value = a.flash[j]; U.uHeat.value = a.heat[j]; if (n === 'helmet' && f.hood) f.hood.visible = !a.vis[j]; });
     const c = this.P.capes && this.P.capes[k]; if (c && a.cp && b.cp) { const P = c.geo.attributes.position; for (let j = 0; j < a.cp.length; j++) P.array[j] = lerp(a.cp[j], b.cp[j], u); P.needsUpdate = true; c.geo.computeVertexNormals(); }
   }
   stepReplay(rdt) {
@@ -114,9 +115,9 @@ class Show {
   }
   endReplay() {
     const r = this.rep; if (!r) return; this.rep = null; const P = this.P;
-    P.fx.replayEnd(); P.replaying = false; P.fighters.forEach((f, k) => this.pose(f, k, r.end, r.end, 0));
+    P.fx.replayEnd(); P.replaying = false; P.shake = 0; P.fighters.forEach((f, k) => this.pose(f, k, r.end, r.end, 0));
     for (const x of r.plumes) { x.par.add(x.g); x.g.position.copy(x.p); x.g.quaternion.copy(x.q); x.g.scale.copy(x.s); x.g.visible = true; }
-    if (this.app.sound) this.app.sound.slow = 1; this.app.hud.replayTag(false);
+    if (this.app.sound) this.app.sound.slow = 1; this.app.hud.replayTag(false, this.phase === 'decided');
   }
   // --- a frame of real time; returns the rate the sim should run at (0: held) ----------------------------
   update(rdt) {
@@ -126,13 +127,13 @@ class Show {
     this.shown = damp(this.shown || 0, app.S.mode === 'duel' ? this.heat : 0.1, 5, rdt); app.world.hype = this.shown;
     if (this.slowLeft > 0) this.slowLeft -= rdt;
     this.scale = damp(this.scale, this.slowLeft > 0 ? this.slowRate : 1, this.slowLeft > 0 ? 22 : 5, rdt);
-    if (this.on && this.phase === 'idle') this.newTournament();
+    if (this.on && this.phase === 'idle') this.resume();
     if (!this.on) return this.scale;
     if (app.hud && app.hud.titleUp) return this.scale;    // the bracket waits behind the title
     this.t += rdt;
     if (this.phase === 'intro' && this.t > SHOW.intro) this.begin();
     if (this.phase === 'decided') {
-      if (this.rep) { this.stepReplay(rdt); if (!this.rep) this.t = SHOW.replay.after + 0.01; return 0; }
+      if (this.rep) { this.stepReplay(rdt); if (this.rep) return 0; this.t = SHOW.replay.after + 0.01; }   // straight on to the winner: one cut, not two
       if (!this.replayed && this.t > SHOW.replay.after) { this.replayed = true; if (app.S.replays && this.startReplay()) return 0; }
       if (this.replayed && this.t > SHOW.replay.after) {
         const fin = this.stage === 2; this.phase = fin ? 'crown' : 'result'; this.t = 0; this.warm(1); this.whole = false; P.fx.recall(SHOW.whole * 0.9, this.W);
@@ -152,9 +153,17 @@ class Show {
     if (this.rep) { this.endReplay(); this.t = SHOW.replay.after + 0.01; return; }
     if (this.phase === 'result' || this.phase === 'crown') { this.app.hud.result(null); this.next(); }
   }
+  // stepping out to the armour, the battle or four pairs, and back: the draw, the wins and the gold are kept
+  leave() { if (this.rep) { this.endReplay(); this.t = SHOW.replay.after + 0.01; } this.scale = 1; this.slowLeft = 0; this.app.hud && (this.app.hud.versus(null), this.app.hud.result(null)); }
+  rejoin() { if (!this.on || this.app.hud.titleUp) return; if (this.phase === 'intro') this.app.hud.versus(this, this.P); if (this.phase === 'result' || this.phase === 'crown') this.app.hud.result(this, this.W, this.D); }
+  resume() {
+    if (!this.bracket || this.champion) return this.newTournament();
+    if (this.won[this.stage][this.slot]) return this.next();
+    this.startBout();
+  }
   // leaving the tournament for the endless fight, or coming back to it
   setFormat(f) {
-    this.endReplay(); this.app.S.format = f; this.phase = 'idle'; this.app.hud.versus(null); this.app.hud.result(null); this.scale = 1;
+    this.leave(); this.app.S.format = f; this.phase = 'idle';
     if (f !== 'tourney') this.freeCast(true);
   }
   // who stands on which square outside the tournament: the whole roster on four, the two houses on one

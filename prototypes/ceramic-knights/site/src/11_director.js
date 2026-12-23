@@ -23,19 +23,24 @@ class Director {
   }
   get pair() { return this.app.focus; }
   // a new pair in focus (or a restart): open on a wide shot from a fresh side
-  newPair() { this.side = rnd() < 0.5 ? 1 : -1; this.ovDir = null; this.setShot(this.app.S.cam === 'director' ? 'establish' : 'wide', 4.5); }
+  // same: the pair was already on screen (their introduction), so the camera stays on its side of them
+  newPair(same = false) { if (!same) this.side = rnd() < 0.5 ? 1 : -1; this.ovDir = null; this.setShot(this.app.S.cam === 'director' ? 'establish' : 'wide', 4.5); }
   onDown() {}
   // the show's own shots; they play in the Director view and leave the other cameras alone
   get showing() { return this.app.S.cam === 'director' && !this.hold; }
   intro() { if (!this.showing) return; this.side = rnd() < 0.5 ? 1 : -1; this.setShot('portrait', 2.3, { who: 0, then: () => this.setShot('portrait', 2.3, { who: 1, then: () => this.setShot('wide', 4) }) }); }
   finish(D, W) { if (this.showing) this.setShot('finish', 2.6, { f: D, g: W, then: () => this.setShot('low', 5) }); }
-  replay(D, W) { if (!this.showing) return; this.side = -this.side; this.setShot('replay', 60, { f: D, g: W }); }
+  replay(D, W) { if (!this.showing) return; this.setShot('replay', 60, { f: D, g: W }); }
   victory(W) { if (this.showing) this.setShot('victory', 60, { f: W }); }
   at(f) { return f.root.clone().add(this.pair.origin).setY(0); }
-  setShot(kind, dur, opt = {}) { if (this.pair) this.pickSide(); this.shot = { kind, dur, t: 0, a0: rr(-0.5, 0.5), ...opt }; this.snap = true; return this.shot; }
+  setShot(kind, dur, opt = {}) {
+    // cut off half-way over the line: carry on from whichever side the camera had reached
+    if (this.shot && this.shot.kind === 'cross' && this.side === this.shot.from && this.pair) { const { m, n } = this.frameBasis(); if (n.dot(this.pos.clone().sub(m)) < 0) this.side = -this.side; }
+    this.shot = { kind, dur, t: 0, a0: rr(-0.5, 0.5), ...opt }; this.snap = opt.cut !== false; return this.shot; }
   nextShot() {
     if (this.shot && this.shot.then) { const n = this.shot.then; this.shot.then = null; return n(); }
     const last = this.shot && this.shot.kind;
+    if (last !== 'cross' && this.pair && this.wrongSide()) return this.setShot('cross', 3.2, { from: this.side, cut: false });
     const k = weighted([{ v: 'wide', w: last === 'wide' ? 0.6 : 3 }, { v: 'low', w: last === 'low' ? 0 : 1.6 }, { v: 'over', w: last === 'over' ? 0.5 : 2.2 }, { v: 'high', w: last === 'high' ? 0 : 0.6 }, { v: 'three', w: last === 'three' ? 0 : 1.6 }]);
     const who = rnd() < 0.5 ? 0 : 1;
     this.setShot(k, rr(4.5, 8), { who });
@@ -99,7 +104,11 @@ class Director {
         const X = this.at(S.f), Y = this.at(S.g), back = X.clone().sub(Y).normalize(), e = easeOut(clamp(t, 0, 1)), a = lerp(0.95, 0.35, e);
         out.p.copy(X).lerp(Y, 0.35).addScaledVector(n, 2.9 * Math.sin(a) + 0.7).addScaledVector(back, 2.7 * Math.cos(a)).setY(lerp(0.85, 1.05, e)); out.t.copy(X).lerp(Y, 0.4).setY(1.12); out.fov = 34; break;
       }
-      case 'replay': { // the far side, close, tracking slowly along the blow
+      case 'cross': { // over the line in one move, up and round behind a knight, never by a cut
+        const a = Math.PI * easeIO(clamp(t / 0.85, 0, 1)), R = 3.6 + d * 0.9, u = Math.sin(a);
+        out.p.copy(m).addScaledVector(n, S.from * this.side * Math.cos(a) * R).addScaledVector(ax, S.a0 < 0 ? -u * R : u * R).setY(2.25 + 0.9 * u); out.t.copy(m).setY(1.0); out.fov = 32; break;
+      }
+      case 'replay': { // the same side as the fight, closer, tracking slowly along the blow
         const X = this.at(S.f), Y = this.at(S.g), a = clamp(S.t / 11, 0, 1);
         out.p.copy(m).addScaledVector(n, 2.75).addScaledVector(ax, lerp(-1.3, 1.3, a)).setY(lerp(1.75, 0.95, a)); out.t.copy(X).lerp(Y, 0.45).setY(1.18); out.fov = 32; break;
       }
@@ -119,10 +128,10 @@ class Director {
     if (out.p.y < 2.2) { out.p.x = clamp(out.p.x, -lim, lim); out.p.z = clamp(out.p.z, -lim, lim); }
     return out;
   }
-  // face the camera toward the middle of the field when the fight is near the fence
-  pickSide() {
+  // near the fence the camera wants the middle of the field behind the knights' far side
+  wrongSide() {
     const { m, n } = this.frameBasis(), { h } = this.fieldHalf();
-    if (Math.max(Math.abs(m.x), Math.abs(m.z)) > h - 1.8 && n.dot(m) > 0) this.side = -this.side;
+    return Math.max(Math.abs(m.x), Math.abs(m.z)) > h - 1.8 && n.dot(m) > 0.5;
   }
   update(rdt) {
     const app = this.app, cam = app.cam, ctl = app.ctl, P = this.pair;
@@ -143,7 +152,7 @@ class Director {
     if (mode === 'director' && (S.kind === 'close' || S.kind === 'overhead')) this.nextShot();
     const S2 = this.shot;
     S2.t += rdt;
-    if (S2.t > S2.dur && mode === 'director') this.nextShot();
+    if (S2.t > S2.dur && mode === 'director') { if (S2.kind === 'cross') { this.side = -S2.from; this.setShot('wide', 5, { cut: false }); } else this.nextShot(); }
     if (mode === 'director' && ['victory', 'replay'].includes(this.shot.kind) && this.app.show && !this.app.show.rep && !['result', 'crown'].includes(this.app.show.phase)) this.setShot(this.app.show.phase === 'decided' ? 'low' : 'wide', 4);
     const Sh = this.shot;
     const want = this.compose();

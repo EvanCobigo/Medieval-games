@@ -76,6 +76,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .vx{align-self:end;padding-bottom:14px;font:600 26px/1 var(--gothic);color:var(--mute)}
 #result{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:110px 20px calc(7vh + 26px);display:grid;justify-items:center;text-align:center;background:linear-gradient(to top,rgba(18,11,16,.93),rgba(18,11,16,0));animation:up .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 #result h2{font-size:clamp(38px,6.4vw,86px);line-height:.95;margin-top:10px}#result p{font-size:18px;color:#f1e3cf;margin-top:8px}
+#dip{position:absolute;inset:0;z-index:1;background:#0c090c;opacity:0;pointer-events:none}
 #replay{position:absolute;left:var(--edge);bottom:calc(7vh + 16px);z-index:4;font:600 34px/1 var(--gothic);text-shadow:0 2px 10px #120b10}
 #bracket{position:absolute;left:var(--edge);bottom:80px;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;max-width:min(620px,calc(100% - 32px));max-height:calc(100% - 180px);overflow:auto;visibility:hidden;opacity:0;transform:translateY(12px);transition:.22s}
 #bracket.open{visibility:visible;opacity:1;transform:none}#bracket h2{font-size:30px;margin-bottom:12px}
@@ -126,7 +127,7 @@ details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer
     <div id="ticker" aria-live="polite"></div>
     <div id="versus" role="group" aria-label="The next bout" hidden></div>
     <div id="result" role="status" hidden></div>
-    <div id="replay" hidden>Replay</div>
+    <div id="dip" aria-hidden="true"></div><div id="replay" hidden>Replay</div>
     <div id="bracket" role="region" aria-label="Tournament draw"></div>
     <div id="tools">
       <button id="i-bracket" aria-pressed="false">The draw</button>
@@ -361,8 +362,8 @@ const BODY = ['pelvis', 'spine_01', 'spine_02', 'neck', 'head', 'clavicle_l', 'u
 const AUTH_PELVIS_Y = 0.8686;
 // ground friction (03_fighter): reach = share of leg length the hips may use from a planted foot (the IK limit),
 // stepAt = stretch (of that reach) at which the foot gives way to a quick step of `dur` s
-// output smoother (Rig.smoothArms): spring rate (1/s) before and after the contact pass, snap = a jump (rad) taken at once
-const OUT_SMOOTH = { pre: 0, post: 32, snap: 1.6, maxLag: 0.5 };   // maxLag (rad): the most the smoothed bone may trail the solved one   // pre/post: spring rate before/after the contact pass (0 = off)
+// output smoother (Rig.smoothArms): spring rate (1/s) before and after the contact pass, rate/handRate = the fastest (rad/s) an arm bone or a hand may turn on its parent, redo = the most (rad) a same-frame re-solve may
+const OUT_SMOOTH = { pre: 0, post: 32, maxLag: 0.5, rate: 26, handRate: 36, redo: 0.3 };   // maxLag (rad): the most the smoothed bone may trail the solved one   // pre/post: spring rate before/after the contact pass (0 = off)
 // minDrop: the 0.3 m floor build() keeps under the hips.
 // kneeBend (deg, 0 = straight): the knee bend the hips are set for while standing in guard;
 //   kneeMin: no planted knee straighter than this, ever; kneeMax: the deepest a standing guard
@@ -456,7 +457,7 @@ const BLADE_TUNE = { on: 1, armArm: 1, margin: 0.012, rise: 80, fall: 60, iters:
 //    overshoot after the blow); past maxLag (rad) the wrists stiffen steeply
 //    (lagStiff), with a hard stop at 1.5 maxLag; ff: how far the blade
 //    catches up with the hands as a blow lands. pivot: BLADE_TUNE.pivot.
-const KIN = { on: 1, hip: 0.35, leadHip: 0.09, leadChest: 0.05, leadMax: 0.22, vK: 22, vMax: 8, carry: 1, slow: 4, aim: 0.6, aimThrust: 1,
+const KIN = { on: 1, hip: 0.48, leadHip: 0.09, leadChest: 0.05, leadMax: 0.22, vK: 22, vMax: 8, carry: 1, slow: 4, aim: 0.6, aimThrust: 1,
   cutCarry: 1, cutFollow: 1, chestLerp: 1, lag: 1, w: 45, z: 0.42, maxLag: 0.3, lagStiff: 8, ff: 1, maxCarry: 0.1, carryW: 16, aimK: 18 };
 const KIN_KEYS = ['cy', 'cp', 'cr', 'py', 'crouch', 'lean', 'sway', 'weight'];
 if (typeof window !== 'undefined') window.__coll = { OUT_SMOOTH, FOOT_GRIP, SELF, BLADE_TUNE, KIN, ARM_CLEAR, BODY_FIT, ARM_SAMPLES, HARD };
@@ -1372,16 +1373,15 @@ class Rig {
     for (const n of ARM) {
       const par = this.mQ[this.parent[n]];
       tq.copy(pi.copy(par).invert()).multiply(this.mQ[n]);            // the solved local rotation
-      let st = S[n];
+      let st = this.smFresh ? null : S[n];                             // placed anew (Fighter.build): start from the solve
       if (!st) st = S[n] = { q: tq.clone(), w: v3(), t: tq.clone() };
       if (dt > 0) {
-        // a teleport (reset, knockdown) is a jump of the solved pose itself, not
-        // a large lag: snapping on lag threw a fast-moving arm ~90 deg in one frame
-        const jump = 2 * Math.acos(clamp(Math.abs(tq.dot(st.t)), 0, 1)); st.t.copy(tq);
+        // no jump is ever taken at once, however big: a solve that flips an elbow or a hand
+        // over is followed at a bounded rate. Only a fresh placing starts from the solve.
+        st.t.copy(tq); const q0 = (this._smQ || (this._smQ = new T.Quaternion())).copy(st.q);
         dq.copy(tq).multiply(pi.copy(st.q).invert()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w);
         const sa = Math.sqrt(Math.max(0, 1 - dq.w * dq.w)), an = 2 * Math.atan2(sa, dq.w);
-        if (jump > OUT_SMOOTH.snap) { st.q.copy(tq); st.w.set(0, 0, 0); }
-        else {
+        {
           if (sa > 1e-8) e.set(dq.x, dq.y, dq.z).multiplyScalar(an / sa); else e.set(0, 0, 0);
           const h = dt / 2;
           for (let i = 0; i < 2; i++) {
@@ -1392,12 +1392,18 @@ class Rig {
           // the lag is bounded: past maxLag the bone is carried along with the solve
           const lag = 2 * Math.acos(clamp(Math.abs(tq.dot(st.q)), 0, 1));
           if (lag > OUT_SMOOTH.maxLag) st.q.slerp(tq, 1 - OUT_SMOOTH.maxLag / lag);
+          const turn = 2 * Math.acos(clamp(Math.abs(q0.dot(st.q)), 0, 1)), cap = (n.startsWith('hand') ? OUT_SMOOTH.handRate : OUT_SMOOTH.rate) * dt;
+          if (turn > cap) { st.q.copy(q0.slerp(st.q, cap / turn)); const wl = st.w.length(); if (wl > cap / dt) st.w.multiplyScalar(cap / dt / wl); }
         }
       }
       // dt = 0 (a re-solve in the same frame, e.g. B2's blade push-out): the held
       // state keeps its lag, but carries the re-solve's change since this frame's solve
       if (dt > 0) tq.copy(par).multiply(st.q);
-      else { dq.copy(tq).multiply(pi.copy(st.t).invert()).multiply(st.q); tq.copy(par).multiply(dq); }
+      else {
+        dq.copy(tq).multiply(pi.copy(st.t).invert()); const a = 2 * Math.acos(clamp(Math.abs(dq.w), 0, 1));
+        if (a > OUT_SMOOTH.redo) dq.copy(pi.identity().slerp(dq, OUT_SMOOTH.redo / a));
+        dq.multiply(st.q); tq.copy(par).multiply(dq);
+      }
       if (n.startsWith('upperarm')) this.mQ[n].copy(tq); else this.place(n, tq);
     }
   }
@@ -1746,13 +1752,13 @@ function carryPose(pose, bFrom, k = 1) {
 const GUARDS = {
   // HIGH, vom Tag: hilt by the right shoulder, blade up and back over it
   tag: { label: 'Vom Tag', c: [-0.15, 1.24, 0.36], D: [-0.12, 1, -0.6], E: [0.25, 0.1, 1], grip: 'normal',
-    b: { cy: -0.22, cp: 0.04, cr: 0.03, crouch: 0.02, weight: 0.45 }, high: 1 },
+    b: { cy: -0.34, cp: 0.02, cr: 0.04, crouch: 0.04, weight: 0.38 }, high: 1 },
   // MIDDLE, pflug: hilt in front of the belly, point at the opponent's face
   pflug: { label: 'Pflug', c: [-0.07, 0.99, 0.31], D: [0.12, 0.38, 1], E: [0, -1, 0.2], grip: 'normal',
-    b: { cy: -0.12, cp: 0.08, cr: 0.0, crouch: 0.05, weight: 0.5 }, high: 0.5 },
+    b: { cy: -0.18, cp: 0.08, cr: 0.0, crouch: 0.06, weight: 0.48 }, high: 0.5 },
   // LOW, alber: hilt low in front, point down to the ground ahead
   alber: { label: 'Alber', c: [0.0, 0.88, 0.32], D: [0.4, -0.7, 1], E: [0, -0.6, -1], grip: 'normal',
-    b: { cy: -0.05, cp: 0.10, cr: 0.0, crouch: 0.05, weight: 0.45 }, high: 0.1 },
+    b: { cy: 0.04, cp: 0.13, cr: 0.0, crouch: 0.07, weight: 0.52 }, high: 0.1 },
   salute: { label: 'Salute', c: [0.0, 1.20, 0.20], D: [0, 1, 0.06], E: [1, 0, 0], grip: 'normal',
     b: { cy: 0, cp: -0.02, crouch: 0.0, weight: 0.5 }, high: 1 },
   rest: { label: 'At rest', c: [-0.05, 0.88, 0.24], D: [0.02, -1, 0.42], E: [0, 0.3, 1], grip: 'normal',
@@ -1779,16 +1785,19 @@ function guardPose(name, s, out = new Pose()) {
 // Cuts: a swing plane through the target. Dc is the blade direction at impact
 // (from the swing centre C to the target), m the cut's motion direction. At
 // angle th the blade points D = Dc cos th + m' sin th, the true edge leads
-// (E = n x D), and the crossguard rides H = C + a(th) D: near the shoulder in
-// the wind-up, arms long at impact.
+// (E = n x D). The hands go from gw (loaded by the shoulder, in front of the chest) through
+// the blow to gf, both written for a chest facing square and carried with it: the blade turns
+// about the grip, and the hands never have to reach behind the back, as they once were asked to.
 // ---------------------------------------------------------------------------
+// th0/th1 are the ARMS' share of the swing, in the chest's own frame. They were 112-140 deg back
+// and 58-72 through; the coil of the hips and trunk (CUT_BODY) now carries the rest of the arc.
 // tw/ts were zorn .60/.40, ober .46/.34, scheitel .50/.36, mittel .44/.34, unter .42/.32 (x0.75 wind, x0.88 strike: faster tempo)
 const CUTS = {
-  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -128, th1: 72, C: [-0.11, 1.17, 0.09], a0: 0.12, a1: 0.26, power: 1.15, tw: 0.45, ts: 0.35, oneHand: 1, windK: 1.12, windRamp: 0.45 },
-  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -118, th1: 62, C: [-0.12, 1.20, 0.14], a0: 0.12, a1: 0.24, power: 1.0, tw: 0.35, ts: 0.30, windK: 1.35 },
-  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -140, th1: 58, C: [-0.03, 1.24, 0.04], a0: 0.10, a1: 0.25, power: 1.05, tw: 0.38, ts: 0.32 },
-  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -118, th1: 70, C: [-0.04, 1.14, 0.05], a0: 0.10, a1: 0.22, power: 0.95, tw: 0.33, ts: 0.30 },
-  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -112, th1: 58, C: [-0.04, 1.06, 0.06], a0: 0.12, a1: 0.22, power: 0.9, tw: 0.32, ts: 0.28 },
+  zorn: { label: 'Zornhau', m: [0.62, -0.78, 0], th0: -78, th1: 42, C: [-0.11, 1.17, 0.09], gw: [-0.17, 1.25, 0.30], gf: [0.12, 0.96, 0.33], power: 1.15, tw: 0.45, ts: 0.35, oneHand: 1, windK: 1.12, windRamp: 0.45 },
+  ober: { label: 'Oberhau', m: [0.45, -0.89, 0], th0: -74, th1: 40, C: [-0.12, 1.20, 0.14], gw: [-0.15, 1.27, 0.30], gf: [0.10, 0.95, 0.33], power: 1.0, tw: 0.35, ts: 0.30, windK: 1.35 },
+  scheitel: { label: 'Scheitelhau', m: [0.06, -1, 0], th0: -74, th1: 40, C: [-0.03, 1.24, 0.04], gw: [-0.05, 1.40, 0.28], gf: [0.02, 0.92, 0.36], power: 1.05, tw: 0.38, ts: 0.32 },
+  mittel: { label: 'Mittelhau', m: [0.98, -0.16, 0], th0: -76, th1: 34, C: [-0.04, 1.14, 0.05], gw: [-0.17, 1.10, 0.30], gf: [0.15, 1.08, 0.33], power: 0.95, tw: 0.33, ts: 0.30 },
+  unter: { label: 'Unterhau', m: [0.55, 0.84, 0], th0: -74, th1: 36, C: [-0.04, 1.06, 0.06], gw: [-0.13, 0.93, 0.31], gf: [0.10, 1.28, 0.33], power: 0.9, tw: 0.32, ts: 0.28 },
 };
 // windK: wind-up time x (a slower, controlled draw back); windRamp: share of the
 // wind-up over which the drive rate toward the wind-up pose climbs from the guard's
@@ -1801,6 +1810,9 @@ const ONE_HAND = { p: [0.21, 0.93, 0.17], down: [0.15, -1, 0.35], release: 0.35,
 // to the part of the weapon meant to land
 const HIT_Y = 0.56, MORD_HAND = 0.58, MORD_REACH = 0.58 + 0.03;
 
+// how far the hands may go from the swing's centre or the shoulder (m, authored arms), so that
+// what is missing is made up by the step and the hips: cuts, thrusts, parries (were 0.40, 0.45, 0.40)
+const ARM_OUT = { cut: 0.35, thrust: 0.33, parry: 0.36 };
 function cutPlan(kind, s, target, opts = {}) {
   const c = CUTS[kind];
   const C = reachFit(mirX(c.C, s));
@@ -1811,27 +1823,29 @@ function cutPlan(kind, s, target, opts = {}) {
   const m = orth(mirX(c.m, s), Dc);
   const n = new T.Vector3().crossVectors(Dc, m).normalize();
   const reach = c.reverse ? MORD_REACH : HIT_Y;
-  const aHit = clamp(dist - reach, 0.14 * ARM_K, 0.40 * ARM_K);
-  return { kind, s, C, Dc, m, n, dist, aHit, th0: (opts.th0 ?? c.th0) * Math.PI / 180, th1: (opts.th1 ?? c.th1) * Math.PI / 180,
-    a0: c.a0 * ARM_K, a1: c.a1 * ARM_K, reverse: !!c.reverse, short: dist - reach - aHit, power: c.power, label: c.label, target: target.clone() };
+  const aHit = clamp(dist - reach, 0.14 * ARM_K, ARM_OUT.cut * ARM_K);
+  const P = { kind, s, C, Dc, m, n, dist, aHit, th0: (opts.th0 ?? c.th0) * Math.PI / 180, th1: (opts.th1 ?? c.th1) * Math.PI / 180,
+    reverse: !!c.reverse, short: dist - reach - aHit, power: c.power, label: c.label, target: target.clone() };
+  // the grip centre at the wind-up, the blow and the follow-through, all in the chest as it is at the blow
+  P.gHit = C.clone().addScaledVector(Dc, aHit + GRIP_CENTER.normal);
+  P.gWind = toImpactChest(P, reachFit(mirX(c.gw, s))); P.gFollow = toImpactChest(P, reachFit(mirX(c.gf, s)));
+  return P;
 }
-// tool direction at angle th, and its distance from C
+// a point written for a knight standing square, moved to the chest frame of the blow
+const SQUARE = { cy: 0, cp: 0.06, cr: 0, py: 0, crouch: 0.05, weight: 0.5, lean: 0, sway: 0 };
+function toImpactChest(P, p) {
+  if (!CHEST_RIG) return p;
+  const A = poseChest(SQUARE, _pcA), B = poseChest(cutBody(P, 0, Object.assign({}, SQUARE)), _pcB);
+  return p.sub(A.p).applyQuaternion(_iq.copy(A.q).invert()).applyQuaternion(B.q).add(B.p);
+}
+// the sword at angle th
 function cutAt(P, th, out) {
   const D = P.Dc.clone().multiplyScalar(Math.cos(th)).addScaledVector(P.m, Math.sin(th));
-  let a;
-  if (th <= 0) { const u = (th - P.th0) / (0 - P.th0); a = lerp(P.a0, P.aHit, smooth(u)); }
-  else { const u = th / P.th1; a = lerp(P.aHit, P.a1, smooth(u)); }
-  const E = new T.Vector3().crossVectors(P.n, D);
-  if (!P.reverse) {
-    out.setSword(P.C.clone().addScaledVector(D, a), D, E);
-  } else {
-    // hands at C + a D hold the blade at sword y = MORD_HAND; the hilt leads
-    const hands = P.C.clone().addScaledVector(D, a);
-    const Ys = D.clone().negate();
-    out.setSword(hands.addScaledVector(D, MORD_HAND), Ys, E);
-  }
-  return out;
+  const E = new T.Vector3().crossVectors(P.n, D), G = _cg.copy(P.gHit);
+  if (th <= 0) G.lerpVectors(P.gWind, P.gHit, smooth(1 - th / P.th0)); else G.lerp(P.gFollow, smooth(th / P.th1));
+  return out.setSword(G.addScaledVector(D, -GRIP_CENTER.normal), D, E);
 }
+const _cg = v3();
 // the strike's angle over normalised time u: slow start, fastest near impact
 function cutTheta(P, u) {
   u = clamp(u, 0, 1);
@@ -1843,17 +1857,34 @@ function cutTheta(P, u) {
 // body motion through a cut: load, uncoil, follow through. Continuous through
 // the blow (keys: wind-up -> impact -> follow-through); the hips and chest run
 // ahead of the arms in the fighter (KIN.leadHip, leadChest).
+// Each cut has its own: the coil is mostly about the spine for the flat and rising cuts, an arch
+// and a fold for the falling ones, and the legs sink into a falling cut and stand up into a rising one.
 const CUT_BODY = {
-  wind: { cy: -0.38, cp: -0.02, cr: 0.05, crouch: 0.07, weight: 0.35, lean: 0 },
-  hit: { cy: 0.12, cp: 0.20, cr: -0.04, crouch: 0.07, weight: 0.70, lean: 0.05 },
-  follow: { cy: 0.42, cp: 0.26, cr: -0.08, crouch: 0.09, weight: 0.66, lean: 0.05 },
+  zorn: {
+    wind: { cy: -0.72, cp: -0.10, cr: 0.09, crouch: 0.05, weight: 0.18, lean: -0.02 },
+    hit: { cy: 0.16, cp: 0.25, cr: -0.06, crouch: 0.11, weight: 0.76, lean: 0.06 },
+    follow: { cy: 0.62, cp: 0.34, cr: -0.10, crouch: 0.13, weight: 0.78, lean: 0.05 } },
+  ober: {
+    wind: { cy: -0.60, cp: -0.14, cr: 0.07, crouch: 0.04, weight: 0.20, lean: -0.02 },
+    hit: { cy: 0.14, cp: 0.27, cr: -0.05, crouch: 0.11, weight: 0.76, lean: 0.06 },
+    follow: { cy: 0.50, cp: 0.36, cr: -0.08, crouch: 0.13, weight: 0.76, lean: 0.05 } },
+  scheitel: {
+    wind: { cy: -0.34, cp: -0.22, cr: 0.04, crouch: 0.03, weight: 0.18, lean: -0.03 },
+    hit: { cy: 0.06, cp: 0.31, cr: -0.02, crouch: 0.12, weight: 0.78, lean: 0.07 },
+    follow: { cy: 0.24, cp: 0.42, cr: -0.04, crouch: 0.15, weight: 0.78, lean: 0.06 } },
+  mittel: {
+    wind: { cy: -0.82, cp: 0.05, cr: 0.03, crouch: 0.08, weight: 0.18, lean: -0.02 },
+    hit: { cy: 0.18, cp: 0.16, cr: -0.03, crouch: 0.10, weight: 0.74, lean: 0.05 },
+    follow: { cy: 0.76, cp: 0.18, cr: -0.06, crouch: 0.10, weight: 0.74, lean: 0.05 } },
+  unter: {
+    wind: { cy: -0.66, cp: 0.24, cr: -0.06, crouch: 0.15, weight: 0.24, lean: -0.01 },
+    hit: { cy: 0.16, cp: 0.08, cr: 0.03, crouch: 0.06, weight: 0.74, lean: 0.06 },
+    follow: { cy: 0.56, cp: -0.02, cr: 0.06, crouch: 0.03, weight: 0.76, lean: 0.05 } },
 };
 function cutBody(P, ph, out) { // ph: -1 wind-up .. 0 impact .. 1 follow
-  const s = P.s, low = P.kind === 'unter' ? 0.12 : 0;
-  const a = CUT_BODY.hit, b = ph < 0 ? CUT_BODY.wind : CUT_BODY.follow, u = clamp(Math.abs(ph), 0, 1);
+  const s = P.s, K = CUT_BODY[P.kind] || CUT_BODY.ober;
+  const a = K.hit, b = ph < 0 ? K.wind : K.follow, u = clamp(Math.abs(ph), 0, 1);
   for (const k in a) out[k] = lerp(a[k], b[k], u) * (k === 'cy' || k === 'cr' ? s : 1);
-  // an upward cut stays more upright through and after the blow
-  out.cp -= low * (ph < 0 ? 1 - u : 1);
   return out;
 }
 
@@ -1862,24 +1893,26 @@ function cutBody(P, ph, out) { // ph: -1 wind-up .. 0 impact .. 1 follow
 // ---------------------------------------------------------------------------
 function thrustPlan(kind, s, target) {
   // chamber from the middle guard, drawn back a little before the point drives
-  const chamber = guardPose('pflug', s);
-  chamber.H.add(v3(0, target.y > 1.15 ? 0.06 : 0, -0.07));
+  const chamber = guardPose('pflug', s), g0 = Object.assign({}, chamber.b);
+  // the trunk gathers over the rear leg and takes the sword back with it; the arms stay where they were on the chest
+  Object.assign(chamber.b, { crouch: 0.10, cp: 0.04, cy: -0.52 * s, weight: 0.20, lean: -0.03 });
+  carryPose(chamber, g0);
+  chamber.H.add(v3(0, target.y > 1.15 ? 0.05 : 0, 0));
   const D = target.clone().sub(chamber.H).normalize();
   // the right hand limits reach
   const handY = GRIPS.normal.R.y;
   const shoulder = reachFit(v3(-0.165, 1.238, 0.03));
   const reachY = SW.tip - 0.07;
   const hand = target.clone().addScaledVector(D, -(reachY - handY));
-  const off = hand.clone().sub(shoulder), lim = 0.45 * ARM_K;
+  const off = hand.clone().sub(shoulder), lim = ARM_OUT.thrust * ARM_K;
   let short = 0;
   if (off.length() > lim) { short = off.length() - lim; off.setLength(lim); hand.copy(shoulder).add(off); }
   const Hext = hand.addScaledVector(D, -handY);
   const E = orth(mirX([0, 1, 0], s), D);
   const ext = new Pose().setSword(Hext, D, E).setGrip('normal');
-  chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.3).normalize(), E);
+  chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.1).normalize(), E);
   // the trunk through the thrust: gathered in the chamber, driving forward into the point
-  Object.assign(chamber.b, { crouch: 0.07, cp: 0.08, cy: -0.15 * s });
-  Object.assign(ext.b, { cp: 0.24, weight: 0.72, lean: 0.04, crouch: 0.09, cy: 0.1 * s, cr: chamber.b.cr, nod: chamber.b.nod });
+  Object.assign(ext.b, { cp: 0.27, weight: 0.82, lean: 0.09, crouch: 0.12, cy: 0.36 * s, cr: chamber.b.cr, nod: chamber.b.nod });
   return { kind, s, chamber, ext, short, target: target.clone(), D };
 }
 
@@ -1899,7 +1932,7 @@ function parryPose(myModel, interceptM, attackN, attackM, s, out = new Pose()) {
   // pull the crossguard inside reach of the chest
   const C = reachFit(v3(0, 1.17, 0.20));   // in front of the chest, not on it
   const off = H.clone().sub(C);
-  if (off.length() > 0.40 * ARM_K) { off.setLength(0.40 * ARM_K); H.copy(C).add(off); }
+  const lim = ARM_OUT.parry * ARM_K; if (off.length() > lim) { off.setLength(lim); H.copy(C).add(off); }
   if (H.y < 0.85) H.y = 0.85;
   out.setSword(H, D, E).setGrip('normal');
   return out;
@@ -2030,6 +2063,8 @@ class Fighter {
     this.startStep(s, dur, 0.035 + 0.05 * Math.min(1, dist / 0.5), target, d.yaw + this.yaw);
     f.step.fast = true;
   }
+  // how far along its path a stepping foot is at u (0..1)
+  stepEase(st, u) { return st.fast ? 1 - Math.pow(1 - u, 2.2) * (1 - u * 0.6) : easeIO(u); }
   updateFeet(dt) {
     this.stepCD -= dt;
     let stepping = false;
@@ -2038,7 +2073,7 @@ class Fighter {
       if (f.step) {
         const st = f.step; st.t += dt / st.dur; stepping = true;
         // the target keeps tracking the stance so long steps land where they should
-        const u = clamp(st.t, 0, 1), e = st.fast ? 1 - Math.pow(1 - u, 2.2) * (1 - u * 0.6) : easeIO(u);
+        const u = clamp(st.t, 0, 1), e = this.stepEase(st, u);
         f.p.lerpVectors(st.from, st.to, e); f.p.y = ankleW() + st.lift * Math.sin(Math.PI * Math.min(1, u * 1.08));
         f.yaw = st.yaw0 + angWrap(st.yaw1 - st.yaw0) * e;
         // toe-off (toes down, +pitch) then toes up before the heel lands
@@ -2181,7 +2216,7 @@ class Fighter {
     // which foot is rear, and the same stance must keep the same number's meaning
     if (this.kinInit && this._wLead && this._wLead !== leadS) this.weight = 1 - this.weight;
     this._wLead = leadS;
-    this.weight = !this.kinInit ? wt : damp(this.weight, wt, 10, dt);
+    this.weight = !this.kinInit ? wt : damp(this.weight, wt, this.drive.prog ? 18 : 10, dt);
     const c = fm[rearS].p.clone().lerp(fm[leadS].p, this.weight);
     const stanceYaw = this.stanceYaw;
     // pelvis height: as low as the guard asks, never so high a planted leg is
@@ -2232,7 +2267,7 @@ class Fighter {
         // a foot in the air does not hold the hips, except, when this is the
         // target (land), the second half of a step, at where it will land
         let fp = fm[s].p;
-        if (st && st.t > 0.05) { if (!land || st.t < 0.5) continue; fp = this.toModel(st.to, this._stM || (this._stM = v3())); }
+        if (st) { if (!land || st.t < 0.5) continue; fp = this.toModel(st.to, this._stM || (this._stM = v3())); }
         const R = this.legReach(s) + tol, h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
         const hx = q.x + c * h.x + sn * h.z - fp.x, hz = q.z - sn * h.x + c * h.z - fp.z, d = Math.hypot(hx, hz);
         if (d > R) { const k = (d - R) / d; q.x -= hx * k; q.z -= hz * k; hit = true; }
@@ -2256,7 +2291,20 @@ class Fighter {
         pv.x += h * ax; pv.z += h * az;
         pf.x += h * pv.x; pf.z += h * pv.z;
       }
-      if (ex * ex + ez * ez > 0.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // a teleport (place, knockdown) stays one
+      if (ex * ex + ez * ez > 2.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // only a real teleport stays one (place() resets through kinInit)
+    }
+    // a foot in the air is still on the end of a leg: it goes no further from the hip than
+    // the leg is long, and its landing spot comes in with it. Without this a foot could fly
+    // out of reach and, the frame it was planted, snatch the hips half a metre across to it.
+    if (this.kinInit && FOOT_GRIP.on) for (const s of ['l', 'r']) {
+      const f = this.feet[s], st = f.step; if (f.override || !st) continue;
+      const R = this.legReach(s) - 0.004, h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+      const hx = pf.x + c * h.x + sn * h.z, hz = pf.z - sn * h.x + c * h.z;
+      const pull = (q) => { const dx = q.x - hx, dz = q.z - hz, d = Math.hypot(dx, dz); if (d <= R) return false; q.x = hx + dx * R / d; q.z = hz + dz * R / d; return true; };
+      if (pull(fm[s].p)) { const w = this.toWorld(fm[s].p, this._air || (this._air = v3())); f.p.x = w.x; f.p.z = w.z; }
+      // the landing spot comes within reach by the time the foot is down, a share of the way each frame
+      const to = this._airTo || (this._airTo = v3()); this.toModel(st.to, to);
+      if (pull(to)) { const w = this.toWorld(to, this._air || (this._air = v3())), k = dt / (Math.max(0, 1 - st.t) * st.dur + dt); st.to.x += (w.x - st.to.x) * k; st.to.z += (w.z - st.to.z) * k; }
     }
     // friction, the last word: hips that still overrun a planted leg's reach (the
     // stance moved faster than the capped spring) are held at it, and only the
@@ -2289,8 +2337,8 @@ class Fighter {
     // the physics: trunk, arms and sword
     body.step(dt);
     P.anchored = true; P.dt = dt; P.pole = null;
-    this.kinInit = true;
-    rig.solve(P);
+    rig.smFresh = !this.kinInit; this.kinInit = true;
+    rig.solve(P); rig.smFresh = false;
     this.measureKnees(fm);
     rig.write(this.armorOffsets);
     this.group.position.set(this.root.x, 0, this.root.z);
@@ -2391,7 +2439,7 @@ class Fighter {
   idleLife(g) { // the guard breathes: point drifts a little, weight rocks
     const t = this.time + this.idx * 3.1;
     g.H.x += 0.012 * Math.sin(t * 0.9); g.H.y += 0.01 * Math.sin(t * 1.3 + 1); g.H.z += 0.01 * Math.sin(t * 0.7 + 2);
-    g.b.weight += 0.06 * Math.sin(t * 0.5);
+    g.b.weight += 0.09 * Math.sin(t * 0.8); g.b.cy += 0.05 * Math.sin(t * 0.8 + 0.6); g.b.crouch += 0.012 * Math.sin(t * 1.6); g.b.sway += 0.012 * Math.sin(t * 0.55);
   }
   begin(a) {
     if (this.action && this.action.end) this.action.end(true);
@@ -2423,7 +2471,7 @@ class Fighter {
 const PHYS = {
   hz: 360, iters: 2,                      // substep rate, joint iterations per substep
   g: 9.81, gComp: 0.85,                   // gravity; the share muscle tone holds up
-  fict: 1, fictMax: 25,                   // inertial force of the moving root (lunges, steps)
+  fict: 0.5, fictMax: 25,                 // inertial force of the moving root (lunges, steps)
   // per stage of the chain: pelvis, thorax, shoulder, elbow, wrist
   Ieff: [2.4, 1.5, 0.45, 0.22, 0.16],     // inertia each muscle group moves (kg m^2)
   tmax: [320, 240, 300, 200, 140],        // peak torque (N m), lumped per muscle group (the wrist's is both hands' couple on the grip)
@@ -2439,14 +2487,21 @@ const PHYS = {
   offLin: 9000, offAng: 1,                // the off hand's grip: N/m; share of the wrist drive
   maxRate: 28,                            // reference speed cap (rad/s)
   margin: 0.05, blade: 0.022, fist: 0.04, armR: 0.035, armComp: 1 / 1500, // contact detection margin, blade and fist radii (m)
+  gripIn: 0.16,                           // how long the off hand takes to close on the grip (s)
+  swW: 45, swRoll: 25, swV: 22,           // caps on the sword's turn, roll about its length (rad/s) and flight (m/s)
+  oppPush: 0.012, oppDeep: 0.2,           // the most one pass moves the blade off the other's (m); past this depth it is not a contact
   brace: 0.12, braceZ: 2.5,               // the lead foot landing brakes the hips (s, extra damping)
   kick: 0.55,                             // a blow's recoil, as angular velocity on the thorax
+  lead5: [1.3, 1.2, 1.0, 0.95, 0.95],     // outside a blow too, the hips and trunk settle faster than the arms
   lead: [0, 0, 0, 0, 0],                  // the program may run this far ahead of the clock per stage (s): the muscles' lag
   arc: 0.7,                               // share of joint travel (vs pose parameter) the chain profile runs on
   ff: 1, ffMax: 600,                      // acceleration feed-forward (share of Ieff * reference acceleration; cap rad/s^2)
   pelTilt: 0.32,                          // hip tilt limit (rad), pitch and roll, from standing on planted legs
   armCont: 1,                             // forearm and fist contacts with the torso (off: they block the cuts' arm paths; B1's solve clears the drawn arms)
-  hardCap: 1,                             // limitsForRefs never widens a cone past 01 JOINT_LIMITS
+  // 1: limitsForRefs never widens a cone past 01 JOINT_LIMITS. Off: those cones are measured from the
+  // rig's rest pose and these from the guards' mean (q0), so the cap stood in the way of poses well
+  // inside the real range and held the wrists up to 150 deg off the plan. Rig.clampJoints has the last word.
+  hardCap: 0,
   limPad: 0.25,                           // a cone limit stays this far past the reference (rad)
   aim: 0.55, aimW: 0.09,                  // feedback toward the planned blade near impact (weight, s)
 };
@@ -2564,8 +2619,8 @@ class Joint {
 // falling to zero (eccentric). poseAt(sigma, out) gives the planned pose on the
 // path, pre the pose a stage holds before it fires, post after it has run out.
 const CHAIN = {
-  cut: { D1: [0.42, 0.37, 0.32, 0.27, 0.22], r: [0.3, 0.8, 1.3, 1.6, 2.0], m2: 1.6, D2: [0.15, 0.5] },
-  thrust: { D1: [0.30, 0.26, 0.21, 0.16, 0.12], r: [0.3, 0.6, 1.0, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
+  cut: { D1: [0.44, 0.40, 0.31, 0.26, 0.21], r: [0.9, 1.3, 1.4, 1.6, 2.0], m2: 1.6, D2: [0.18, 0.5] },
+  thrust: { D1: [0.32, 0.29, 0.21, 0.16, 0.12], r: [0.8, 1.2, 1.2, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
 };
 if (typeof window !== 'undefined') window.__chain = CHAIN;
 class ChainProgram {
@@ -2627,7 +2682,7 @@ class UpperBody {
       fa_l: new RB('lowerarm_l', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
       ua_r: new RB('upperarm_r', 2.4, [0.012, 0.003, 0.012], [0, 0.45 * L.ua, 0]),
       fa_r: new RB('lowerarm_r', 1.6, [0.007, 0.003, 0.007], [0, 0.45 * L.la, 0]),
-      sw: new RB('sword', 2.4, [0.16, 0.004, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
+      sw: new RB('sword', 2.4, [0.16, 0.012, 0.16], [0, 0.032, 0]),               // 1.5 kg sword + both fists
     };
     this.list = [B.pel, B.tho, B.ua_l, B.fa_l, B.ua_r, B.fa_r, B.sw];
     this.dyn = this.list.filter((b) => b.im > 0);
@@ -2653,6 +2708,7 @@ class UpperBody {
     this.ref = {};
     for (const k of REF_KEYS) this.ref[k] = { key: k, stage: REF_STAGE[k], q: new T.Quaternion(), w: v3(), qPrev: new T.Quaternion(), qt: new T.Quaternion(), mode: 'filter', ho: null, wt: v3(), qd: new T.Quaternion(), wl: v3(), a: v3(), aw: v3() };
     this.gain = { w: PHYS.tones.guard.w.slice(), z: PHYS.tones.guard.z.slice() };
+    this.gripT = { l: 9, r: 9 };
     this.bk = {}; this.bv = {}; for (const k of KEY_B) { this.bk[k] = 0; this.bv[k] = 0; }
     this.clav = { l: { sh: 0, pr: 0 }, r: { sh: 0, pr: 0 } }; this.swv = { l: 0, r: 0 };
     this.Jf = newJ(); this.Jp = [newJ(), newJ(), newJ(), newJ(), newJ()]; this.Jx = newJ(); this.Jy = newJ();
@@ -2824,7 +2880,7 @@ class UpperBody {
       // filter toward the target: critically damped, from wherever the reference is
       r.mode = 'filter'; r.ho = null;
       r.qt.copy(src === 'pre' ? Jpre[k] : src === 'post' ? Jpost[k] : Jf[k]);
-      const Wk = src === 'pre' ? (pr.preRate || W) : W;
+      const Wk = (src === 'pre' ? (pr.preRate || W) : W) * PHYS.lead5[j];   // the body moves first, the arms follow it
       for (let i = 0; i < n; i++) {
         qLog(_pq.copy(r.qt).multiply(_pqi.copy(r.q).conjugate()), e);
         r.w.addScaledVector(e, h * Wk * Wk).addScaledVector(r.w, -2 * Wk * h);
@@ -2937,9 +2993,12 @@ class UpperBody {
       wr.rb.set(0, slot.y, -WRIST_BACK).sub(B.sw.com);
       wr.cq.copy(slot.rev ? Q_REVERSE : Q_NORMAL);
       const w = po.handW[s], free = !po.slots[s] || (po.free[s] && w < 0.5);
+      if (wr.on && free || !wr.on && !free) this.gripT[s] = this.reset ? 9 : 0;   // letting go, or taking hold again
       wr.on = !free;
-      wr.comp = s === this.master ? 0 : 1 / (PHYS.offLin * Math.max(0.05, w));
-      wr.drive = s === this.master ? 1 : PHYS.offAng;
+      // a hand that takes hold closes on the grip over a moment instead of being snatched to it
+      const g = smooth(clamp(this.gripT[s] / PHYS.gripIn, 0, 1)); this.gripT[s] += this.swDt || 1 / 90;
+      wr.comp = s === this.master ? 0 : 1 / (PHYS.offLin * Math.max(0.004, w * g * g));
+      wr.drive = s === this.master ? 1 : PHYS.offAng * Math.max(0.05, g);
     }
   }
   // ---- contacts: found once a frame, kept as planes through the substeps -------------
@@ -3000,8 +3059,9 @@ class UpperBody {
     let d = nn.length();
     if (d < 1e-6) { nn.copy(this.oppN); d = 0; } else nn.divideScalar(d);
     if (nn.dot(this.oppN) < -0.2) { nn.copy(this.oppN); d = -d; }   // passed through: push back the way it came
-    const C = d - 2 * PHYS.blade;
-    if (C >= 0) return;
+    let C = d - 2 * PHYS.blade;
+    if (C >= 0 || d < -PHYS.oppDeep) return;   // far through: not a contact any more, do not fling it back
+    C = Math.max(C, -2 * PHYS.oppPush);
     const r = this._or || (this._or = v3()); r.subVectors(pm, sw.x);
     const w = wPos(sw, r, nn);
     pushPos(sw, r, nn, -C * 0.5 / w);
@@ -3049,7 +3109,7 @@ class UpperBody {
         const dq = _pq.copy(b.q).multiply(_pqi.copy(b.pq).conjugate());
         b.w.set(dq.x, dq.y, dq.z).multiplyScalar((dq.w >= 0 ? 2 : -2) * hi);
       }
-      B.pel.v.set(0, 0, 0);
+      B.pel.v.set(0, 0, 0); this.capSword();
       for (const j of this.drives) this.dampDrive(j, h);
       for (let c = 0; c < this.nC; c++) this.contactVel(this.contacts[c]);
     }
@@ -3197,8 +3257,14 @@ class UpperBody {
   }
   // ---- impulses from outside -------------------------------------------------------------
   impulse(pM, JM) { // a blade impulse (model space, N s) on the sword, through it the arms
-    const sw = this.B.sw, r = _pt2.subVectors(pM, sw.x);
+    // the point is taken on the blade's axis and the spin about that axis is left out: the
+    // sword has next to no inertia there, and a hit a centimetre off centre spun it at 1000 rad/s
+    const sw = this.B.sw, r = _pt2.subVectors(pM, sw.x), ax = this._iax || (this._iax = v3());
+    ax.copy(AY).applyQuaternion(sw.q); r.copy(ax).multiplyScalar(_pt.subVectors(pM, sw.x).dot(ax));
+    const w0 = this._iw || (this._iw = v3()); w0.copy(sw.w);
     pushVel(sw, r, JM);
+    w0.subVectors(sw.w, w0); sw.w.addScaledVector(ax, -w0.dot(ax));
+    this.capSword();
     this.lastImpulse = this.f.time;
   }
   // B2's positional correction (model space): move point pM of the blade by dM
@@ -3206,6 +3272,13 @@ class UpperBody {
   // effective mass (M at the grip, I about it). The forearms go with the
   // sword, the upper arms half way; the joints take up the rest next step.
   // No velocity changes: x and its substep start move together.
+  // the sword never turns or flies faster than a hard blow drives it (PHYS.swW, swV)
+  capSword() {
+    const sw = this.B.sw, ax = this._cax || (this._cax = v3()); ax.copy(AY).applyQuaternion(sw.q);
+    const roll = sw.w.dot(ax), rc = clamp(roll, -PHYS.swRoll, PHYS.swRoll); if (rc !== roll) sw.w.addScaledVector(ax, rc - roll);
+    const w = sw.w.length(); if (w > PHYS.swW) sw.w.multiplyScalar(PHYS.swW / w);
+    const v = sw.v.length(); if (v > PHYS.swV) sw.v.multiplyScalar(PHYS.swV / v);
+  }
   shift(pM, dM, M, I, gripM) {
     const L = dM.length(); if (L < 1e-6) return;
     const n = _pt.copy(dM).divideScalar(L), r = _pt2.subVectors(pM, gripM);
@@ -3594,8 +3667,8 @@ class Parry extends Act {
     } else {
       this.target = parryPose(null, im, n, m, 1);
     }
-    this.target.b.cp = 0.05; this.target.b.crouch = 0.06; this.target.b.weight = 0.4;
-    this.target.b.cy = clamp(-im.x * 0.9, -0.4, 0.4);
+    // the trunk turns to face the blow and steps its weight in under it, so the arms need not reach
+    braceBody(this.target.b, clamp(im.x * 1.3, -0.45, 0.45), im.y);
     const left = Math.max(0.1, th.impactAt - this.sim);
     this.reach = clamp(left * 0.8, 0.12, 0.32);
     this.t = 0; this.start = f.pose.clone(); this.holdUntil = th.impactAt + 0.35;
@@ -3628,13 +3701,19 @@ const BLOCK_LEVEL = { head: { staminaMul: 1 }, body: { staminaMul: 2 }, thigh: {
 // counters for tests: blows per level, blocks raised per level, guesses, outcomes
 const LEVEL_LOG = { atk: { head: 0, body: 0, thigh: 0 }, blk: { head: 0, body: 0, thigh: 0 }, guess: { right: 0, wrong: 0, read: 0 },
   held: { head: 0, body: 0, thigh: 0 }, parried: { head: 0, body: 0, thigh: 0 }, passed: { head: 0, body: 0, thigh: 0 }, stamina: [] };
+// the trunk behind a parry or a block: turned toward the blade, sunk on both legs, folded over a
+// low blow and upright under a high one
+function braceBody(b, cy, y) {
+  b.cy = cy; b.cp = clamp(0.10 - 0.35 * (y - 1.15), -0.04, 0.24); b.cr = -0.12 * cy;
+  b.crouch = clamp(0.10 - 0.08 * (y - 1.15), 0.08, 0.15); b.weight = 0.56; b.lean = 0.05;
+}
 // the block across one level, on side s (model space)
 function blockLevelPose(level, s) {
   let t;
   if (level === 'head') t = parryPose(null, v3(-0.05 * s, 1.6, 0.4), v3(1, 0.1, 0), v3(0, -1, -0.2).normalize(), s);
   else if (level === 'body') t = parryPose(null, v3(0.1 * s, 1.15, 0.46), v3(0.2 * s, 1, 0).normalize(), v3(-s, 0, -0.2).normalize(), s);
   else { const D = v3(0.3 * s, -0.88, 0.36).normalize(); t = new Pose().setSword(v3(0.06 * s, 0.98, 0.4), D, orth(v3(-s, 0, 0.3), D)).setGrip('normal'); }
-  t.b.cp = 0.05; t.b.crouch = level === 'thigh' ? 0.1 : 0.06; t.b.weight = 0.4; t.b.cy = -0.1 * s;
+  braceBody(t.b, (level === 'head' ? 0.12 : 0.3) * s, level === 'head' ? 1.6 : level === 'body' ? 1.15 : 0.75);
   return t;
 }
 class Block extends Parry {
@@ -3653,7 +3732,7 @@ class Block extends Parry {
     const f = this.f, s = f.guard.s || 1;
     this.th = null;
     this.target = parryPose(null, v3(-0.1 * s, 1.36, 0.42), v3(1, 0.15, 0), v3(0.2 * s, -1, -0.3).normalize(), s);
-    this.target.b.cp = 0.06; this.target.b.crouch = 0.07; this.target.b.weight = 0.42; this.target.b.cy = -0.1 * s;
+    braceBody(this.target.b, -0.12 * s, 1.36);
     if (this.level) this.target = blockLevelPose(this.level, s);
     this.reach = 0.26; this.t = 0; this.start = f.pose.clone(); this.holdUntil = Infinity;
   }
@@ -3695,8 +3774,9 @@ class Dodge extends Act { // step straight back out of measure
     this.guardP = guardPose(this.g ? this.g[0] : f.guard.name, this.g ? this.g[1] : f.guard.s);
     // mid-step: hips back and low, chest leaning away, the sword drawn in
     this.back = this.guardP.clone();
-    this.back.b.cp -= 0.14; this.back.b.crouch += 0.035; this.back.b.weight = 0.25;
-    this.back.H.add(v3(0, 0.02, -0.07));
+    const b0 = Object.assign({}, this.back.b), gs = this.g ? this.g[1] : f.guard.s || 1;
+    this.back.b.cp -= 0.24; this.back.b.crouch += 0.06; this.back.b.weight = 0.12; this.back.b.cy -= 0.26 * gs; this.back.b.lean = -0.05;
+    carryPose(this.back, b0);   // the sword goes back because the chest does
   }
   go() {
     const f = this.f; this.going = true; this.start = f.pose.clone();
@@ -3739,7 +3819,7 @@ class Bind extends Act { // blades crossed: hold, press, feel
     const c = f.bladeContact, into = c ? c.normalW.clone().negate() : this.contactW.clone().sub(f.root).setY(0).normalize();
     if (c) this.into = into.clone(); else if (this.into) into.copy(this.into);
     f.pose.H.addScaledVector(f.dirToModel(into), 0.03 + press);
-    f.pose.b.cp = this.base.b.cp + 0.06; f.pose.b.weight = 0.62;
+    f.pose.b.cp = this.base.b.cp + 0.10; f.pose.b.weight = 0.72; f.pose.b.lean = 0.06; f.pose.b.crouch = 0.12; f.pose.b.cy = this.base.b.cy + Math.sin(t * 3.1 + f.idx * 2) * 0.10;
     const D = f.drive; D.rate = 12; D.tone = 'block'; D.aim = 1;
     this.phase = 'bind';
     if (t > this.max) { this.done = true; f.queue.push(new Dodge(0.5)); }
@@ -3752,7 +3832,7 @@ class Stagger extends Act {
   init() {
     const f = this.f;
     f.push.addScaledVector(this.dirW, 1.6 * this.p);
-    this.target = this.start.clone(); this.target.H.y -= 0.12 * this.p; this.target.H.z -= 0.05; this.target.b.cp = -0.12 * this.p; this.target.b.crouch = 0.08;
+    this.target = this.start.clone(); this.target.H.y -= 0.12 * this.p; this.target.H.z -= 0.05; this.target.b.cp = -0.20 * this.p; this.target.b.crouch = 0.10; this.target.b.weight = 0.2; this.target.b.cy += 0.2 * this.p * (f.guard.s || 1);
     this.dur = 0.35 + 0.35 * this.p; this.g = guardPose(f.guard.name, f.guard.s);
   }
   update() {
@@ -5154,7 +5234,7 @@ const BODY_SEP = window.BODY_SEP = { on: 1, torsoR: 0.16, helmR: 0.13, margin: 0
 // and re-limited (Rig.clampJoints). The pair also remembers which side of B A stands on: roots
 // never cross (no flip through), whatever a dodge, lunge or the 0.70 m root push asks.
 // iters: contact passes; slop (m): extra slide past contact; armCap (rad): most an arm turns.
-const BODY_COLL = window.BODY_COLL = { on: 1, iters: 3, slop: 0.003, armIters: 2, armCap: 0.5, minRoot: 0.5,
+const BODY_COLL = window.BODY_COLL = { on: 1, iters: 3, slop: 0.003, armIters: 2, armCap: 0.5, minRoot: 0.5, slide: 2,   // slide: m/s, the most each knight is moved apart
   r: { pelvis: 0.13, chest: 0.16, head: 0.13, ua: 0.05, fa: 0.045, thigh: 0.08, shin: 0.06 } };
 const BODY_CAPS = window.BODY_CAPS = ['pelvis', 'chest', 'head', 'ua_l', 'fa_l', 'ua_r', 'fa_r', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r'];
 const BODY_TRUNK = ['pelvis', 'chest', 'head', 'thigh_l', 'shin_l', 'thigh_r', 'shin_r'];
@@ -5320,7 +5400,7 @@ class Pair {
   // --- a fresh start (first time, or Restart): new tempers, knights at their marks -------------
   start(first = false) {
     const app = this.app, [A, B] = this.fighters;
-    this.state = 'fight'; this.t = 0; this.fightT = 0; this.final = false; this.recalled = false;
+    this.state = 'fight'; this.t = 0; this.fightT = 0; this.final = false; this.recalled = false; this.lastBlow = null; this.hitStop = 0; this.shake = 0; this.roundAt = this.simT;
     if (!first) { this.round = 1; this.falls = { aurel: 0, vesper: 0 }; this.history = []; this.stats = {}; }
     if (!first && !(app.show && app.show.on)) for (const f of this.fighters) f.gold = {};
     this.fx.clear();
@@ -5359,7 +5439,14 @@ class Pair {
     // (queued as a root nudge that the next updateRoot takes, before the rig is built from the root)
     if (L < min && L > 1e-4) { d.multiplyScalar((min - L) / L * 0.5); (A.rootNudge || (A.rootNudge = v3())).sub(d); (B.rootNudge || (B.rootNudge = v3())).add(d); }
     if (BODY_SEP.on && this.state === 'fight') this.separate(dt);
-    for (const f of this.fighters) { const r = Math.hypot(f.root.x, f.root.z); if (r > this.roam) { f.root.x *= this.roam / r; f.root.z *= this.roam / r; } }
+    for (const f of this.fighters) {
+      const r = Math.hypot(f.root.x, f.root.z); if (r <= this.roam) continue;
+      const nx = f.root.x / r, nz = f.root.z / r, over = r - this.roam; f.root.x -= nx * over; f.root.z -= nz * over;
+      // a leap that meets the rope goes on along it, and stops pushing out: measured from its old
+      // start it built up 20 m/s against the rope and flung the knight sideways as it ended
+      if (f.lunge) { f.lunge.from.x -= nx * over; f.lunge.from.z -= nz * over; }
+      const vn = f.rootVel.x * nx + f.rootVel.z * nz; if (vn > 0) { f.rootVel.x -= nx * vn; f.rootVel.z -= nz * vn; }
+    }
     // the hard pass, last: this frame's rendered bodies apart (after the roam clamp, which moves roots)
     if (BODY_COLL.on && this.state === 'fight' && !A.down && !B.down && A.kinInit && B.kinInit) this.bodyCollide(A, B);
     if (this.combat) this.combat.update(dt);
@@ -5448,7 +5535,9 @@ class Pair {
     if (along < C.minRoot) { sh.copy(side).multiplyScalar((C.minRoot - along) * 0.5); A.shiftWorld(sh.clone().negate()); B.shiftWorld(sh); this.moveCaps(ca, sh, -1); this.moveCaps(cb, sh, 1); root.addScaledVector(side, C.minRoot - along); this.collStat('root'); }
     if (root.lengthSq() > 1e-6) side.copy(root).normalize();
     // trunk, head and legs: slide the two apart along the ground
-    for (let it = 0; it < C.iters; it++) {
+    // (a deep overlap is let out over a few steps: cleared at once, both knights hopped sideways)
+    let left = C.slide * (this._dt || 1 / 90);
+    for (let it = 0; it < C.iters && left > 1e-5; it++) {
       this.capsDeepest(ca, BODY_TRUNK, cb, BODY_TRUNK, o);
       if (o.d <= 0) break;
       // the horizontal slide that clears depth d along a contact normal tilted from the ground
@@ -5456,7 +5545,7 @@ class Pair {
       const n = o.n.setY(0);
       if (n.lengthSq() < 1e-8 || n.dot(side) < 0.2 * Math.sqrt(n.lengthSq())) n.copy(side); else n.normalize();
       const s = (o.d + C.slop) / Math.max(0.35, hz);
-      sh.copy(n).multiplyScalar(0.5 * s);
+      const mv = Math.min(0.5 * s, left); left -= mv; sh.copy(n).multiplyScalar(mv);
       A.shiftWorld(sh.clone().negate()); B.shiftWorld(sh); this.moveCaps(ca, sh, -1); this.moveCaps(cb, sh, 1);
       this.collStat('trunk');
     }
@@ -5547,7 +5636,7 @@ class Pair {
       const u = clamp((t - this.mendT) / R.flash, 0, 1), v = 0.75 * (1 - u) * (1 - u);
       for (const f of this.fighters) for (const n in f.pieces) f.pieces[n].glaze.userData.u.uFlash.value = v;
       if (t >= R.fight) {
-        this.state = 'fight'; this.fightT = 0;
+        this.state = 'fight'; this.fightT = 0; this.lastBlow = null; this.roundAt = this.simT;
         for (const f of this.fighters) { f.goal = null; if (f.brain && !f.action) f.brain.newGuard(); }
       }
     }
@@ -5555,7 +5644,7 @@ class Pair {
   // a winner made whole while they stand there: gold in the seams, the plates back on
   mendOne(f) {
     for (const n in f.pieces) { const g = this.goldFor(f, n); if (g) f.gold[n] = Math.max(f.gold[n] || 0, g); }
-    const hp = f.hp; this.combat.reset(f); f.hp = hp; this.showGold(f, 1); this.mendGlow(f); this.sound && this.sound.mend();
+    this.fx.tidy(f); const hp = f.hp; this.combat.reset(f); f.hp = hp; this.showGold(f, 1); this.mendGlow(f); this.sound && this.sound.mend();
   }
   // a rising shimmer of glaze-coloured motes over each piece as it is made whole
   mendGlow(f) {
@@ -6333,6 +6422,11 @@ class FX {
   }
   // put a fallen crest back on its helm
   homePlume(p) { if (p.plume && p.plumeHome && p.plume.parent !== p.plumeHome.parent) { p.plumeHome.parent.add(p.plume); p.plume.position.copy(p.plumeHome.p); p.plume.quaternion.copy(p.plumeHome.q); p.plume.scale.copy(p.plumeHome.s); } }
+  // one knight made whole mid-scene: their pieces leave the floor, the crest and the bare head are put right
+  tidy(f) {
+    this.shards = this.shards.filter((s) => { if (s.f !== f && s.obj !== f.pieces.helmet.plume) return true; if (s.own) { this.app.scene.remove(s.obj); s.obj.traverse((m) => m.geometry && m.geometry.dispose()); } return false; });
+    this.homePlume(f.pieces.helmet); if (f.hood) f.hood.visible = false;
+  }
   // every shard goes back to the knight it came from, glowing, over dur seconds
   // only: just this knight's pieces
   recall(dur, only = null) {
@@ -6587,19 +6681,24 @@ class Director {
   }
   get pair() { return this.app.focus; }
   // a new pair in focus (or a restart): open on a wide shot from a fresh side
-  newPair() { this.side = rnd() < 0.5 ? 1 : -1; this.ovDir = null; this.setShot(this.app.S.cam === 'director' ? 'establish' : 'wide', 4.5); }
+  // same: the pair was already on screen (their introduction), so the camera stays on its side of them
+  newPair(same = false) { if (!same) this.side = rnd() < 0.5 ? 1 : -1; this.ovDir = null; this.setShot(this.app.S.cam === 'director' ? 'establish' : 'wide', 4.5); }
   onDown() {}
   // the show's own shots; they play in the Director view and leave the other cameras alone
   get showing() { return this.app.S.cam === 'director' && !this.hold; }
   intro() { if (!this.showing) return; this.side = rnd() < 0.5 ? 1 : -1; this.setShot('portrait', 2.3, { who: 0, then: () => this.setShot('portrait', 2.3, { who: 1, then: () => this.setShot('wide', 4) }) }); }
   finish(D, W) { if (this.showing) this.setShot('finish', 2.6, { f: D, g: W, then: () => this.setShot('low', 5) }); }
-  replay(D, W) { if (!this.showing) return; this.side = -this.side; this.setShot('replay', 60, { f: D, g: W }); }
+  replay(D, W) { if (!this.showing) return; this.setShot('replay', 60, { f: D, g: W }); }
   victory(W) { if (this.showing) this.setShot('victory', 60, { f: W }); }
   at(f) { return f.root.clone().add(this.pair.origin).setY(0); }
-  setShot(kind, dur, opt = {}) { if (this.pair) this.pickSide(); this.shot = { kind, dur, t: 0, a0: rr(-0.5, 0.5), ...opt }; this.snap = true; return this.shot; }
+  setShot(kind, dur, opt = {}) {
+    // cut off half-way over the line: carry on from whichever side the camera had reached
+    if (this.shot && this.shot.kind === 'cross' && this.side === this.shot.from && this.pair) { const { m, n } = this.frameBasis(); if (n.dot(this.pos.clone().sub(m)) < 0) this.side = -this.side; }
+    this.shot = { kind, dur, t: 0, a0: rr(-0.5, 0.5), ...opt }; this.snap = opt.cut !== false; return this.shot; }
   nextShot() {
     if (this.shot && this.shot.then) { const n = this.shot.then; this.shot.then = null; return n(); }
     const last = this.shot && this.shot.kind;
+    if (last !== 'cross' && this.pair && this.wrongSide()) return this.setShot('cross', 3.2, { from: this.side, cut: false });
     const k = weighted([{ v: 'wide', w: last === 'wide' ? 0.6 : 3 }, { v: 'low', w: last === 'low' ? 0 : 1.6 }, { v: 'over', w: last === 'over' ? 0.5 : 2.2 }, { v: 'high', w: last === 'high' ? 0 : 0.6 }, { v: 'three', w: last === 'three' ? 0 : 1.6 }]);
     const who = rnd() < 0.5 ? 0 : 1;
     this.setShot(k, rr(4.5, 8), { who });
@@ -6663,7 +6762,11 @@ class Director {
         const X = this.at(S.f), Y = this.at(S.g), back = X.clone().sub(Y).normalize(), e = easeOut(clamp(t, 0, 1)), a = lerp(0.95, 0.35, e);
         out.p.copy(X).lerp(Y, 0.35).addScaledVector(n, 2.9 * Math.sin(a) + 0.7).addScaledVector(back, 2.7 * Math.cos(a)).setY(lerp(0.85, 1.05, e)); out.t.copy(X).lerp(Y, 0.4).setY(1.12); out.fov = 34; break;
       }
-      case 'replay': { // the far side, close, tracking slowly along the blow
+      case 'cross': { // over the line in one move, up and round behind a knight, never by a cut
+        const a = Math.PI * easeIO(clamp(t / 0.85, 0, 1)), R = 3.6 + d * 0.9, u = Math.sin(a);
+        out.p.copy(m).addScaledVector(n, S.from * this.side * Math.cos(a) * R).addScaledVector(ax, S.a0 < 0 ? -u * R : u * R).setY(2.25 + 0.9 * u); out.t.copy(m).setY(1.0); out.fov = 32; break;
+      }
+      case 'replay': { // the same side as the fight, closer, tracking slowly along the blow
         const X = this.at(S.f), Y = this.at(S.g), a = clamp(S.t / 11, 0, 1);
         out.p.copy(m).addScaledVector(n, 2.75).addScaledVector(ax, lerp(-1.3, 1.3, a)).setY(lerp(1.75, 0.95, a)); out.t.copy(X).lerp(Y, 0.45).setY(1.18); out.fov = 32; break;
       }
@@ -6683,10 +6786,10 @@ class Director {
     if (out.p.y < 2.2) { out.p.x = clamp(out.p.x, -lim, lim); out.p.z = clamp(out.p.z, -lim, lim); }
     return out;
   }
-  // face the camera toward the middle of the field when the fight is near the fence
-  pickSide() {
+  // near the fence the camera wants the middle of the field behind the knights' far side
+  wrongSide() {
     const { m, n } = this.frameBasis(), { h } = this.fieldHalf();
-    if (Math.max(Math.abs(m.x), Math.abs(m.z)) > h - 1.8 && n.dot(m) > 0) this.side = -this.side;
+    return Math.max(Math.abs(m.x), Math.abs(m.z)) > h - 1.8 && n.dot(m) > 0.5;
   }
   update(rdt) {
     const app = this.app, cam = app.cam, ctl = app.ctl, P = this.pair;
@@ -6707,7 +6810,7 @@ class Director {
     if (mode === 'director' && (S.kind === 'close' || S.kind === 'overhead')) this.nextShot();
     const S2 = this.shot;
     S2.t += rdt;
-    if (S2.t > S2.dur && mode === 'director') this.nextShot();
+    if (S2.t > S2.dur && mode === 'director') { if (S2.kind === 'cross') { this.side = -S2.from; this.setShot('wide', 5, { cut: false }); } else this.nextShot(); }
     if (mode === 'director' && ['victory', 'replay'].includes(this.shot.kind) && this.app.show && !this.app.show.rep && !['result', 'crown'].includes(this.app.show.phase)) this.setShot(this.app.show.phase === 'decided' ? 'low' : 'wide', 4);
     const Sh = this.shot;
     const want = this.compose();
@@ -6767,10 +6870,10 @@ class Show {
     P.cast(a, b, this.scars[a], this.scars[b]); P.start(); P.state = 'intro';
     for (const f of P.fighters) f.begin(new Salute());
     this.phase = 'intro'; this.t = 0; this.heat = Math.max(this.heat, 0.45);
-    const app = this.app; app.world.setSides(a, b); app.hud && app.hud.versus(this, P); app.director && app.director.intro();
+    const app = this.app; app.world.setSides(a, b); app.hud && (app.hud.dip(), app.hud.versus(this, P)); app.director && app.director.intro();
     app.sound && app.sound.horn();
   }
-  begin() { const P = this.P; if (this.phase !== 'intro') return; for (const f of P.fighters) if (f.action && f.action.name === 'salute') { f.action = null; f.setGuard('pflug', 1); } P.state = 'fight'; P.t = 0; this.phase = 'fight'; this.t = 0; this.app.hud.versus(null); this.app.director && this.app.director.newPair(); this.app.sound && this.app.sound.bell(); }
+  begin() { const P = this.P; if (this.phase !== 'intro') return; for (const f of P.fighters) if (f.action && f.action.name === 'salute') f.begin(new GuardShift('pflug', 1, 0.6)); P.state = 'fight'; P.t = 0; this.phase = 'fight'; this.t = 0; this.app.hud.versus(null); this.app.director && this.app.director.newPair(true); this.app.sound && this.app.sound.bell(); }
   back(i) { if (this.phase !== 'intro') return; this.backed = this.backed === i ? null : i; this.app.hud.versus(this, this.P); }
   next() {
     if (this.stage === 2) return this.newTournament();
@@ -6812,18 +6915,19 @@ class Show {
       const B = f._recB || (f._recB = Object.values(f.rig.bones)), a = new Float32Array(B.length * 7), n = Object.keys(f.pieces); let k = 0;
       for (const b of B) { const q = b.quaternion, p = b.position; a[k++] = q.x; a[k++] = q.y; a[k++] = q.z; a[k++] = q.w; a[k++] = p.x; a[k++] = p.y; a[k++] = p.z; }
       const c = P.capes && P.capes[f.idx], cp = c && new Float32Array(c.geo.attributes.position.array);
-      return { a, x: f.root.x, z: f.root.z, yaw: f.yaw, vis: n.map((m) => f.armor[m].broken ? 0 : 1), crack: n.map((m) => f.pieces[m].glaze.userData.u.uCrack.value), cp, tip: f.swordW.tip.toArray(), base: f.swordW.base.toArray(), dir: f.swordW.dir.toArray(), swing: !!(f.action && (f.action.phase === 'strike' || f.action.phase === 'extend')) };
+      return { a, x: f.root.x, z: f.root.z, yaw: f.yaw, vis: n.map((m) => f.armor[m].broken ? 0 : 1), crack: n.map((m) => f.pieces[m].glaze.userData.u.uCrack.value), flash: n.map((m) => f.pieces[m].glaze.userData.u.uFlash.value), heat: n.map((m) => f.pieces[m].glaze.userData.u.uHeat.value), cp, tip: f.swordW.tip.toArray(), base: f.swordW.base.toArray(), dir: f.swordW.dir.toArray(), swing: !!(f.action && (f.action.phase === 'strike' || f.action.phase === 'extend')) };
     }) };
     this.buf.push(fr); const old = fr.t - SHOW.replay.keep - 2; while (this.buf.length && this.buf[0].t < old) this.buf.shift(); while (this.ev.length && this.ev[0].t < old) this.ev.shift();
   }
   startReplay() {
-    const P = this.P, blow = P.lastBlow ? P.lastBlow.t : P.simT, t1 = Math.min(P.simT, blow + SHOW.replay.tail), t0 = blow - SHOW.replay.keep;
+    const P = this.P, blow = P.lastBlow ? P.lastBlow.t : P.simT, t1 = Math.min(P.simT, blow + SHOW.replay.tail), t0 = Math.max(blow - SHOW.replay.keep, P.roundAt || 0);   // never back past the bell into the mending
     const fr = this.buf.filter((x) => x.t >= t0 && x.t <= t1); if (fr.length < 8) return false;
     this.rep = { fr, i: 0, t: fr[0].t, t1: fr[fr.length - 1].t, ev: this.ev.filter((e) => e.t > fr[0].t && e.t <= t1), e: 0, blow, end: this.buf[this.buf.length - 1], plumes: [] };
     P.fx.replayBegin(fr[0].t); P.replaying = true;
     // a crest that fell inside the window goes back on its helm until it falls again
     P.fighters.forEach((f, k) => { const p = f.pieces.helmet; if (p && p.plume && p.plumeHome && p.plume.parent !== p.plumeHome.parent && fr[0].f[k].vis[Object.keys(f.pieces).indexOf('helmet')]) { const g = p.plume; this.rep.plumes.push({ g, p: g.position.clone(), q: g.quaternion.clone(), s: g.scale.clone(), par: g.parent }); P.fx.homePlume(p); g.visible = true; } });
     if (this.app.sound) this.app.sound.slow = 0.55; this.app.director.replay(this.D, this.W); this.app.hud.replayTag(true);
+    P.fighters.forEach((f, k) => this.pose(f, k, fr[0], fr[0], 0));   // on the same frame as the camera's cut
     return true;
   }
   pose(f, k, A, B, u) {
@@ -6831,7 +6935,7 @@ class Show {
     for (const bn of bones) { bn.quaternion.set(a.a[i], a.a[i + 1], a.a[i + 2], a.a[i + 3]); q.set(b.a[i], b.a[i + 1], b.a[i + 2], b.a[i + 3]); bn.quaternion.slerp(q, u); bn.position.set(lerp(a.a[i + 4], b.a[i + 4], u), lerp(a.a[i + 5], b.a[i + 5], u), lerp(a.a[i + 6], b.a[i + 6], u)); i += 7; }
     f.group.position.set(lerp(a.x, b.x, u), 0, lerp(a.z, b.z, u)); f.group.rotation.set(0, a.yaw + angWrap(b.yaw - a.yaw) * u, 0); f.group.updateMatrixWorld(true);
     const W = f.swordW, mix3 = (v, x, y) => v.set(lerp(x[0], y[0], u), lerp(x[1], y[1], u), lerp(x[2], y[2], u)); W.prevTip.copy(W.tip); mix3(W.tip, a.tip, b.tip); mix3(W.base, a.base, b.base); mix3(W.dir, a.dir, b.dir).normalize(); f.repSwing = a.swing;
-    Object.keys(f.pieces).forEach((n, j) => { const p = f.pieces[n]; p.meshes.forEach((m) => (m.visible = !!a.vis[j])); p.charges.forEach((c) => { if (c !== p.plume) c.visible = !!a.vis[j]; }); p.glaze.userData.u.uCrack.value = a.crack[j]; if (n === 'helmet' && f.hood) f.hood.visible = !a.vis[j]; });
+    Object.keys(f.pieces).forEach((n, j) => { const p = f.pieces[n]; p.meshes.forEach((m) => (m.visible = !!a.vis[j])); p.charges.forEach((c) => { if (c !== p.plume) c.visible = !!a.vis[j]; }); const U = p.glaze.userData.u; U.uCrack.value = a.crack[j]; U.uFlash.value = a.flash[j]; U.uHeat.value = a.heat[j]; if (n === 'helmet' && f.hood) f.hood.visible = !a.vis[j]; });
     const c = this.P.capes && this.P.capes[k]; if (c && a.cp && b.cp) { const P = c.geo.attributes.position; for (let j = 0; j < a.cp.length; j++) P.array[j] = lerp(a.cp[j], b.cp[j], u); P.needsUpdate = true; c.geo.computeVertexNormals(); }
   }
   stepReplay(rdt) {
@@ -6845,9 +6949,9 @@ class Show {
   }
   endReplay() {
     const r = this.rep; if (!r) return; this.rep = null; const P = this.P;
-    P.fx.replayEnd(); P.replaying = false; P.fighters.forEach((f, k) => this.pose(f, k, r.end, r.end, 0));
+    P.fx.replayEnd(); P.replaying = false; P.shake = 0; P.fighters.forEach((f, k) => this.pose(f, k, r.end, r.end, 0));
     for (const x of r.plumes) { x.par.add(x.g); x.g.position.copy(x.p); x.g.quaternion.copy(x.q); x.g.scale.copy(x.s); x.g.visible = true; }
-    if (this.app.sound) this.app.sound.slow = 1; this.app.hud.replayTag(false);
+    if (this.app.sound) this.app.sound.slow = 1; this.app.hud.replayTag(false, this.phase === 'decided');
   }
   // --- a frame of real time; returns the rate the sim should run at (0: held) ----------------------------
   update(rdt) {
@@ -6857,13 +6961,13 @@ class Show {
     this.shown = damp(this.shown || 0, app.S.mode === 'duel' ? this.heat : 0.1, 5, rdt); app.world.hype = this.shown;
     if (this.slowLeft > 0) this.slowLeft -= rdt;
     this.scale = damp(this.scale, this.slowLeft > 0 ? this.slowRate : 1, this.slowLeft > 0 ? 22 : 5, rdt);
-    if (this.on && this.phase === 'idle') this.newTournament();
+    if (this.on && this.phase === 'idle') this.resume();
     if (!this.on) return this.scale;
     if (app.hud && app.hud.titleUp) return this.scale;    // the bracket waits behind the title
     this.t += rdt;
     if (this.phase === 'intro' && this.t > SHOW.intro) this.begin();
     if (this.phase === 'decided') {
-      if (this.rep) { this.stepReplay(rdt); if (!this.rep) this.t = SHOW.replay.after + 0.01; return 0; }
+      if (this.rep) { this.stepReplay(rdt); if (this.rep) return 0; this.t = SHOW.replay.after + 0.01; }   // straight on to the winner: one cut, not two
       if (!this.replayed && this.t > SHOW.replay.after) { this.replayed = true; if (app.S.replays && this.startReplay()) return 0; }
       if (this.replayed && this.t > SHOW.replay.after) {
         const fin = this.stage === 2; this.phase = fin ? 'crown' : 'result'; this.t = 0; this.warm(1); this.whole = false; P.fx.recall(SHOW.whole * 0.9, this.W);
@@ -6883,9 +6987,17 @@ class Show {
     if (this.rep) { this.endReplay(); this.t = SHOW.replay.after + 0.01; return; }
     if (this.phase === 'result' || this.phase === 'crown') { this.app.hud.result(null); this.next(); }
   }
+  // stepping out to the armour, the battle or four pairs, and back: the draw, the wins and the gold are kept
+  leave() { if (this.rep) { this.endReplay(); this.t = SHOW.replay.after + 0.01; } this.scale = 1; this.slowLeft = 0; this.app.hud && (this.app.hud.versus(null), this.app.hud.result(null)); }
+  rejoin() { if (!this.on || this.app.hud.titleUp) return; if (this.phase === 'intro') this.app.hud.versus(this, this.P); if (this.phase === 'result' || this.phase === 'crown') this.app.hud.result(this, this.W, this.D); }
+  resume() {
+    if (!this.bracket || this.champion) return this.newTournament();
+    if (this.won[this.stage][this.slot]) return this.next();
+    this.startBout();
+  }
   // leaving the tournament for the endless fight, or coming back to it
   setFormat(f) {
-    this.endReplay(); this.app.S.format = f; this.phase = 'idle'; this.app.hud.versus(null); this.app.hud.result(null); this.scale = 1;
+    this.leave(); this.app.S.format = f; this.phase = 'idle';
     if (f !== 'tourney') this.freeCast(true);
   }
   // who stands on which square outside the tournament: the whole roster on four, the two houses on one
@@ -7016,7 +7128,10 @@ class Hud {
     el.style.setProperty('--h2', hex(h.trim)); el.innerHTML = `<h2>${h.name} ${fin ? 'wins the yard' : 'goes through'}</h2><p>${g ? `${g} of 13 pieces now run with gold.` : 'Not a crack to mend.'} ${b}</p>${fin ? '' : ''}`;
     el.hidden = false; document.body.classList.add('cine'); if ($('#bracket').classList.contains('open')) this.drawBracket();
   }
-  replayTag(on) { $('#replay').hidden = !on; document.body.classList.toggle('cine', on); }
+  // hold: another card follows at once, so the picture stays letterboxed between them
+  replayTag(on, hold = false) { $('#replay').hidden = !on; document.body.classList.toggle('cine', on || hold); }
+  // time has passed: a new bout comes up out of the dark instead of the knights jumping to their marks
+  dip() { const el = $('#dip'); el.getAnimations().forEach((a) => a.cancel()); el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }); }
   toggleBracket(on = !$('#bracket').classList.contains('open')) { const el = $('#bracket'); if (on) this.drawBracket(); el.classList.toggle('open', on); el.inert = !on; $('#i-bracket').setAttribute('aria-pressed', String(on)); }
   drawBracket() {
     const s = this.app.show; if (!s || !s.bracket) { $('#bracket').innerHTML = '<h2>The draw</h2><p class="note">The tournament runs with one pair on the field.</p>'; return; }
@@ -7030,7 +7145,7 @@ class Hud {
     app.S.seen = true; if (app.show.on && app.show.bracket) app.show.startBout(); this.syncButtons(); $('#cv').focus();
   }
   orderTaken(k) { const o = VERBS.find((x) => x[0] === k), P = this.app.focus; P && P.say(`${P.fighters[0].name} takes the shout: ${o ? o[1].toLowerCase() : k}.`, 'order', P.fighters[0]); this.syncButtons(); }
-  paceNote() { $('#paceNote').textContent = this.app.S.pace === 'brisk' ? 'Every blow counts double. A round lasts about half a minute.' : 'The design numbers: 300 body, 300 armor, 30 a blow. A round can pass a minute.'; }
+  paceNote() { $('#paceNote').textContent = this.app.S.pace === 'brisk' ? 'Blows bite harder. A round lasts about half a minute.' : 'Lighter blows, so the armor lasts. A round can pass a minute.'; }
   syncButtons() {
     const S = this.app.S, P = this.app.focus, brain = P && P.fighters[0].brain, ord = brain && brain.order, one = (this.app.grid || 1) < 2;
     document.querySelectorAll('[data-k]').forEach((g) => g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(S[g.dataset.k] === b.dataset.v))));
@@ -9086,7 +9201,7 @@ class App {
     if (this.framed) this.post.render(this.scene, this.cam);   // a new size clears the canvas: fill it before the browser paints
   }
   setQuality(q) { const P = this.post; P.level = q === 'low' ? 2 : 0; P.slowT = 0; P.on = q !== 'low' && !!this.R.capabilities.isWebGL2; if (P.w) P.size(P.w, P.h); }
-  get paceDamage() { return this.S.pace === 'brisk' ? 2 : 1; }
+  get paceDamage() { return this.S.pace === 'brisk' ? 1.25 : 0.65; }
   get paceTempo() { return 1; }
   // the pairs on the field now
   get active() { return this.pairs.slice(0, this.grid * this.grid); }
@@ -9117,7 +9232,7 @@ class App {
     this.pairs.forEach((P, i) => { if (i < n) P.setOrigin(sl[i][0], sl[i][1]); P.setVisible(i < n && this.S.mode !== 'battle'); });
     this.world.setField(g);
     if (this.pairs.indexOf(this.focus) >= n) this.setFocus(this.pairs[0]);
-    if (this.show && this.hud) { this.show.endReplay(); this.show.phase = 'idle'; this.hud.versus(null); this.hud.result(null); }
+    if (this.show && this.hud) { this.show.leave(); if (n > 1) this.show.phase = 'idle'; }
     if (this.show && !this.show.on) this.show.freeCast(!!this.hud);
     this.setMode(this.S.mode);
     if (this.director) { this.director.ovDir = null; this.director.snap = true; if (this.director.shot && this.director.shot.kind === 'overhead') this.director.setShot('overhead', 1e9); }
@@ -9149,7 +9264,8 @@ class App {
   step(dt) { for (const P of this.active) P.step(dt); }
   setMode(m) {
     this.S.mode = m;
-    if (this.show && m !== 'duel') { this.show.endReplay(); if (this.hud) { this.hud.versus(null); this.hud.result(null); this.hud.toggleBracket(false); } if (this.show.on || this.show.phase !== 'idle') this.show.phase = 'idle'; }
+    if (this.show && m !== 'duel') { this.show.leave(); if (this.hud) this.hud.toggleBracket(false); }
+    if (this.show && this.hud && m === 'duel') this.show.rejoin();
     if (this.hud && m === 'armor') this.hud.drawer(true);
     document.body.dataset.mode = m;
     $('#duelPanel').hidden = m !== 'duel'; $('#armorPanel').hidden = m !== 'armor';

@@ -118,6 +118,8 @@ class Fighter {
     this.startStep(s, dur, 0.035 + 0.05 * Math.min(1, dist / 0.5), target, d.yaw + this.yaw);
     f.step.fast = true;
   }
+  // how far along its path a stepping foot is at u (0..1)
+  stepEase(st, u) { return st.fast ? 1 - Math.pow(1 - u, 2.2) * (1 - u * 0.6) : easeIO(u); }
   updateFeet(dt) {
     this.stepCD -= dt;
     let stepping = false;
@@ -126,7 +128,7 @@ class Fighter {
       if (f.step) {
         const st = f.step; st.t += dt / st.dur; stepping = true;
         // the target keeps tracking the stance so long steps land where they should
-        const u = clamp(st.t, 0, 1), e = st.fast ? 1 - Math.pow(1 - u, 2.2) * (1 - u * 0.6) : easeIO(u);
+        const u = clamp(st.t, 0, 1), e = this.stepEase(st, u);
         f.p.lerpVectors(st.from, st.to, e); f.p.y = ankleW() + st.lift * Math.sin(Math.PI * Math.min(1, u * 1.08));
         f.yaw = st.yaw0 + angWrap(st.yaw1 - st.yaw0) * e;
         // toe-off (toes down, +pitch) then toes up before the heel lands
@@ -269,7 +271,7 @@ class Fighter {
     // which foot is rear, and the same stance must keep the same number's meaning
     if (this.kinInit && this._wLead && this._wLead !== leadS) this.weight = 1 - this.weight;
     this._wLead = leadS;
-    this.weight = !this.kinInit ? wt : damp(this.weight, wt, 10, dt);
+    this.weight = !this.kinInit ? wt : damp(this.weight, wt, this.drive.prog ? 18 : 10, dt);
     const c = fm[rearS].p.clone().lerp(fm[leadS].p, this.weight);
     const stanceYaw = this.stanceYaw;
     // pelvis height: as low as the guard asks, never so high a planted leg is
@@ -320,7 +322,7 @@ class Fighter {
         // a foot in the air does not hold the hips, except, when this is the
         // target (land), the second half of a step, at where it will land
         let fp = fm[s].p;
-        if (st && st.t > 0.05) { if (!land || st.t < 0.5) continue; fp = this.toModel(st.to, this._stM || (this._stM = v3())); }
+        if (st) { if (!land || st.t < 0.5) continue; fp = this.toModel(st.to, this._stM || (this._stM = v3())); }
         const R = this.legReach(s) + tol, h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
         const hx = q.x + c * h.x + sn * h.z - fp.x, hz = q.z - sn * h.x + c * h.z - fp.z, d = Math.hypot(hx, hz);
         if (d > R) { const k = (d - R) / d; q.x -= hx * k; q.z -= hz * k; hit = true; }
@@ -344,7 +346,20 @@ class Fighter {
         pv.x += h * ax; pv.z += h * az;
         pf.x += h * pv.x; pf.z += h * pv.z;
       }
-      if (ex * ex + ez * ez > 0.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // a teleport (place, knockdown) stays one
+      if (ex * ex + ez * ez > 2.25) { pf.set(pc.x, 0, pc.z); pv.set(0, 0, 0); }   // only a real teleport stays one (place() resets through kinInit)
+    }
+    // a foot in the air is still on the end of a leg: it goes no further from the hip than
+    // the leg is long, and its landing spot comes in with it. Without this a foot could fly
+    // out of reach and, the frame it was planted, snatch the hips half a metre across to it.
+    if (this.kinInit && FOOT_GRIP.on) for (const s of ['l', 'r']) {
+      const f = this.feet[s], st = f.step; if (f.override || !st) continue;
+      const R = this.legReach(s) - 0.004, h = HIP_OFF[s], yaw = P.pelvisYaw || 0, c = Math.cos(yaw), sn = Math.sin(yaw);
+      const hx = pf.x + c * h.x + sn * h.z, hz = pf.z - sn * h.x + c * h.z;
+      const pull = (q) => { const dx = q.x - hx, dz = q.z - hz, d = Math.hypot(dx, dz); if (d <= R) return false; q.x = hx + dx * R / d; q.z = hz + dz * R / d; return true; };
+      if (pull(fm[s].p)) { const w = this.toWorld(fm[s].p, this._air || (this._air = v3())); f.p.x = w.x; f.p.z = w.z; }
+      // the landing spot comes within reach by the time the foot is down, a share of the way each frame
+      const to = this._airTo || (this._airTo = v3()); this.toModel(st.to, to);
+      if (pull(to)) { const w = this.toWorld(to, this._air || (this._air = v3())), k = dt / (Math.max(0, 1 - st.t) * st.dur + dt); st.to.x += (w.x - st.to.x) * k; st.to.z += (w.z - st.to.z) * k; }
     }
     // friction, the last word: hips that still overrun a planted leg's reach (the
     // stance moved faster than the capped spring) are held at it, and only the
@@ -377,8 +392,8 @@ class Fighter {
     // the physics: trunk, arms and sword
     body.step(dt);
     P.anchored = true; P.dt = dt; P.pole = null;
-    this.kinInit = true;
-    rig.solve(P);
+    rig.smFresh = !this.kinInit; this.kinInit = true;
+    rig.solve(P); rig.smFresh = false;
     this.measureKnees(fm);
     rig.write(this.armorOffsets);
     this.group.position.set(this.root.x, 0, this.root.z);
@@ -479,7 +494,7 @@ class Fighter {
   idleLife(g) { // the guard breathes: point drifts a little, weight rocks
     const t = this.time + this.idx * 3.1;
     g.H.x += 0.012 * Math.sin(t * 0.9); g.H.y += 0.01 * Math.sin(t * 1.3 + 1); g.H.z += 0.01 * Math.sin(t * 0.7 + 2);
-    g.b.weight += 0.06 * Math.sin(t * 0.5);
+    g.b.weight += 0.09 * Math.sin(t * 0.8); g.b.cy += 0.05 * Math.sin(t * 0.8 + 0.6); g.b.crouch += 0.012 * Math.sin(t * 1.6); g.b.sway += 0.012 * Math.sin(t * 0.55);
   }
   begin(a) {
     if (this.action && this.action.end) this.action.end(true);
