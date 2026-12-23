@@ -16,7 +16,7 @@
 // pair reaches the App or another pair except through the getters below.
 const TILE = 6;              // side of one tile, m
 const PAIR_ROAM = 2.3;       // a knight's root is kept this close to the tile centre, m
-const RESET_T = { rise: 1.3, mend: 2.1, fight: 2.8, flash: 0.65 };   // s after the fall
+const RESET_T = { rise: 1.3, recall: 1.6, mend: 2.75, fight: 3.5, flash: 0.65, cool: 2.6 };   // s after the fall
 // Body separation between the two knights (Pair.separate). Torso and helm are
 // capsules carried by spine_02 and head, spanning the breastplate's and the helm's
 // rows (Rig.hull, Rig.body.helm); torsoR / helmR (m) their radii; margin (m) the gap
@@ -116,12 +116,12 @@ class Pair {
     app.scene.add(this.group);
     // the patch of arena floor this pair stands on; patches tile without a seam
     this.ground = new T.Mesh(app.world.patchGeo, app.world.patchMat);
-    this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = 0.002; this.ground.receiveShadow = true;
+    this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = 0.004; this.ground.renderOrder = -1; this.ground.receiveShadow = true;
     this.group.add(this.ground);
     this.simT = 0; this._dt = 1 / 90; this.hitStop = 0; this.shake = 0; this.lastBlow = null;
     this.events = []; this.stats = {}; this.history = []; this.falls = { aurel: 0, vesper: 0 };
     this.state = 'fight'; this.t = 0; this.round = 1; this.fightT = 0;
-    this.recorder = null; this.replaying = false;
+    this.recorder = { event: (n, a) => this.app.show && this.app.show.event(this, n, a) }; this.replaying = false;
     this.roam = PAIR_ROAM;
     this.bout = this;   // Combat reports a knight with nothing left through app.bout.onDown
     // the object handed to Fighter/Combat/Brain/FX as their `app`; a recording proxy when tracing
@@ -141,7 +141,8 @@ class Pair {
     this.combat = new Combat(ctx);
     this.fx = new FX(ctx);
     this.patchFx();
-    for (const f of this.fighters) f.brain = new Brain(f);
+    this.capes = this.fighters.map((f) => new Cape(f, this.group));
+    for (const f of this.fighters) { f.brain = new Brain(f); this.dress(f, f.house); }
     this.start(true);
   }
   // --- what Fighter/Combat/Brain/FX read from their `app` -----------------------------------
@@ -169,12 +170,31 @@ class Pair {
     fx.shatter = (...a) => {
       const had = new Set(fx.shards.map((s) => s.obj));
       shatter(...a);
-      for (const s of fx.shards) if (!had.has(s.obj)) s.obj.position.sub(this.origin);
+      for (const s of fx.shards) if (!had.has(s.obj)) { s.obj.position.sub(this.origin); s.f = a[0]; s.piece = a[1]; }
     };
   }
   setOrigin(x, z) {
     this.origin.set(x, 0, z); this.group.position.copy(this.origin); this.group.updateMatrixWorld(true);
   }
+  // --- who fights here: put both knights in their houses' ware, with the gold they arrived with --------
+  cast(a, b, ga = null, gb = null) {
+    this.fx.clear();
+    [[this.fighters[0], a, ga], [this.fighters[1], b, gb]].forEach(([f, id, g]) => { this.dress(f, id); f.gold = Object.assign({}, g || {}); this.showGold(f, 0); });
+  }
+  dress(f, id) {
+    f.house = id; f.name = HOUSES[id].name; paintMaterials(f.M, id);
+    for (const n in f.pieces) paintPiece(f.pieces[n], id);
+    if (f.crestOf !== id) {
+      const p = f.pieces.helmet; p.charges = p.charges.filter((c) => c !== p.plume); dropCrest(p.plume);
+      p.plume = mountCrest(id, p.meshes, p.bone); p.plumeHome = null; p.charges.push(p.plume); f.crestOf = id;
+    }
+    for (const n in f.pieces) for (const [em, r] of f.pieces[n].emblems || []) { em.geometry.dispose(); em.geometry = new T.ExtrudeGeometry(chargeShape(HOUSES[id].charge, r * 0.8), { depth: 0.003, bevelEnabled: false }); }
+    this.capes[f.idx].paint(id);
+    this.fx.trails[f.idx].color && this.fx.trails[f.idx].color.set(HOUSES[id].glow);
+  }
+  // how much of piece n its next mend fills with gold (0..1)
+  goldFor(f, n) { const A = f.armor[n], d = A.broken ? 1 : 1 - A.hp / A.max; return d > 0.12 ? clamp(0.35 + 0.65 * d, 0, 1) : 0; }
+  showGold(f, heat) { for (const n in f.pieces) { const u = f.pieces[n].glaze.userData.u; u.uGold.value = f.gold[n] || 0; u.uHeat.value = heat && f.gold[n] ? heat : 0; } }
   // --- the record ---------------------------------------------------------------------------
   say(text, kind = 'info', f = null) {
     this.events.push({ t: +this.simT.toFixed(2), kind, text, who: f ? f.name : null });
@@ -185,20 +205,21 @@ class Pair {
   // --- a fresh start (first time, or Restart): new tempers, knights at their marks -------------
   start(first = false) {
     const app = this.app, [A, B] = this.fighters;
-    this.state = 'fight'; this.t = 0; this.fightT = 0;
+    this.state = 'fight'; this.t = 0; this.fightT = 0; this.final = false; this.recalled = false;
     if (!first) { this.round = 1; this.falls = { aurel: 0, vesper: 0 }; this.history = []; this.stats = {}; }
+    if (!first && !(app.show && app.show.on)) for (const f of this.fighters) f.gold = {};
     this.fx.clear();
     for (const f of this.fighters) {
       this.clearFighter(f);
       this.combat.reset(f);
-      f.brain.reset();
-      f.rune = f.idx ? app.S.runeB : app.S.runeA;
+      f.brain.reset(app.show ? rivalPersona(f.house) : undefined);
+      const ru = f.idx ? app.S.runeB : app.S.runeA; f.rune = ru === 'own' ? HOUSES[f.house].rune0 : ru; this.showGold(f, 0); this.capes[f.idx].fresh = true;
       this.fx.setRune(f, f.rune);
     }
     const lead = () => (rnd() < 0.5 ? 'l' : 'r');
     A.place(0, -1.1, 0, lead()); B.place(0, 1.1, Math.PI, lead());
     for (const f of this.fighters) { f.setGuard('pflug', 1); f.pose = guardPose('pflug', 1); f.brain.newGuard(); }
-    this.say(`Aurel, ${personaWords(A.persona)}, against Vesper, ${personaWords(B.persona)}.`, 'bout');
+    this.say(`${A.name} ${HOUSES[A.house].title} against ${B.name} ${HOUSES[B.house].title}.`, 'bout');
     if (this.focused && app.hud) app.hud.newPair(this);
   }
   clearFighter(f) {
@@ -230,6 +251,8 @@ class Pair {
     // a knight with no body left goes down (Combat reports it through onDown; this catches any it does not)
     if (this.state === 'fight' && this.combat) for (const f of this.fighters) if (f.hp <= 0 && !f.down) { this.onDown(f, f.opp, null); break; }
     this.updateReset(dt);
+    // molten gold cools
+    for (const f of this.fighters) for (const n in f.gold) { const u = f.pieces[n].glaze.userData.u; if (u.uHeat.value > 0) u.uHeat.value = Math.max(0, u.uHeat.value - dt / RESET_T.cool); }
     if (this.fx) this.fx.update(dt);
   }
   // --- bodies apart: the torso and helm capsules of the two knights never interpenetrate --------
@@ -362,10 +385,12 @@ class Pair {
     D.begin(new Collapse(dir));
     if (!W.action || !['stagger', 'collapse'].includes(W.action.name)) W.begin(new Dodge(0.5, ['pflug', 1]));
     else W.queue.push(new Dodge(0.5, ['pflug', 1]));
-    this.falls[D.house]++;
+    this.falls[D.side]++;
     const blow = this.lastBlow ? this.lastBlow.line : '';
     this.history.push({ n: this.round, winner: W.name, loser: D.name, time: this.fightT, blow, wp: W.persona, dp: D.persona, whp: W.hp, wa: this.combat.armorTotal(W), da: this.combat.armorTotal(D), t: this.simT });
-    this.say(`${D.name} goes down. Both step back to re-arm.`, 'down', W);
+    const show = this.app.show, last = show && show.decides(this, W); this.final = !!last;
+    this.say(last ? `${D.name} goes down and stays down. ${W.name} takes the bout.` : `${D.name} goes down. The gold is already on the fire.`, 'down', W);
+    if (show) { show.onDown(this, D, W); if (last) show.decided(this, D, W); }
     if (this.focused && this.app.director && this.app.director.onDown) this.app.director.onDown(this, D, W);
   }
   // measure positions on the line between the knights, about the tile centre
@@ -375,7 +400,7 @@ class Pair {
     return ax.multiplyScalar(f === A ? -1.1 : 1.1);
   }
   updateReset(dt) {
-    if (this.state === 'fight') return;
+    if (this.state === 'fight' || this.state === 'intro' || this.final) return;
     const t = this.t, [A, B] = this.fighters, R = RESET_T;
     const D = A.down ? A : B.down ? B : null, W = D ? D.opp : null;
     if (this.state === 'down' && t >= R.rise) {
@@ -383,20 +408,24 @@ class Pair {
       if (D && D.action && D.action.name === 'collapse') D.action.rise();
       if (W && (!W.action || W.action.name === 'guard')) { W.goal = this.measureGoal(W); W.maxSpeed = 0.8; }
     }
+    // the pieces lift off the floor and fly home before the plates close over them
+    if (this.state === 'rise' && t >= R.recall && !this.recalled) { this.recalled = true; this.fx.recall(R.mend - R.recall); }
     if (this.state === 'rise' && t >= R.mend) {
+      this.recalled = false;
       this.state = 'mend'; this.mendT = t;
       this.fx.clear();
       for (const f of this.fighters) {
         const order = f.brain ? f.brain.order : null;
         if (f.action && f.action.name === 'collapse') { const a = f.action; f.action = null; a.end && a.end(); }
-        this.combat.reset(f);
+        for (const n in f.pieces) { const g = this.goldFor(f, n); if (g) f.gold[n] = Math.max(f.gold[n] || 0, g); }
+        this.combat.reset(f); this.showGold(f, 1);
         if (f.brain) { f.brain.reset(f.persona); f.brain.order = order; }
         f.down = false;
         if (!f.action) { f.goal = this.measureGoal(f); f.maxSpeed = 0.8; }
         this.mendGlow(f);
       }
       this.round++;
-      this.say(`The armour is whole again. Round ${this.round}.`, 'bout');
+      this.say(`Mended in gold. Round ${this.round}.`, 'bout'); this.sound && this.sound.mend();
     }
     if (this.state === 'mend') {
       // the armour comes back with a warm flash that fades
@@ -407,6 +436,11 @@ class Pair {
         for (const f of this.fighters) { f.goal = null; if (f.brain && !f.action) f.brain.newGuard(); }
       }
     }
+  }
+  // a winner made whole while they stand there: gold in the seams, the plates back on
+  mendOne(f) {
+    for (const n in f.pieces) { const g = this.goldFor(f, n); if (g) f.gold[n] = Math.max(f.gold[n] || 0, g); }
+    const hp = f.hp; this.combat.reset(f); f.hp = hp; this.showGold(f, 1); this.mendGlow(f); this.sound && this.sound.mend();
   }
   // a rising shimmer of glaze-coloured motes over each piece as it is made whole
   mendGlow(f) {
@@ -419,6 +453,8 @@ class Pair {
     }
   }
   setVisible(on) { this.group.visible = on; }
+  // cloth and windmills, on the frame's (slowed) time
+  drape(dt) { for (const c of this.capes) c.update(dt); for (const f of this.fighters) { const g = f.pieces.helmet.plume; if (g && g.userData.spin) g.userData.spin.rotation.z -= dt * (2.2 + 9 * Math.min(1, f.rootVel.length())); } }
   // per rendered frame: point sizes follow the canvas, and pools with nothing alive are not drawn
   fxFrame() {
     const fx = this.fx; if (!fx) return;

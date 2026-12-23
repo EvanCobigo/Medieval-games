@@ -3,175 +3,178 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ceramic knights</title>
-<meta name="claude:search" content="Cartoon low-poly knights in ceramic armor fighting with longswords, live in 3D. Two knights fight on without rounds or ceremony: when one is beaten he goes down, both re-arm and fight again. Show 1 or 4 pairs side by side and tap one to follow it, command a knight to attack, block or dodge, set runes and pace, inspect the rigged armor, or watch a battle of up to 200 knights from an RTS camera. Armor cracks and shatters. Like a medieval sword-fighting sandbox.">
+<meta name="claude:search" content="Watch eight cartoon low-poly knights in glazed ceramic armor fight a longsword tournament in a kiln-yard at dusk, live in 3D. Plates crack, shatter and are mended with glowing gold seams between rounds. Back a knight, follow the bracket, see slow-motion replays, inspect the armor, or watch a battle of up to 200 knights. Medieval sword-fighting physics sandbox.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f8f6f1,#121419);--ink:light-dark(#1d1c1a,#ece8df);--mute:light-dark(#5f5b53,#a7a296);--line:light-dark(#e0dbd0,#2a2d35);--card:light-dark(#efebe2,#1b1e25);--acc:#d39a2e;--dusk:light-dark(#3e5178,#9cb0d8);--cut:light-dark(#b8382d,#e0675a);--aurel:#e9dcbf;--aurelT:#d1a447;--vesper:#7d93c4;--vesperT:#c9ccd6}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#171219;--ink:#f6ecdc;--mute:#beae9e;--line:#43353a;--card:#2b2126;--acc:#f0a63c;--cut:#f0745a;--cool:#a9bff0;--panel:rgba(27,20,25,.95);--gothic:"Grenze Gotisch","UnifrakturMaguntia",Georgia,serif;--edge:max(16px,env(safe-area-inset-left))}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Grenze Gotisch","UnifrakturMaguntia",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
-h1{font-size:clamp(34px,5vw,50px)}
-h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
-header{padding:18px max(4vw,16px) 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
-header p{margin:0;color:var(--mute);max-width:70ch}
-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);border-block:1px solid var(--line);align-items:start}
-#stage{position:sticky;top:0;height:clamp(460px,82vh,860px);background:#6b6a5c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#cv{position:absolute;inset:0;display:block;width:100%;height:100%}
-#load{position:absolute;inset:0;display:grid;place-items:center;color:#f3eee3;font-size:18px;text-align:center;padding:20px;background:#2a2a26}
-/* duel HUD */
-.hud{position:absolute;inset:10px 10px auto 10px;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start;pointer-events:none}
-.fc{background:rgba(18,17,14,.62);color:#f3eee3;border-radius:10px;padding:6px 10px 8px;display:grid;grid-template-columns:auto minmax(48px,1fr) 2.2em 36px;gap:0 7px;align-items:center;max-width:290px;backdrop-filter:blur(3px)}
-.fc.r{justify-self:end}
-.fc .nm{font-family:"Grenze Gotisch",Georgia,serif;font-size:20px;line-height:1.1;grid-column:1/4}
-.fc .tg{font-size:12.5px;color:#cfc8b8;grid-column:1/4;line-height:1.25;margin-bottom:3px}
-.fc .doll{grid-column:4;grid-row:1/span 5;width:36px;height:56px;align-self:start}
-.fc .lb{font-size:12px;color:#cfc8b8;grid-column:1;line-height:1.35}
-.fc .vv{font-size:12px;color:#f3eee3;grid-column:3;text-align:right;font-variant-numeric:tabular-nums;line-height:1.35}
-.bar{height:6px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden;grid-column:2}
-.bar i{display:block;height:100%;width:100%;border-radius:5px;transition:width .25s}
-.bar.hp i{background:linear-gradient(90deg,#b8382d,#e0675a)}
-.bar.ar i{background:linear-gradient(90deg,#bfae86,#efe4c9)}
-.bar.st i{background:linear-gradient(90deg,#5e7fb8,#9cb0d8)}
-#mid{justify-self:center;text-align:center;background:rgba(18,17,14,.66);color:#f3eee3;border-radius:10px;padding:6px 14px;font-size:14px;line-height:1.3}
-#mid b{display:block;font-family:"Grenze Gotisch",Georgia,serif;font-weight:600;font-size:20px}
-#ticker{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(620px,calc(100% - 24px));display:grid;justify-items:center;gap:3px;pointer-events:none}
-#ticker div{background:rgba(18,17,14,.58);color:#f3eee3;border-radius:7px;padding:3px 11px;font-size:14px;text-align:center;transition:opacity .6s;width:fit-content;max-width:100%}
-.stage-btn{position:absolute;right:12px;bottom:12px;pointer-events:auto}
-#ticker div[data-kind=break],#ticker div[data-kind=gap]{box-shadow:inset 3px 0 0 #e0675a}
-#ticker div[data-kind=parry],#ticker div[data-kind=bind]{box-shadow:inset 3px 0 0 #9cb0d8}
-#ticker div[data-kind=down],#ticker div[data-kind=bout]{box-shadow:inset 3px 0 0 var(--acc)}
-#log .lt{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
-#log div[data-kind=break] b,#log div[data-kind=gap] b{color:var(--cut)}
-#log div[data-kind=down] b,#log div[data-kind=bout] b{font-weight:700}
-.fc .doll{overflow:visible}
-/* panel */
-#panel{padding:16px max(2vw,16px) 22px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line)}
-fieldset{border:0;margin:0;padding:0}
-legend{font-weight:700;font-size:15px;margin-bottom:6px}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif}
+h1,h2,h3,p{margin:0}h1,h2{font-family:var(--gothic);font-weight:600;line-height:1}
+main{position:fixed;inset:0}
+#stage{position:absolute;inset:0;overflow:hidden;background:#171219;touch-action:none;user-select:none;-webkit-user-select:none;transition:right .28s cubic-bezier(.2,.8,.2,1)}
+#cv{position:absolute;inset:0;display:block;width:100%;height:100%;outline:0}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;text-align:center;padding:20px;background:#171219;z-index:9}
+#stage::before,#stage::after{content:"";position:absolute;left:0;right:0;height:0;background:#0c090c;z-index:2;transition:height .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#stage::before{top:0}#stage::after{bottom:0}
+.cine #stage::before,.cine #stage::after{height:7vh}
+/* plates */
+.hud{position:absolute;top:max(14px,env(safe-area-inset-top));left:var(--edge);right:var(--edge);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:start;pointer-events:none;z-index:3;transition:opacity .35s,transform .35s}
+.cine .hud,.titled .hud,.bare .hud,.bare #ticker,.bare #tools,.titled #tools,.cine #tools,.titled #ticker{opacity:0;pointer-events:none}
+.cine .hud{transform:translateY(-14px)}
+.fc{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:2px 12px;max-width:470px;width:100%;text-shadow:0 1px 3px rgba(10,5,8,.9)}
+.fc.r{justify-self:end;grid-template-columns:40px minmax(0,1fr)}
+.fc.r .doll{grid-column:1}.fc.r .who,.fc.r .bars{grid-column:2;direction:rtl}.fc.r .who>*,.fc.r .bars>*{direction:ltr}.fc.r .who{text-align:right}
+.who{display:flex;align-items:center;gap:10px;grid-column:1}
+.who>div{flex:1}.badge{display:block;flex:none}
+.nm{font-family:var(--gothic);font-size:30px;line-height:.95}
+.tg{font-size:14px;color:#eadfce;line-height:1.2}
+.pips{display:flex;gap:6px}.pips b{width:13px;height:13px;border:2px solid var(--h2);transform:rotate(45deg);background:rgba(20,12,16,.6)}.pips b.on{background:var(--acc);border-color:#ffe0a0;box-shadow:0 0 12px var(--acc)}
+.pips em{font:600 26px/1 var(--gothic)}
+.doll{width:40px;height:66px;grid-row:1/3;grid-column:2;overflow:visible;filter:drop-shadow(0 1px 3px rgba(10,5,8,.8))}
+.bars{grid-column:1;margin-top:5px;display:grid;gap:3px}
+.bar{position:relative;height:5px;background:rgba(16,10,13,.72);overflow:hidden;border-radius:2px}
+.bar i,.bar u{position:absolute;inset:0;transform-origin:100% 50%}.fc.r .bar i,.fc.r .bar u{transform-origin:0 50%}
+.bar.hp{height:14px;box-shadow:0 0 0 1px var(--h2)}.bar.hp i{background:linear-gradient(#f28a62,#c33c2c)}.bar.hp u{background:#ffe3ad}
+.bar.ar i{background:var(--h1);filter:brightness(1.25)}.bar.st{height:3px}.bar.st i{background:var(--cool)}
+.fc.low .bar.hp{animation:low 1s infinite alternate}@keyframes low{to{box-shadow:0 0 0 1px var(--h2),0 0 16px #f0745a}}
+#mid{text-align:center;text-shadow:0 1px 4px rgba(10,5,8,.9);min-width:104px;padding-top:2px}
+#mid b{display:block;font:600 28px/1 var(--gothic)}#mid span{font-size:14px;color:#eadfce}
+/* captions */
+#ticker{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:min(640px,calc(100% - 32px));display:grid;justify-items:center;gap:5px;pointer-events:none;z-index:3;transition:opacity .3s}
+#ticker div{background:rgba(23,16,20,.8);border-radius:4px;padding:4px 14px;font-size:17px;line-height:1.35;text-align:center;transition:opacity .6s;width:fit-content;max-width:100%}
+#ticker div[data-kind=break],#ticker div[data-kind=gap],#ticker div[data-kind=down]{font-weight:700;color:#ffe2ae}
+#ticker div:first-child:not(:last-child){opacity:.7}
+@media (max-width:1400px){#ticker{bottom:78px}}.drawer #ticker{bottom:78px}
+/* tools */
+#tools{position:absolute;right:var(--edge);bottom:18px;display:flex;gap:6px;z-index:4;transition:opacity .3s}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 13px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:#7a6258;background:#382b31}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#241405;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cool);outline-offset:2px}
+#tools button{background:rgba(27,20,25,.78);min-width:46px;padding:8px 10px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#tools button:hover{background:#382b31}
+#tools svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#i-sound[aria-pressed=true]{background:rgba(27,20,25,.78);color:var(--acc);border-color:var(--line)}#i-sound .wv{opacity:0}#i-sound[aria-pressed=true] .wv{opacity:1}#i-sound[aria-pressed=true] .mu{opacity:0}
+/* title */
+#title{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:flex-end;padding:0 max(6vw,20px) max(8vh,28px);background:linear-gradient(to top,rgba(18,11,16,.93),rgba(18,11,16,.5) 42%,rgba(18,11,16,0) 75%)}
+#title h1{font-size:clamp(56px,11vw,148px);line-height:.82;letter-spacing:-.012em;color:#fff3dc;text-shadow:0 4px 40px rgba(240,120,40,.35)}
+#title p{font-size:clamp(17px,1.7vw,21px);max-width:47ch;margin:20px 0 24px;color:#f1e3cf}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+.go .main{background:var(--acc);border-color:var(--acc);color:#241405;font-weight:700;font-size:18px;padding:12px 24px}.go .main:hover{background:#ffbe5c}
+/* cards */
+#versus{position:absolute;inset:auto 0 0;z-index:4;padding:90px max(4vw,16px) calc(7vh + 22px);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0 28px;align-items:end;background:linear-gradient(to top,rgba(18,11,16,.93),rgba(18,11,16,.62) 60%,rgba(18,11,16,0));animation:up .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{opacity:0;transform:translateY(26px)}}
+.vt{grid-column:1/-1;text-align:center;font:600 24px/1 var(--gothic);color:var(--acc);margin-bottom:6px}
+.vs{display:grid;justify-items:start}.vs.r{justify-items:end;text-align:right}
+.vs h2{font-size:clamp(38px,6vw,82px);line-height:.88;margin-top:8px}.vs .ep{font-size:20px;color:var(--h2)}.vs .ln{margin-top:8px;font-size:17px}.vs .wr{font-size:15px;color:var(--mute);max-width:42ch;margin-bottom:12px}
+.vx{align-self:end;padding-bottom:14px;font:600 26px/1 var(--gothic);color:var(--mute)}
+#result{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:110px 20px calc(7vh + 26px);display:grid;justify-items:center;text-align:center;background:linear-gradient(to top,rgba(18,11,16,.93),rgba(18,11,16,0));animation:up .5s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#result h2{font-size:clamp(38px,6.4vw,86px);line-height:.95;margin-top:10px}#result p{font-size:18px;color:#f1e3cf;margin-top:8px}
+#replay{position:absolute;left:var(--edge);bottom:calc(7vh + 16px);z-index:4;font:600 34px/1 var(--gothic);text-shadow:0 2px 10px #120b10}
+#bracket{position:absolute;left:var(--edge);bottom:80px;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;max-width:min(620px,calc(100% - 32px));max-height:calc(100% - 180px);overflow:auto;visibility:hidden;opacity:0;transform:translateY(12px);transition:.22s}
+#bracket.open{visibility:visible;opacity:1;transform:none}#bracket h2{font-size:30px;margin-bottom:12px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(148px,1fr));gap:16px}.col{display:flex;flex-direction:column;justify-content:space-around;gap:10px}.col h3{font-size:15px;color:var(--mute);font-weight:500;flex:none}
+.mt{border:1px solid var(--line);border-radius:5px;padding:5px 8px}.mt.now{border-color:var(--acc)}.bk{display:flex;gap:8px;align-items:center;min-height:30px}.bk.lost{opacity:.45;text-decoration:line-through}.bk.won{font-weight:700;color:#ffd890}.tbd{color:var(--mute);font-size:14px}
+/* drawer */
+#panel{position:absolute;top:0;right:0;bottom:0;width:372px;background:var(--panel);border-left:1px solid var(--line);z-index:7;padding:18px 20px 30px;overflow:auto;overscroll-behavior:contain;visibility:hidden;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility .28s;display:flex;flex-direction:column;gap:18px}
+.drawer #panel{visibility:visible;transform:none}.drawer #stage{right:372px}
+.ph{display:flex;justify-content:space-between;align-items:center}.ph h2{font-size:32px}
+#duelPanel,#battlePanel,#armorPanel{display:grid;gap:18px}#battlePanel fieldset,#armorPanel fieldset{margin-top:0!important}
+fieldset{border:0;margin:0;padding:0}legend{font-weight:700;margin-bottom:7px;padding:0}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
-button{font:inherit;font-size:15px;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1d1406;font-weight:700}
-button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--dusk);outline-offset:2px}
-.cmd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.cmd button{text-align:left;line-height:1.15;padding:6px 8px;font-size:14px}
-.cmd button small{display:block;color:var(--mute);font-size:12px}
-.cmd button[aria-pressed=true] small{color:#3b2a08}
-.verbs button{text-align:center;font-size:16px;padding:8px 6px}
-.verbs button b{font-weight:700}
-.verbs kbd{font:12px/1 inherit;border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin-left:3px;color:var(--mute)}
-.verbs button[aria-pressed=true] kbd{color:#3b2a08;border-color:#3b2a08}
-.sub{margin:12px 0 5px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
-.note{font-size:14px;color:var(--mute);margin:4px 0 0}
-.seg.pairs button{min-width:52px}
-.seg.pairs kbd{font:12px/1 inherit;border:1px solid var(--line);border-radius:4px;padding:1px 4px;margin-left:3px;color:var(--mute)}
-#log{font-size:14px;max-height:220px;overflow:auto;border-top:1px solid var(--line);padding-top:8px;display:grid;gap:3px;color:var(--mute)}
-#log div b{color:var(--ink);font-weight:500}
-.sel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;font-size:15px}
-select{font:inherit;font-size:15px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 8px}
-/* armor mode */
-#pieces{display:grid;gap:4px}
-#pieces .row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:stretch}
-#pieces .row button{min-height:40px;padding:6px 10px;font-size:15px}
-#pieces .eye{padding:0;font-size:18px}
-#pieces .eye[aria-pressed=false]{opacity:.55}
-#pieces .pick{display:grid;grid-template-columns:minmax(0,1fr);gap:0;text-align:left;line-height:1.3}
-#pieces .pick span:last-child{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
-#pieces .eye svg{width:20px;height:20px;vertical-align:middle}
-#pieces .pick[aria-current=true]{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.cmd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cmd button{padding:8px 6px;line-height:1.2}
+.cmd small{display:block;color:var(--mute);font-size:13px;margin-top:2px}.cmd button[aria-pressed=true] small{color:#3b2208}
+kbd{font:13px/1 inherit;border:1px solid currentColor;opacity:.75;border-radius:3px;padding:1px 5px}
+.note{font-size:14.5px;color:var(--mute);margin-top:7px}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;font-size:14.5px;color:var(--mute);align-items:center}
+.sel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 12px;align-items:center;font-size:15px}
+select{font:inherit;font-size:15px;min-height:44px;width:100%;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 8px}
+#log{font-size:14.5px;max-height:220px;overflow:auto;border-top:1px solid var(--line);padding-top:9px;display:grid;gap:3px;color:var(--mute)}#log b{color:var(--ink);font-weight:500}#log .lt{font-variant-numeric:tabular-nums;font-size:13px}
+#log div[data-kind=break] b,#log div[data-kind=gap] b{color:var(--cut)}#log div[data-kind=down] b,#log div[data-kind=bout] b{font-weight:700}
+#pieces{display:grid;gap:4px}#pieces .row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px}
+#pieces .eye{padding:0}#pieces .eye[aria-pressed=true]{background:var(--card);border-color:var(--line);color:var(--ink)}#pieces .eye[aria-pressed=false]{opacity:.5}#pieces .eye svg{width:20px;height:20px;vertical-align:middle}
+#pieces .pick{display:grid;text-align:left;line-height:1.3}#pieces .pick span:last-child{color:var(--mute);font-size:13px}#pieces .pick[aria-current=true]{border-color:var(--acc)}
 #tot{font-size:15px;color:var(--mute)}
-dl{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:5px 12px;margin:0;font-size:15px}
-dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
-#detail h3{margin:0 0 6px;font-size:18px}
-.cutrow{display:grid;grid-template-columns:auto minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px;margin-top:8px}
-.cutrow output{color:var(--mute);text-align:right}
-input[type=range]{width:100%;accent-color:var(--cut);min-height:32px}
-#notes{padding:clamp(28px,4vw,56px) max(4vw,16px)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 34px;max-width:1240px}
-.grid p{margin:0;max-width:62ch}
-.grid strong{display:block;font-size:17px;margin-bottom:2px}
-code{font-size:.92em;background:var(--card);padding:0 4px;border-radius:4px}
-@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}#stage{position:relative;height:clamp(420px,70vh,640px)}#panel{border-left:0}}
-@media(max-width:640px){#stage{height:clamp(380px,112vw,560px)}.hud{inset:6px 6px auto 6px;gap:6px}#mid{max-width:30vw}.fc{grid-template-columns:auto minmax(22px,1fr) 1.9em;gap:0 5px;padding:5px 7px 6px}.fc .lb,.fc .vv{font-size:11px}.fc .doll{display:none}.fc .nm{font-size:17px}.fc .tg{display:none}#mid{font-size:12px;padding:4px 8px}#mid b{font-size:16px}#ticker div{font-size:13px}}
+dl{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr);gap:5px 12px;margin:0;font-size:15px}dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}#detail h3{margin:0 0 6px;font-size:18px}
+.cutrow{display:grid;grid-template-columns:auto minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px;margin-top:8px}.cutrow output{color:var(--mute);text-align:right}input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+details{border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:700;min-height:32px}details p{font-size:15px;color:var(--mute);margin-top:10px}details strong{color:var(--ink)}
+@media(max-width:820px){
+ .hud{gap:8px;top:max(8px,env(safe-area-inset-top))}.fc,.fc.r{grid-template-columns:minmax(0,1fr)}.fc .doll,.tg,.who .bd{display:none}.fc.r .who,.fc.r .bars{grid-column:1}.nm{font-size:21px}.who{gap:6px}.pips b{width:10px;height:10px}.pips{gap:4px}#mid{min-width:66px}#mid b{font-size:19px}#mid span{font-size:12.5px;display:block;line-height:1.1}
+ #ticker{bottom:76px}#ticker div{font-size:15px}#camName{display:none}
+ #versus{gap:0 12px;padding-inline:14px}.vs .wr,.vx,.vs .badge{display:none}.vs .ln{font-size:15px;margin-bottom:10px}.vs .ep{font-size:16px}.vs h2{font-size:clamp(30px,9.5vw,44px)}#versus{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #panel{top:auto;left:0;width:auto;height:52%;border-left:0;border-top:1px solid var(--line);transform:translateY(100%)}.drawer #stage{right:0;bottom:52%}
+ .cols{grid-template-columns:repeat(3,132px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
-<body>
-<header>
-  <h1>Ceramic knights</h1>
-  <p>Cartoon knights of House Aurel and House Vesper, big in the helm and short in the limb, fight in ceramic armor with longswords. Two knights fight on and on: a beaten knight goes down, both re-arm, and they go again. Put one or four pairs side by side, each on its own square of ground and each simulated live, or watch a battle of up to two hundred.</p>
-</header>
+<body class="titled">
 <main>
   <section id="stage" aria-label="3D view of the knights fighting">
-    <canvas id="cv"></canvas>
+    <canvas id="cv" tabindex="-1"></canvas>
     <div class="hud" id="hud">
-      <div class="fc" id="fcA" aria-label="Knight of Aurel status"></div>
-      <div id="mid" aria-live="polite"></div>
-      <div class="fc r" id="fcB" aria-label="Knight of Vesper status"></div>
+      <div class="fc" id="fcA" role="group" aria-label="Knight on the left"></div>
+      <div id="mid"></div>
+      <div class="fc r" id="fcB" role="group" aria-label="Knight on the right"></div>
     </div>
     <div id="ticker" aria-live="polite"></div>
+    <div id="versus" role="group" aria-label="The next bout" hidden></div>
+    <div id="result" role="status" hidden></div>
+    <div id="replay" hidden>Replay</div>
+    <div id="bracket" role="region" aria-label="Tournament draw"></div>
+    <div id="tools">
+      <button id="i-bracket" aria-pressed="false">The draw</button>
+      <button id="i-cam" aria-label="Change camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4z"/></svg><span id="camName">Director</span></button>
+      <button id="i-sound" data-t="sound" aria-label="Turn sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wv" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="mu" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+      <button id="i-set" aria-expanded="false" aria-controls="panel" aria-label="Settings and modes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+    </div>
+    <div id="title">
+      <h1>Ceramic<br>knights</h1>
+      <p>Eight knights in glazed armor. One kiln-yard, one evening. What shatters is mended in gold, and goes back out to fight.</p>
+      <div class="go"><button class="main" id="enter">Watch the tournament</button><button id="enterBattle">Watch a battle</button><button id="enterQuiet">Watch without sound</button></div>
+    </div>
     <div id="load">Firing the armor…</div>
   </section>
-  <aside id="panel">
-    <fieldset><legend>View</legend><div class="seg" data-k="mode">
-      <button data-v="duel">The fight</button><button data-v="armor">The armor</button></div></fieldset>
+  <aside id="panel" aria-label="Settings and modes">
+    <div class="ph"><h2>The yard</h2><button id="b-close">Close</button></div>
+    <fieldset><legend>Watch</legend><div class="seg" data-k="mode"><button data-v="duel">The fight</button><button data-v="armor">The armor</button></div></fieldset>
     <div id="duelPanel">
-      <fieldset><legend>Pairs</legend><div class="seg pairs" data-k="pairs" aria-label="Pairs of knights on the field">
-        <button data-v="1" aria-label="1 pair">1</button><button data-v="4" aria-label="4 pairs, 2 by 2">4</button><button id="b-next" hidden>Next pair <kbd>N</kbd></button></div>
-        <p class="note" id="pairNote"></p></fieldset>
-      <fieldset style="margin-top:14px"><legend>Fight</legend><div class="seg">
-        <button id="b-pause" data-t="paused">Pause</button><button id="b-slow" data-t="slow">Slow motion</button><button id="b-new">Restart</button></div></fieldset>
-      <fieldset style="margin-top:14px"><legend>Camera</legend><div class="seg" data-k="cam">
-        <button data-v="director">Director</button><button data-v="close">Close</button><button data-v="overhead">Overhead</button><button data-v="free">Free</button></div></fieldset>
-      <fieldset style="margin-top:14px"><legend>Pace</legend><div class="seg" data-k="pace">
-        <button data-v="game">Game numbers</button><button data-v="brisk">Brisk ×2</button></div>
-        <p class="note" id="paceNote"></p></fieldset>
-      <fieldset style="margin-top:14px"><legend>Command Aurel of the pair in focus</legend>
-        <div class="cmd verbs" id="verbs"></div>
-        <p class="note">Three moves carry the fight. <b>Attack</b> strikes. <b>Block</b> catches a blow on the blade: raised early it holds but costs stamina and gives ground, raised in the last moment it turns the blow aside for a riposte. <b>Dodge</b> steps straight back: a committed blow falls short, and the knight who stepped back can answer it.</p>
-        <p class="note">The order is carried out at the next opening. Orders are suggestions; a knight in trouble defends first.</p></fieldset>
-      <fieldset style="margin-top:14px"><legend>Runes and temper</legend>
-        <div class="sel"><label for="runeA">Aurel's rune</label><select id="runeA"><option value="none">None</option><option value="keen">Keen (+40% damage)</option><option value="swift">Swift (+30% speed)</option></select>
-        <label for="runeB">Vesper's rune</label><select id="runeB"><option value="none">None</option><option value="keen">Keen (+40% damage)</option><option value="swift">Swift (+30% speed)</option></select></div>
-        <p class="note">Runes apply to every pair. Each knight's temper is rolled when its pair starts and shown on its card.</p></fieldset>
-      <fieldset style="margin-top:14px"><legend>Sound</legend><div class="seg"><button id="b-sound" data-t="sound">Sound</button></div></fieldset>
-      <div id="log" aria-label="Log of the pair in focus"></div>
+      <fieldset><legend>On the field</legend><div class="seg" data-k="pairs"><button data-v="1">One pair</button><button data-v="4">All eight at once</button></div>
+        <div class="seg" id="fmtRow" data-k="format" style="margin-top:6px"><button data-v="tourney">Tournament</button><button data-v="endless">Endless</button></div>
+        <p class="note" id="pairNote"></p><button id="b-next" style="margin-top:7px" hidden>Next pair <kbd>N</kbd></button></fieldset>
+      <fieldset><legend>Camera</legend><div class="seg" data-k="cam"><button data-v="director">Director</button><button data-v="close">Close</button><button data-v="overhead">Overhead</button><button data-v="free">Free</button></div></fieldset>
+      <fieldset><legend>Playback</legend><div class="seg"><button data-t="paused">Pause</button><button data-t="slow">Slow motion</button><button id="b-new">Start over</button></div>
+        <div class="seg" style="margin-top:6px"><button data-t="cinema">Slow the big moments</button><button data-t="replays">Replays</button></div></fieldset>
+      <fieldset><legend>Pace</legend><div class="seg" data-k="pace"><button data-v="brisk">Brisk</button><button data-v="game">Design numbers</button></div><p class="note" id="paceNote"></p></fieldset>
+      <fieldset><legend>Shout to the knight on the left</legend><div class="cmd" id="verbs"></div><p class="note">They act on it at the next opening, unless they are busy staying alive.</p></fieldset>
+      <fieldset><legend>Runes</legend><div class="sel"><label for="runeA">Left</label><select id="runeA"><option value="own">The knight's own</option><option value="none">None</option><option value="keen">Keen (+40% damage)</option><option value="swift">Swift (+30% speed)</option></select>
+        <label for="runeB">Right</label><select id="runeB"><option value="own">The knight's own</option><option value="none">None</option><option value="keen">Keen (+40% damage)</option><option value="swift">Swift (+30% speed)</option></select></div></fieldset>
+      <div id="log" aria-label="Log of the fight in focus"></div>
     </div>
     <div id="armorPanel" hidden>
-      <fieldset><legend>Clip</legend><div class="seg" id="clips"></div><p class="note">Clips baked from the live technique generators into the model file.</p></fieldset>
-      <fieldset style="margin-top:14px"><legend>Inspect</legend><div class="seg">
-        <button data-a="explode">Exploded</button><button data-a="section">Section cut</button><button data-a="wire">Wireframe</button><button data-a="colliders">Colliders</button><button data-a="skeleton">Skeleton</button><button data-a="under">Padded body</button></div>
+      <fieldset><legend>Knight</legend><select id="houseSel" aria-label="Whose armor to show"></select></fieldset>
+      <fieldset><legend>Move</legend><div class="seg" id="clips"></div></fieldset>
+      <fieldset><legend>Inspect</legend><div class="seg"><button data-a="explode">Exploded</button><button data-a="section">Section cut</button><button data-a="wire">Wireframe</button><button data-a="colliders">Colliders</button><button data-a="skeleton">Skeleton</button><button data-a="under">Padded body</button></div>
         <label class="cutrow" id="cutrow" hidden><span>Cut at</span><input id="cut" type="range" min="-0.30" max="0.30" step="0.005" value="0.01" aria-label="Section cut position, left to right"><output id="cutv">0.01 m</output></label></fieldset>
-      <fieldset style="margin-top:14px"><legend>House</legend><div class="seg" data-k="house">
-        <button data-v="aurel">Aurel</button><button data-v="vesper">Vesper</button></div></fieldset>
-      <div id="pieces" aria-label="Armor pieces" style="margin-top:14px"></div>
-      <div id="tot"></div>
-      <div id="detail" hidden></div>
+      <div id="pieces" aria-label="Armor pieces"></div><div id="tot"></div><div id="detail" hidden></div>
     </div>
+    <fieldset><legend>Sound and picture</legend><div class="seg"><button id="b-sound" data-t="sound">Sound</button><button data-t="music">Music</button></div>
+      <div class="seg" data-k="quality" style="margin-top:6px"><button data-v="auto">Auto quality</button><button data-v="high">High</button><button data-v="low">Low</button></div></fieldset>
+    <details><summary>Keys</summary><div class="keys" style="margin-top:8px"><kbd>C</kbd><span>Camera</span><kbd>M</kbd><span>Sound</span><kbd>T</kbd><span>The draw</span><kbd>O</kbd><span>This panel</span><kbd>1</kbd><span>Back the left</span><kbd>2</kbd><span>Back the right</span><kbd>Enter</kbd><span>Skip a card</span><kbd>Space</kbd><span>Pause</span><kbd>H</kbd><span>Hide the display</span></div></details>
+    <details><summary>How the fight works</summary>
+      <p><strong>Nothing is canned.</strong> Each blow is driven from the feet up: step, hips, chest, shoulder, elbow, wrist. Blades are solid and push on each other, so a cut can glance, bind or be knocked aside.</p>
+      <p><strong>Three heights.</strong> A blow goes to the head, body or thigh. The defender has to guess which. Early, the blade holds and costs stamina. In the last tenth of a second, it is a parry and opens a riposte.</p>
+      <p><strong>Thirteen plates.</strong> Each piece cracks as it takes damage and shatters into shards cut from its own shape. After that, blows land on padding, and a point can go right through.</p>
+      <p><strong>Gold seams.</strong> Between rounds the shards fly home and the cracks fill with gold. Seams stay for the whole tournament, so a champion shows every bout it took. They are as strong as new plate.</p>
+      <p><strong>A battle of hundreds.</strong> Battle knights play moves recorded from this same solver, posed on the graphics card in one draw call.</p></details>
   </aside>
 </main>
-<section id="notes">
-  <h2>How the fight works</h2>
-  <div class="grid" id="notegrid">
-    <p><strong>Two knights, no bouts</strong>There are no rounds to win, no salutes and no bows. Two knights fight on. When one has no body points left he goes down on a knee and the other steps back; he gets up, the armor of both is made whole again in a short glow, and they fight on. The card in the middle counts how often each has gone down.</p>
-    <p><strong>Pairs side by side</strong>A pair of knights is a self-contained unit: its two knights, their minds, the blows between them, the sparks and shards, and one square of ground. Choose one or four pairs; four are laid out as a 2 by 2 grid, edge to edge with no rope between them and one fence round the whole field. Every pair is simulated in full. Tap or click a pair, or press N, to follow it; the cards, log, orders and close cameras go with it.</p>
-    <p><strong>Motion from the body outward</strong>The knights do not play canned animations. A blow is driven as a kinetic chain: the step and the hips start it, the chest turns, then the shoulder, elbow and wrist follow, each joint lagging the one before it, so the arms move fluidly and the blade carries its own weight. After a blow the sword comes back to a ready guard.</p>
-    <p><strong>Blades that push on each other</strong>When two swords meet, the contact is found every step and each blade receives an equal and opposite push along the contact normal. A blade glances off, binds or is knocked aside; it does not pass through the other. Whether the meeting counts as a parry, a held block, a bind or a beaten blade then decides what happens next.</p>
-    <p><strong>Run through</strong>A point that reaches a spot no intact plate covers, such as bare padding, the place a shattered piece used to be, the visor or the gap under the arm, goes in instead of ringing off. A thrust impales when its point is aimed into the body; a cut only when its point leads. The extra damage depends on where it lands and how deep it goes: most at the neck and through the visor, then the chest and the belly, then the thigh, least through a hand. A thin limb can be run clean through. The wounded knight is held doubled over the blade for a moment, then thrown off it as it comes out.</p>
-    <p><strong>Attack, block, dodge</strong>A block raised early holds the blow on the blade, but costs stamina and pushes the blocker back; with no stamina left the guard breaks. Raised in the last tenth of a second it is a parry, which turns the blow aside and opens the attacker to a riposte. A dodge is a quick step straight back: a blow already committed falls short, and the knight who stepped back can strike into it.</p>
-    <p><strong>How the knights think</strong>Each knight has a temper: aggression, skill, cunning, patience and a style. He reads an attack only after a reaction time, then blocks (late, for a parry, if skilled enough to risk it), dodges back and answers, counters into a slow attack, or trusts his armor and trades. He remembers what was parried and what landed, goes for cracked and broken pieces, works the bind, and keeps to his own square.</p>
-    <p><strong>Armor that breaks</strong>300 body and 300 armor over thirteen pieces, 30 a blow, 15% of it through intact armor. Pieces crack as they lose points and shatter into shards cut from their own geometry; blows then land on padding. Keen adds 40% damage, Swift 30% tempo, and a tired knight is slower.</p>
-    <p><strong>Made to read from above</strong>Each knight is 866 flat-shaded triangles, sword included, on a cartoon body 1.28 m tall with stubby arms and legs, an oversized bucket helm with a crest, broad pauldrons and a stripe down the chest in the house colour, so Aurel (cream and red) and Vesper (blue and navy) tell apart at a glance. A padded body is skinned to a 22-bone skeleton and each armor piece rides its own bone.</p>
-    <p><strong>Watching and commanding</strong>The director camera keeps to one side of the focused pair and cuts between framings. Close sits over Aurel's shoulder. Overhead looks down at a steady heading, as in a strategy game: on the whole field when there are several pairs, on the middle of the fight when there is one. Free lets you orbit with a mouse or finger. Orders go to Aurel of the pair in focus. Sound is synthesized live and starts off.</p>
-    <p><strong>A battle of hundreds</strong>The battle does not solve each knight live. The live solver bakes every move once into a texture of bone poses, and the graphics card poses all the knights from it in one draw call, blending between moves. Each knight finds a free enemy nearby, keeps out of its neighbours' way, attacks, blocks, parries or dodges by a roll of its own skill, and falls when its strength runs out.</p>
-  </div>
-</section>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>

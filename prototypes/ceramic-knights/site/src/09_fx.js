@@ -375,7 +375,7 @@ class FX {
       P.plumeHome = P.plumeHome || { parent: pl.parent, p: pl.position.clone(), q: pl.quaternion.clone(), s: pl.scale.clone() };
       const wp = v3(), wq = new T.Quaternion(), ws = v3(); pl.getWorldPosition(wp); pl.getWorldQuaternion(wq); pl.getWorldScale(ws);
       this.app.scene.add(pl); pl.position.copy(wp); pl.quaternion.copy(wq); pl.scale.copy(ws);
-      const bb = new T.Box3(v3(-0.03, -0.02, -0.08), v3(0.03, 0.09, 0.03));
+      const bb = pl.userData.bb || new T.Box3(v3(-0.03, -0.02, -0.08), v3(0.03, 0.09, 0.03));
       this.addBody(pl, dirW.clone().multiplyScalar(1.4).add(v3(0, 1.6, 0)), bb, false, true);
     }
     // dust and flecks
@@ -398,6 +398,7 @@ class FX {
     this.sparks.update(dt); this.streaks.update(dt); this.dust.update(dt); this.chips.update(dt);
     const tmp = v3(), dq = new T.Quaternion();
     for (const s of this.shards) {
+      if (s.recall) { this.recallStep(s, dt); continue; }
       if (s.rest || s.hidden) continue;
       const o = s.obj;
       s.v.y -= 9.8 * dt * (s.light ? 0.55 : 1);
@@ -440,7 +441,7 @@ class FX {
     for (const f of this.app.fighters) {
       const tr = this.trails[f.idx], W = f.swordW;
       const vTip = W.tip.distanceTo(W.prevTip) / Math.max(1e-4, dt);
-      const a = f.action, swinging = a && (a.phase === 'strike' || a.phase === 'extend') ;
+      const a = f.action, swinging = this.app.replaying ? f.repSwing : a && (a.phase === 'strike' || a.phase === 'extend');
       const want = clamp((vTip - 3.5) / 5, 0, 1) * (swinging ? 1 : 0);
       tr.level = damp(tr.level, want, 30, dt);
       tr.tick(dt);
@@ -456,6 +457,23 @@ class FX {
     const sc = R.domElement.height / (2 * Math.tan(T.MathUtils.degToRad(cam.fov) / 2));
     this.sparks.mat.uniforms.uScale.value = sc; this.dust.mat.uniforms.uScale.value = sc;
     for (const t of this.trails) t.draw(cam.position);
+  }
+  // put a fallen crest back on its helm
+  homePlume(p) { if (p.plume && p.plumeHome && p.plume.parent !== p.plumeHome.parent) { p.plumeHome.parent.add(p.plume); p.plume.position.copy(p.plumeHome.p); p.plume.quaternion.copy(p.plumeHome.q); p.plume.scale.copy(p.plumeHome.s); } }
+  // every shard goes back to the knight it came from, glowing, over dur seconds
+  // only: just this knight's pieces
+  recall(dur, only = null) {
+    const hot = this.hotMat || (this.hotMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.4, emissive: new T.Color(1, 0.5, 0.12), emissiveIntensity: 1.6 }));
+    for (const s of this.shards) { if (!s.f || !s.f.pieces[s.piece] || (only && s.f !== only)) continue; s.recall = { t: -rnd() * 0.25 * dur, dur: dur * 0.75, from: s.obj.position.clone(), q: s.obj.quaternion.clone(), off: v3(rr(-0.05, 0.05), rr(-0.05, 0.05), rr(-0.05, 0.05)) }; if (s.own) s.obj.material = hot; }
+    this.app.sound && this.app.sound.recall(dur);
+  }
+  recallStep(s, dt) {
+    const r = s.recall; r.t += dt; if (r.t < 0) { s.obj.position.y = r.from.y + 0.05 * (1 + r.t); return; }
+    const u = clamp(r.t / r.dur, 0, 1), e = u * u * (3 - 2 * u), f = s.f, b = f.rig.mP[f.pieces[s.piece].bone]; if (!b) return;
+    const to = f.toWorld(b.clone()).add(r.off); s.obj.position.lerpVectors(r.from, to, e); s.obj.position.y += Math.sin(Math.PI * e) * 0.55;
+    s.obj.rotateY(dt * 9 * (1 - u)); s.obj.rotateX(dt * 6 * (1 - u)); if (s.own) s.obj.scale.setScalar(lerp(1, 0.55, u * u));
+    if (rnd() < dt * 9) this.sparks.emit(s.obj.position, v3(rr(-0.2, 0.2), rr(0, 0.4), rr(-0.2, 0.2)), 0.5, 0.03, 0.008, 0xffd890, 0xff7a20, 1.5, -0.4, 0.9);
+    if (u >= 1) s.obj.visible = false;
   }
   onSwing(f, act) { this.app.sound && this.app.sound.swoosh(act, f); }
   onStepStart() {}

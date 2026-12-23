@@ -20,8 +20,10 @@ class ArmorView {
     this.built = true;
     const CUT = new T.Color(0xc23a2e);
     const patch = (m) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n if (!gl_FrontFacing) gl_FragColor = vec4(${CUT.r.toFixed(3)},${CUT.g.toFixed(3)},${CUT.b.toFixed(3)},1.0);`); }; m.customProgramCacheKey = () => 'sec1'; return m; };
+    // the ware's pattern and the section cut in one program
+    const glazePatch = () => { const m = crackPatch(new T.MeshPhysicalMaterial({ roughness: 0.26, clearcoat: 0.85, clearcoatRoughness: 0.14 })), a = m.onBeforeCompile; patch(m); const b = m.onBeforeCompile; m.onBeforeCompile = (sh) => { a(sh); b(sh); }; m.customProgramCacheKey = () => 'glaze2-cut'; return m; };
     const M = this.M = {
-      glaze: patch(new T.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.18 })),
+      glaze: glazePatch(),
       trim: patch(new T.MeshStandardMaterial({ roughness: 0.3 })), bisque: patch(new T.MeshStandardMaterial({ roughness: 0.92 })),
       padding: patch(new T.MeshStandardMaterial({ roughness: 0.96 })), leather: patch(new T.MeshStandardMaterial({ roughness: 0.62 })),
       iron: patch(new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.8 })), gambeson: patch(new T.MeshStandardMaterial({ roughness: 0.96 })),
@@ -31,7 +33,7 @@ class ArmorView {
       collider: new T.MeshBasicMaterial({ color: 0x37e07a, wireframe: true, transparent: true, opacity: 0.8, depthTest: false }),
     };
     this.ARM = ['glaze', 'trim', 'bisque', 'padding', 'leather', 'iron'];
-    this.HL = {}; for (const k of this.ARM) this.HL[k] = patch(M[k].clone());
+    this.HL = {}; for (const k of this.ARM) this.HL[k] = k === 'glaze' ? glazePatch() : patch(M[k].clone());
     const k = this.root = T.SkeletonUtils.clone(app.gltf.scene);
     k.position.set(0, 0, 0); app.scene.add(k); k.updateMatrixWorld(true);
     this.bones = {}; this.rest = {}; this.pieces = {}; this.colliders = []; this.under = []; this.sockets = {}; this.swordMeshes = [];
@@ -96,6 +98,8 @@ class ArmorView {
     M.glaze.color.setHex(h.glaze); M.trim.color.setHex(h.trim); M.trim.metalness = h.trimMetal; M.bisque.color.setHex(h.bisque);
     M.padding.color.setHex(h.padding); M.gambeson.color.setHex(h.gamb); M.leather.color.setHex(h.leather); M.iron.color.setHex(h.iron);
     M.cloth.color.setHex(h.cloth); M.charge.color.setHex(h.trim); M.charge.metalness = h.trimMetal;
+    for (const g of [M.glaze, this.HL.glaze]) { const u = g.userData.u; u.uPat.value = PATTERNS[h.pattern] || 0; u.uCol2.value.setHex(h.glaze2); u.uYR.value.set(0.55, 1.5); }
+    dropCrest(this.crest); this.crest = mountCrest(this.app.S.house, this.pieces.helmet.meshes, this.pieces.helmet.ex.armor_bone);
     M.blade.color.setHex(h.blade); M.rune.color.setHex(h.rune);
     for (const k in this.HL) { this.HL[k].color.copy(M[k].color); this.HL[k].metalness = M[k].metalness; this.HL[k].emissive = new T.Color(0x5a3a08); this.HL[k].emissiveIntensity = 0.55; }
     this.charges.forEach((c) => c());
@@ -166,6 +170,7 @@ class ArmorView {
     this.colliders.forEach((m) => (m.visible = on && S.colliders));
     this.skel.visible = on && S.skeleton; this.axes.forEach((a) => (a.visible = S.skeleton));
     for (const p of Object.values(this.pieces)) p.meshes.forEach((m) => (m.visible = !S.hidden.includes(p.name)));
+    if (this.crest) this.crest.visible = !S.hidden.includes('helmet');
   }
   play(name) {
     this.S.clip = name;

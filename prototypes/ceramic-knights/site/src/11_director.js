@@ -24,9 +24,17 @@ class Director {
   get pair() { return this.app.focus; }
   // a new pair in focus (or a restart): open on a wide shot from a fresh side
   newPair() { this.side = rnd() < 0.5 ? 1 : -1; this.ovDir = null; this.setShot(this.app.S.cam === 'director' ? 'establish' : 'wide', 4.5); }
-  onDown() { if (this.app.S.cam === 'director' && this.shot && !['wide', 'high', 'establish'].includes(this.shot.kind)) this.setShot('wide', 4.5); }
+  onDown() {}
+  // the show's own shots; they play in the Director view and leave the other cameras alone
+  get showing() { return this.app.S.cam === 'director' && !this.hold; }
+  intro() { if (!this.showing) return; this.side = rnd() < 0.5 ? 1 : -1; this.setShot('portrait', 2.3, { who: 0, then: () => this.setShot('portrait', 2.3, { who: 1, then: () => this.setShot('wide', 4) }) }); }
+  finish(D, W) { if (this.showing) this.setShot('finish', 2.6, { f: D, g: W, then: () => this.setShot('low', 5) }); }
+  replay(D, W) { if (!this.showing) return; this.side = -this.side; this.setShot('replay', 60, { f: D, g: W }); }
+  victory(W) { if (this.showing) this.setShot('victory', 60, { f: W }); }
+  at(f) { return f.root.clone().add(this.pair.origin).setY(0); }
   setShot(kind, dur, opt = {}) { if (this.pair) this.pickSide(); this.shot = { kind, dur, t: 0, a0: rr(-0.5, 0.5), ...opt }; this.snap = true; return this.shot; }
   nextShot() {
+    if (this.shot && this.shot.then) { const n = this.shot.then; this.shot.then = null; return n(); }
     const last = this.shot && this.shot.kind;
     const k = weighted([{ v: 'wide', w: last === 'wide' ? 0.6 : 3 }, { v: 'low', w: last === 'low' ? 0 : 1.6 }, { v: 'over', w: last === 'over' ? 0.5 : 2.2 }, { v: 'high', w: last === 'high' ? 0 : 0.6 }, { v: 'three', w: last === 'three' ? 0 : 1.6 }]);
     const who = rnd() < 0.5 ? 0 : 1;
@@ -54,7 +62,7 @@ class Director {
         const dir = n.clone().multiplyScalar(Math.cos(a)).addScaledVector(ax, Math.sin(a));
         out.p.copy(m).addScaledVector(dir, lerp(8.0, 5.6, t)).setY(lerp(2.8, 1.8, t)); out.t.copy(m).setY(1.0); out.fov = 34; break;
       }
-      case 'wide': out.p.copy(m).addScaledVector(n, 3.4 + d * 0.95).addScaledVector(ax, S.a0 * 0.8).setY(1.45); out.t.copy(m).setY(1.0); out.fov = 32; break;
+      case 'wide': out.p.copy(m).addScaledVector(n, 3.4 + d * 0.95).addScaledVector(ax, S.a0 * 0.8).setY(1.45); out.t.copy(m).setY(1.0); out.fov = 30; break;
       case 'low': out.p.copy(m).addScaledVector(n, 3.0 + d * 0.6).addScaledVector(ax, S.a0 * 1.2).setY(0.55); out.t.copy(m).setY(1.12); out.fov = 36; break;
       case 'high': out.p.copy(m).addScaledVector(n, 2.6 + d * 0.5).setY(3.9); out.t.copy(m).setY(0.8); out.fov = 38; break;
       case 'three': { // three-quarter from behind one knight's lead shoulder
@@ -83,6 +91,22 @@ class Director {
         }
         out.p.copy(c).addScaledVector(dir, R * Math.cos(el)).setY(R * Math.sin(el)); out.t.copy(c).setY(0.75); out.fov = OVERHEAD.fov; break;
       }
+      case 'portrait': { // up from the belt to the crest, drifting past
+        const X = S.who ? pb : pa, Y = S.who ? pa : pb, to = Y.clone().sub(X).normalize(), e = easeIO(clamp(t, 0, 1));
+        out.p.copy(X).addScaledVector(to, lerp(2.0, 1.75, e)).addScaledVector(n, lerp(1.5, 0.75, e)).setY(lerp(0.75, 1.55, e)); out.t.copy(X).setY(lerp(1.05, 1.38, e)); out.fov = 32; break;
+      }
+      case 'finish': { // drop low and swing round the knight who falls
+        const X = this.at(S.f), Y = this.at(S.g), back = X.clone().sub(Y).normalize(), e = easeOut(clamp(t, 0, 1)), a = lerp(0.95, 0.35, e);
+        out.p.copy(X).lerp(Y, 0.35).addScaledVector(n, 2.9 * Math.sin(a) + 0.7).addScaledVector(back, 2.7 * Math.cos(a)).setY(lerp(0.85, 1.05, e)); out.t.copy(X).lerp(Y, 0.4).setY(1.12); out.fov = 34; break;
+      }
+      case 'replay': { // the far side, close, tracking slowly along the blow
+        const X = this.at(S.f), Y = this.at(S.g), a = clamp(S.t / 11, 0, 1);
+        out.p.copy(m).addScaledVector(n, 2.75).addScaledVector(ax, lerp(-1.3, 1.3, a)).setY(lerp(1.75, 0.95, a)); out.t.copy(X).lerp(Y, 0.45).setY(1.18); out.fov = 32; break;
+      }
+      case 'victory': { // round and round the winner, looking up
+        const X = this.at(S.f), a = Math.atan2(n.x, n.z) + 0.6 - S.t * 0.2;
+        out.p.copy(X).add(v3(Math.sin(a) * 2.7, 0.95, Math.cos(a) * 2.7)); out.t.copy(X).setY(1.3); out.fov = 36; break;
+      }
       case 'close': default: {
         const back = pa.clone().sub(pb).normalize();
         out.p.copy(pa).addScaledVector(back, 1.75).addScaledVector(n, 0.95).setY(1.65); out.t.copy(pa).lerp(pb, 0.72).setY(1.1); out.fov = 38; break;
@@ -91,7 +115,7 @@ class Director {
     // the knights stand Y0 shorter than the body the shots were framed for
     out.t.y -= Y0 * 0.8; out.p.y -= Y0 * 0.55;
     // a low camera stays inside the fence so the rope never fills the frame
-    const { h } = this.fieldHalf(), lim = h - 0.35;
+    const lim = this.app.world.half() - 0.4;
     if (out.p.y < 2.2) { out.p.x = clamp(out.p.x, -lim, lim); out.p.z = clamp(out.p.z, -lim, lim); }
     return out;
   }
@@ -120,6 +144,7 @@ class Director {
     const S2 = this.shot;
     S2.t += rdt;
     if (S2.t > S2.dur && mode === 'director') this.nextShot();
+    if (mode === 'director' && ['victory', 'replay'].includes(this.shot.kind) && this.app.show && !this.app.show.rep && !['result', 'crown'].includes(this.app.show.phase)) this.setShot(this.app.show.phase === 'decided' ? 'low' : 'wide', 4);
     const Sh = this.shot;
     const want = this.compose();
     if (this.snap) { this.pos.copy(want.p); this.tgt.copy(want.t); this.fov = want.fov; this.snap = false; }
@@ -130,7 +155,7 @@ class Director {
       this.fov = damp(this.fov, want.fov, 3, rdt);
     }
     // the camera shakes with heavy blows in the focused pair (less from high above)
-    const sh = (P.shake || 0) * (mode === 'overhead' ? 0.3 : 1), tt = performance.now() / 1000;
+    const sh = (still ? 0 : P.shake || 0) * (mode === 'overhead' ? 0.3 : 1), tt = performance.now() / 1000;
     cam.position.copy(this.pos).add(v3(Math.sin(tt * 61) * sh, Math.sin(tt * 53 + 1) * sh, Math.sin(tt * 47 + 2) * sh));
     cam.position.y = Math.max(0.3, cam.position.y);
     ctl.target.copy(this.tgt).add(v3(Math.sin(tt * 43) * sh * 0.5, Math.sin(tt * 39) * sh * 0.5, 0));

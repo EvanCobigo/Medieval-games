@@ -9,21 +9,6 @@ function chargeShape(kind, r) {
   return s;
 }
 
-// indexed geometries with position and normal into one
-function mergeGeos(list) {
-  let nv = 0, ni = 0; for (const g of list) { nv += g.attributes.position.count; ni += g.index.count; }
-  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), idx = new Uint16Array(ni);
-  let ov = 0, oi = 0;
-  for (const g of list) {
-    pos.set(g.attributes.position.array, ov * 3); nrm.set(g.attributes.normal.array, ov * 3);
-    const I = g.index.array; for (let k = 0; k < I.length; k++) idx[oi + k] = I[k] + ov;
-    ov += g.attributes.position.count; oi += I.length; g.dispose();
-  }
-  const out = new T.BufferGeometry();
-  out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nrm, 3)); out.setIndex(new T.BufferAttribute(idx, 1));
-  return out;
-}
-
 function dressKnight(scene3d, house) {
   const M = houseMaterials(house);
   const pieces = {};
@@ -56,22 +41,10 @@ function dressKnight(scene3d, house) {
       const disc = new T.Mesh(new T.CylinderGeometry(r, r, 0.006, 24), M.cloth); disc.position.y = 0.002; g.add(disc);
       const em = new T.Mesh(new T.ExtrudeGeometry(chargeShape(H.charge, r * 0.8), { depth: 0.003, bevelEnabled: false }), p.trim);
       em.rotation.x = -Math.PI / 2; em.position.y = 0.005; g.add(em);
-      o.add(g); p.charges.push(g);
+      o.add(g); p.charges.push(g); (p.emblems = p.emblems || []).push([em, r]);
     };
     if (ex.socket === 'roundel') roundel(0.03);
     if (ex.socket === 'emblem') roundel(0.04);
-    if (ex.socket === 'plume') {
-      // five feathers baked into one mesh (one draw call)
-      const g = new T.Group(), parts = [];
-      for (let i = 0; i < 5; i++) {
-        const sg = new T.SphereGeometry(1, 10, 6), a = -0.25 - i * 0.32;
-        const m = new T.Matrix4().compose(v3((i % 2 ? 1 : -1) * 0.004 * i, 0.045 + Math.cos(a) * 0.03 * i, -Math.sin(-a) * 0.035 * i),
-          new T.Quaternion().setFromEuler(new T.Euler(a, 0, 0)), v3(0.012, 0.07 - i * 0.006, 0.02));
-        sg.applyMatrix4(m); parts.push(sg);
-      }
-      const f = new T.Mesh(mergeGeos(parts), M.cloth); f.castShadow = true; g.add(f);
-      o.add(g); p.charges.push(g); p.plume = g;
-    }
   });
   return { M, pieces, under, swordMeshes };
 }
@@ -82,7 +55,7 @@ function dressKnight(scene3d, house) {
 const PAIR_COUNTS = [1, 4];
 class App {
   constructor() {
-    this.S = { mode: 'duel', cam: 'director', pace: 'game', paused: false, slow: false, sound: false, runeA: 'keen', runeB: 'swift', house: 'aurel', pairs: '1' };
+    this.S = { mode: 'duel', format: 'tourney', cam: 'director', pace: 'brisk', paused: false, slow: false, sound: false, music: true, cinema: !still, replays: true, quality: 'auto', runeA: 'own', runeB: 'own', house: 'aurel', pairs: '1', seen: false };
     this.timeScale = 1;
     this.pairs = []; this.grid = 1; this.focus = null;
     this.perf = { simMs: 0, perPairMs: 0, calls: 0, tris: 0, frames: 0, pairs: 1 }; this._pf = { sim: 0, n: 0, calls: 0, tris: 0, t0: 0 };
@@ -90,11 +63,11 @@ class App {
   init(gltf) {
     this.R = makeRenderer($('#cv'));
     const W = buildWorld(this.R);
-    this.scene = W.scene; this.world = W;
-    this.cam = new T.PerspectiveCamera(34, 1, 0.05, 200);
+    this.scene = W.scene; this.world = W; this.post = new Post(this.R); this.setQuality(this.S.quality); this.show = new Show(this);
+    this.cam = new T.PerspectiveCamera(34, 1, 0.12, 220);
     this.cam.position.set(4.2, 1.7, 0.6);
     this.ctl = new T.OrbitControls(this.cam, this.R.domElement);
-    this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.2; this.ctl.maxDistance = 40; this.ctl.maxPolarAngle = 1.55;
+    this.ctl.enableDamping = true; this.ctl.enablePan = false; this.ctl.minDistance = 1.2; this.ctl.maxDistance = 40; this.ctl.maxPolarAngle = 1.5;
     this.ctl.target.set(0, 0.9, 0); this.ctl.enabled = false;
     this.gltf = gltf;
     this.resize();
@@ -112,12 +85,15 @@ class App {
     this.director.newPair();
     this.pickFocus();
     this.setMode(this.S.mode);
+    if (this.S.seen) this.hud.enter(false);
     requestAnimationFrame((t) => this.frame(t));
   }
   resize() {
     const r = $('#stage').getBoundingClientRect();
-    this.R.setSize(r.width, r.height, false); this.cam.aspect = r.width / Math.max(1, r.height); this.cam.updateProjectionMatrix();
+    this.post.size(Math.max(2, r.width), Math.max(2, r.height)); this.cam.aspect = r.width / Math.max(1, r.height); this.cam.updateProjectionMatrix();
+    if (this.framed) this.post.render(this.scene, this.cam);   // a new size clears the canvas: fill it before the browser paints
   }
+  setQuality(q) { const P = this.post; P.level = q === 'low' ? 2 : 0; P.slowT = 0; P.on = q !== 'low' && !!this.R.capabilities.isWebGL2; if (P.w) P.size(P.w, P.h); }
   get paceDamage() { return this.S.pace === 'brisk' ? 2 : 1; }
   get paceTempo() { return 1; }
   // the pairs on the field now
@@ -149,6 +125,8 @@ class App {
     this.pairs.forEach((P, i) => { if (i < n) P.setOrigin(sl[i][0], sl[i][1]); P.setVisible(i < n && this.S.mode !== 'battle'); });
     this.world.setField(g);
     if (this.pairs.indexOf(this.focus) >= n) this.setFocus(this.pairs[0]);
+    if (this.show && this.hud) { this.show.endReplay(); this.show.phase = 'idle'; this.hud.versus(null); this.hud.result(null); }
+    if (this.show && !this.show.on) this.show.freeCast(!!this.hud);
     this.setMode(this.S.mode);
     if (this.director) { this.director.ovDir = null; this.director.snap = true; if (this.director.shot && this.director.shot.kind === 'overhead') this.director.setShot('overhead', 1e9); }
     this.hud && this.hud.syncButtons();
@@ -161,7 +139,7 @@ class App {
     this.hud && this.hud.newPair(P);
     if (this.director && this.S.cam !== 'overhead') this.director.newPair();
   }
-  restart() { for (const P of this.active) P.start(); this.director && this.director.newPair(); }
+  restart() { if (this.show && this.show.on && !this.S.paused) { this.show.endReplay(); this.hud.result(null); this.show.newTournament(); return; } for (const P of this.active) P.start(); this.director && this.director.newPair(); }
   // tap or click a pair on the field to follow it
   pickFocus() {
     const el = this.R.domElement; let down = null;
@@ -179,6 +157,9 @@ class App {
   step(dt) { for (const P of this.active) P.step(dt); }
   setMode(m) {
     this.S.mode = m;
+    if (this.show && m !== 'duel') { this.show.endReplay(); if (this.hud) { this.hud.versus(null); this.hud.result(null); this.hud.toggleBracket(false); } if (this.show.on || this.show.phase !== 'idle') this.show.phase = 'idle'; }
+    if (this.hud && m === 'armor') this.hud.drawer(true);
+    document.body.dataset.mode = m;
     $('#duelPanel').hidden = m !== 'duel'; $('#armorPanel').hidden = m !== 'armor';
     $('#hud').hidden = m !== 'duel'; $('#ticker').hidden = m !== 'duel';
     const n = this.grid * this.grid;
@@ -188,7 +169,7 @@ class App {
       P.fighters.forEach((f) => (f.group.visible = m === 'duel'));
       if (P.fx) for (const s of P.fx.shards) s.obj.visible = m === 'duel' && !s.hidden;
     });
-    this.world.field.visible = m !== 'battle';
+    this.world.field.visible = m !== 'battle'; for (const P of this.pairs) for (const c of P.capes) c.mesh.visible = m === 'duel';
     if (this.director && m !== 'duel') this.director.mark.visible = false;
     // leave the old view before entering the new: each restores the camera it found
     if (this.battle && m !== 'battle') this.battle.show(false);
@@ -198,14 +179,17 @@ class App {
   }
   frame(now) {
     const rdt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    const live = this.S.mode === 'duel';
+    const live = this.S.mode === 'duel', show = this.show;
+    if (!this.S.paused) this.timeScale = show.update(rdt);
+    if (this.sound) this.sound.setHeat(show.shown || 0.1, live && show.phase === 'fight' || this.S.mode === 'battle');
     if (!this.S.paused && live) {
       const dt = rdt * this.timeScale * (this.S.slow ? 0.35 : 1);
       const t0 = performance.now();
-      for (const P of this.active) P.advance(dt);
+      if (dt > 0) for (const P of this.active) P.advance(dt);
+      if (dt > 0) { for (const P of this.active) P.drape(dt); show.record(); }
       this._pf.sim += performance.now() - t0;
     }
-    this.world.wave(now / 1000);
+    this.world.wave(now / 1000, this.cam, this.R);
     if (live) {
       if (this.director) this.director.update(rdt);
       if (this.hud) this.hud.update(rdt);
@@ -213,10 +197,10 @@ class App {
       if (this.S.cam === 'free' || (this.director && this.director.hold)) this.ctl.update();
     } else if (this.S.mode === 'battle') { if (this.battle) this.battle.frame(rdt); }
     else if (this.armor) this.armor.frame(rdt);
-    this.R.render(this.scene, this.cam);
+    this.post.adapt(rdt, this.S.quality === 'auto' && !document.hidden); this.post.render(this.scene, this.cam); this.framed = true;
     // cost of the duel view, averaged over about a second
     if (live) {
-      const pf = this._pf; pf.n++; pf.calls += this.R.info.render.calls; pf.tris += this.R.info.render.triangles;
+      const pf = this._pf; pf.n++; pf.calls += this.post.info.calls; pf.tris += this.post.info.triangles;
       if (now - pf.t0 > 1000 && pf.n) {
         const k = this.active.length;
         Object.assign(this.perf, { simMs: pf.sim / pf.n, perPairMs: pf.sim / pf.n / k, calls: Math.round(pf.calls / pf.n), tris: Math.round(pf.tris / pf.n), frames: pf.n, pairs: k, fps: pf.n * 1000 / (now - pf.t0) });
@@ -260,6 +244,8 @@ function start(saved) {
   SEED = (Date.now() % 2147483000) + 1;
   const app = new App();
   if (saved && typeof saved === 'object') for (const k in app.S) if (k in saved) app.S[k] = saved[k];
+  // the harnesses serve the page from site.local and measure the plain fight, Aurel against Vesper; ?show=1 gives them the tournament
+  if (location.hostname === 'site.local' && !/[?&]show=1/.test(location.search)) { app.S.format = 'endless'; app.S.seen = true; app.S.replays = app.S.cinema = false; }
   window.claude?.hot?.snapshot?.(() => app.S);
   window.__duel = app;
   loadKnight((g) => { $('#load').hidden = true; app.init(g); }, () => { $('#load').textContent = 'The knight model did not load. Reload the page to try again.'; });

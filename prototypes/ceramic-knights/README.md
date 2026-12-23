@@ -22,6 +22,24 @@ cheaply enough to tile many pairs side by side and run hundreds of units in a ba
   clamp on the hips plus a forced recovery step fixes it (14% → <1% of planted frames).
 - Battle mode with baked clips runs 200 instanced units at ~0.3 ms CPU a frame.
 
+## What the page shows
+
+A kiln-yard at dusk, an eight-knight knockout, first to two rounds. The knights fight on their
+own; you watch, back one, or shout an order. Broken armour flies back and is mended with gold
+seams, and a knight keeps those seams for the rest of the tournament. There is also an endless
+Aurel and Vesper fight, all four pairs at once, the armour viewer and the 20-200 knight battle.
+
+Keys: `C` camera, `T` the draw, `1`/`2` back a knight, `Enter` skip a card or replay, `Space` pause,
+`A`/`B`/`D` shout, `M` sound, `O` settings, `H` hide the overlay, `N` next pair.
+
+| Source file (`site/src/`) | What it holds |
+|---|---|
+| `00_roster.js` | The eight houses: glazes, pattern, crest, temper, lines |
+| `08_scene.js` | Glaze shader (cracks, gold, patterns), crests, capes |
+| `12_show.js` | Tournament, slow motion, replays, crowd heat, gold carried between bouts |
+| `17_yard.js` | Sky, lights, floor, kilns, flames, stands, crowd, banners |
+| `18_post.js` | Bloom, grade, automatic quality |
+
 ## Run the fight page
 
 ```bash
@@ -31,6 +49,8 @@ python3 build_site.py
 Then serve `site/` with any static server and open `index.html` (three.js loads from a CDN).
 The test harnesses (`probe.js`, `sim_r2.js`, `foot_probe.js`, `armour_clip.js`, …) run headless
 with Node and Playwright, and expect three.js 0.147 unpacked at `../knight/vendor/package`.
+They serve the page from `site.local`, where it opens straight into the plain endless fight so
+measurements compare across builds; `http://site.local/?show=1` opens the tournament instead.
 
 ---
 

@@ -15,7 +15,8 @@ class Spring { // damped angular spring for hit recoil
 class Fighter {
   constructor(app, idx, scene3d) {
     this.app = app; this.idx = idx;
-    this.house = idx ? 'vesper' : 'aurel'; this.name = idx ? 'Vesper' : 'Aurel';
+    this.side = idx ? 'vesper' : 'aurel';   // which end of the yard; the house (who it is) changes with the bout
+    this.house = this.side; this.name = HOUSES[this.house].name; this.gold = {};
     this.group = scene3d; this.rig = new Rig(scene3d);
     this.root = v3(); this.yaw = 0; this.rootVel = v3(); this.goal = null; this.maxSpeed = 0.9; this.push = v3();
     this.lead = 'l';

@@ -1,10 +1,12 @@
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
 # Handoff — ceramic knights sword-fight prototype
 
-Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
+Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
 
 ## Where things stand
 
+- **The repo is ahead of the live page.** The spectacle overhaul below (2026-12-23) is committed
+  here only; the live page was deliberately left as it was.
 - **Live page:** the "Ceramic knights" artifact on claude.ai, republished from this folder on
   2026-12-15 (body collision, joint limits, cut-animation and pauldron build). The previous live
   version (`1797292053-85af`) drew walking battle units metres away from their shadows.
@@ -21,7 +23,51 @@ Last updated 2026-12-15. Read `README.md` first for the hypothesis and layout.
   Check the bake with an upper-arm snap scan (worst direction change per baked frame; every clip
   should be under ~60°, b_walk under ~15°).
 
-## What changed in this round
+## The spectacle overhaul (2026-12-23)
+
+Direction chosen: something to watch, set in a kiln-yard at dusk. Combat rules, AI and motion code
+were not retuned.
+
+| Change | Where | Knob |
+|---|---|---|
+| Eight-knight knockout, first to two rounds: versus, result and champion cards, the draw, backing a knight | `12_show.js`, `13_hud.js`, `00_roster.js` | `SHOW` |
+| Gold seams: shards fly home and the armour is mended in gold; the gold is kept between bouts, and a winner is made whole on the result card | `07_bout.js` `goldFor`, `mendOne`; `09_fx.js` `recall`; `08_scene.js` shader | `RESET_T`, `SHOW.whole` |
+| Eight glazes, patterns and crests; cloth capes | `00_roster.js`, `08_scene.js` | `HOUSES`, `PATTERNS` |
+| Slow motion on big moments, and a replay of the deciding blow (both can be switched off) | `12_show.js`, `11_director.js` | `SHOW`, `S.cinema`, `S.replays` |
+| The yard: sky, kilns, flames, embers, stands and a crowd that reacts to the fight | `17_yard.js` | `YARD`, `world.hype` |
+| Bloom, grade, and a drop in resolution when frames run over 24 ms | `18_post.js` | `Post.adapt` |
+| Generated music, crowd, fanfare and mending sounds | `10_sound.js` `Band` | `out.gain`, `musicBus.gain` |
+| Full-screen layout, title, settings drawer, phone layout | `shell.html`, `13_hud.js` | - |
+
+`side` (which end of the yard) is now separate from `house` (which knight) on a Fighter; the
+harnesses that say "Aurel / Vesper" mean the sides.
+
+Checked against the build before it, same harnesses (one run each, so expect the usual spread):
+
+| Metric | Before | Now |
+|---|---|---|
+| Sim cost per pair per step (`sim_r2.js`, seeds 7 / 8) | 1.73 / 1.65 ms | 1.55 / 1.58 ms |
+| Attacks, landed in 180 s | 247, 39 / 229, 38 | 241, 38 / 245, 34 |
+| Falls in 180 s | 5 / 1 | 3 / 3 |
+| Arm in body, blade in body (`probe.js 40 7`) | 5.8%, 5.7% | 5.2%, 6.5% |
+| Planted-foot slide over 3 mm (`foot_probe.js 30`) | 1.9% | 1.0% |
+| Capsule overlap between knights over 1 cm (`body_body.js 30 7 1`) | 6.3% | 3.7% |
+| `threat_test.js` | 10 of 10 | 10 of 10 |
+| `level_test.js` scripted cases | FAIL | FAIL (same case) |
+| Duel view, draw calls and triangles | 95, 6 k | 97, 49 k |
+
+A seeded tournament was also played from first card to champion (11 to 13 minutes without replays)
+and into the next draw. Frame rate has **not** been measured on a real GPU: headless Chromium draws
+in software here. Screenshots: `evidence/yard_before.jpg`, `yard_after.jpg`, `yard_champion.jpg`, `yard_phone.jpg`.
+
+Known issues from this round:
+
+- `level_test.js` fails its first scripted case (`scheitel@head vs block@head` is neither blocked nor
+  landed). It failed the same way before the overhaul, although the table below says PASS.
+- Four pairs draw about 420 calls a frame; watch this one first on weak machines.
+- Battle mode still uses the two original houses on open ground, not the yard.
+
+## What changed in the round before (2026-12-15)
 
 | Change | Where | Knob |
 |---|---|---|

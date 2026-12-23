@@ -892,7 +892,7 @@ class Battle {
   injectUI() {
     const css = document.createElement('style');
     css.textContent = `#battleBanner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;color:#fff8ea;text-shadow:0 2px 12px rgba(0,0,0,.55);pointer-events:none;transition:opacity .5s;opacity:0;width:min(92%,640px)}
-#battleBanner b{display:block;font:700 clamp(26px,4.4vw,44px)/1.1 "Cormorant Garamond",Georgia,serif}#battleBanner span{font-size:clamp(14px,2vw,18px)}
+#battleBanner b{display:block;font:700 clamp(26px,4.4vw,44px)/1.1 "Grenze Gotisch",Georgia,serif}#battleBanner span{font-size:clamp(14px,2vw,18px)}
 #bStats{grid-template-columns:minmax(0,9em) minmax(0,1fr)}`;
     document.head.appendChild(css);
     const seg = document.querySelector('[data-k=mode]');
@@ -935,7 +935,7 @@ class Battle {
   hud(rdt) {
     this._ht = (this._ht || 0) - rdt; if (this._ht > 0) return; this._ht = 0.2;
     const a = this.alive || [0, 0];
-    const st = this.stats, info = this.app.R.info.render;
+    const st = this.stats, info = this.app.post.info || this.app.R.info.render;
     const rows = [['Standing', `Aurel ${a[0]} · Vesper ${a[1]}`], ['Fallen', `Aurel ${st.falls[0]} · Vesper ${st.falls[1]}`],
       ['Blows landed', st.hits], ['Blocked', st.blocks], ['Parried', st.parries], ['Dodged', st.dodges], ['Missed', st.misses],
       ['Draw calls', info.calls], ['Battle CPU', `${(this.cpu / Math.max(1, this.cpuN)).toFixed(2)} ms a frame`]];
@@ -951,11 +951,11 @@ class Battle {
       if (!this.shown) {
         this.saved = { pos: app.cam.position.clone(), q: app.cam.quaternion.clone(), fov: app.cam.fov, ctl: app.ctl.enabled, target: app.ctl.target.clone(), fog: app.scene.fog && [app.scene.fog.near, app.scene.fog.far] };
         app.ctl.enabled = false;
-        if (app.scene.fog) { app.scene.fog.near = 34; app.scene.fog.far = 120; }
+        if (app.scene.fog) { app.scene.fog.near = 40; app.scene.fog.far = 150; }
         for (const o of this.props) o.visible = false;
         // the grass darker and greener under the battle, so white and blue knights stand off it
         const gm = app.world && app.world.ground && app.world.ground.material;
-        if (gm) { this.saved.ground = gm.color.clone(); gm.color.setRGB(BATTLE.ground[0], BATTLE.ground[1], BATTLE.ground[2]); }
+        if (gm) { this.saved.ground = gm.color.clone(); gm.color.setRGB(...BATTLE.ground); }
       }
       this.rend.visible = true; this.sparks.mesh.visible = this.dust.mesh.visible = true;
       this.shown = true;

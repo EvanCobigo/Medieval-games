@@ -13,15 +13,17 @@ class Sound {
     if (on && !this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) { this.on = false; return false; }
       const c = this.ctx = new AC();
-      this.out = c.createGain(); this.out.gain.value = 0.8;
+      this.out = c.createGain(); this.out.gain.value = 1.3;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.2;
       this.out.connect(comp); comp.connect(c.destination);
       // open-air lists: a short, low reverb
       this.verb = c.createConvolver(); this.verb.buffer = this.impulse(1.5, 2.8);
       this.wet = c.createGain(); this.wet.gain.value = 0.22; this.verb.connect(this.wet); this.wet.connect(this.out);
+      this.musicBus = c.createGain(); this.musicBus.gain.value = 0.5; this.musicBus.connect(this.out); this.musicBus.connect(this.verb);
       const n = c.sampleRate; this.noiseBuf = c.createBuffer(1, n, n);
       const d = this.noiseBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     }
+    if (on && !this.band) { this.band = new Band(this); this.murmur(); }
     if (this.ctx) (on ? this.ctx.resume() : this.ctx.suspend()).catch(() => {});
     return true;
   }
@@ -130,8 +132,65 @@ class Sound {
       o.connect(g); g.connect(flt); o.start(t); o.stop(t + 1.9);
     });
   }
+  // --- the yard: gold, shards, the crowd ------------------------------------------------------------
+  mend() { if (!this.ok) return; const t = this.ctx.currentTime, b = this.bus({ pan: 0, gain: 0.7 }); [523, 659, 784, 1047, 1319].forEach((f, i) => this.ping(b, t + i * 0.07, f, 0.09, 1.1)); this.burst(b, t, 0.5, 'bandpass', 3200, 2, 0.12, 700); }
+  recall(dur) { if (!this.ok) return; const t = this.ctx.currentTime, b = this.bus({ pan: 0, gain: 0.7 }); for (let i = 0; i < 18; i++) { const u = i / 18; this.ping(b, t + dur * Math.sqrt(u), 1200 + 3200 * u + Math.random() * 500, 0.02 + 0.03 * u, 0.12); } this.burst(b, t, dur, 'bandpass', 300, 2, 0.16, 2400); }
+  // a bed of voices that swells with the crowd's heat (setHeat, each frame)
+  murmur() {
+    const c = this.ctx, g = this.crowdGain = c.createGain(); g.gain.value = 0;
+    for (const [f, q, a] of [[420, 0.8, 1], [950, 1.1, 0.55], [2100, 1.4, 0.2]]) { const s = c.createBufferSource(), b = c.createBiquadFilter(), v = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; s.playbackRate.value = 0.7 + Math.random() * 0.3; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; v.gain.value = a; l.frequency.value = 0.3 + Math.random() * 0.9; lg.gain.value = a * 0.35; l.connect(lg); lg.connect(v.gain); s.connect(b); b.connect(v); v.connect(g); s.start(0, Math.random()); l.start(); }
+    g.connect(this.out);
+  }
+  setHeat(h, fighting) { if (!this.ctx || !this.crowdGain) return; this.crowdGain.gain.setTargetAtTime(this.on ? 0.012 + 0.11 * h * h : 0, this.ctx.currentTime, 0.25); if (this.band) this.band.update(this.ok && this.app.S.music, h, fighting); }
+  // voices through two vowel formants: 'ooh' falls, 'gasp' is breath, 'roar' climbs and claps
+  crowd(kind, level = 1) {
+    if (!this.ok) return; const now = this.ctx.currentTime; if (kind !== 'roar' && now - (this.lastCrowd || -9) < 1.6) return; this.lastCrowd = now;
+    const c = this.ctx, roar = kind === 'roar', dur = roar ? 2.8 : kind === 'ooh' ? 1.0 : 0.6, n = roar ? 16 : 10, bus = c.createGain(); bus.gain.value = 0.5 * level; bus.connect(this.out); bus.connect(this.verb);
+    if (kind === 'gasp') { this.burst(bus, now, 0.45, 'bandpass', 1300, 0.8, 0.4, 2600); return; }
+    const F = (roar ? [760, 1250] : [420, 820]).map((f) => { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 3.2; b.connect(bus); return b; });
+    for (let i = 0; i < n; i++) {
+      const o = c.createOscillator(), g = c.createGain(), f0 = (i % 3 ? 130 : 235) * (0.8 + Math.random() * 0.6), t = now + Math.random() * 0.16; o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * (roar ? 1.45 : 1.18), t + dur * 0.25); o.frequency.linearRampToValueAtTime(f0 * (roar ? 1.1 : 0.72), t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.055, t + 0.12); g.gain.setValueAtTime(0.055, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); F.forEach((b) => g.connect(b)); o.start(t); o.stop(t + dur + 0.05);
+    }
+    this.burst(bus, now, dur, 'bandpass', 900, 0.6, roar ? 0.35 : 0.14, 600);
+    if (roar) for (let i = 0; i < 70; i++) this.burst(bus, now + 0.25 + Math.random() * 3.2, 0.03, 'bandpass', 1100 + Math.random() * 1200, 1.4, 0.12 + Math.random() * 0.12);
+  }
+  // horns over the yard: a short call for a bout, a full one for the crown
+  fanfare(big) {
+    if (!this.ok) return; const c = this.ctx, t0 = c.currentTime + 0.15, b = this.bus({ pan: 0, gain: 0.6 }), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; lp.connect(b);
+    const seq = big ? [[0, 0.2, 293.7], [0.22, 0.2, 293.7], [0.44, 0.5, 440], [1.0, 0.22, 392], [1.24, 0.22, 440], [1.5, 1.8, 587.3]] : [[0, 0.16, 293.7], [0.18, 0.16, 370], [0.36, 0.9, 440]];
+    for (const [d, L, f] of seq) for (const [m, a] of [[1, 0.075], [1.004, 0.05], [0.5, 0.06], [big ? 1.4983 : 1.2599, 0.035]]) { const o = c.createOscillator(), g = c.createGain(), t = t0 + d; o.type = 'sawtooth'; o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + 0.04); g.gain.setValueAtTime(a * 0.8, t + L * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o.connect(g); g.connect(lp); o.start(t); o.stop(t + L + 0.05); }
+  }
   bell() {
     if (!this.ok) return; const t = this.ctx.currentTime, b = this.bus({ pan: 0, gain: 0.6 });
     [[0.5, 0.5, 4], [1, 0.35, 3], [1.19, 0.25, 2.4], [1.5, 0.18, 2], [2.0, 0.14, 1.6], [2.74, 0.08, 1.1]].forEach(([r, a, d]) => this.ping(b, t, 196 * r, a * 0.4, d));
+  }
+}
+
+// The band: drone, frame drum, plucked strings and a reed, in D dorian. Layers join as the heat rises.
+class Band {
+  constructor(S) {
+    this.S = S; this.i = 0; this.at = 0; this.n = 4; const c = S.ctx;
+    this.g = c.createGain(); this.g.gain.value = 0; this.g.connect(S.musicBus);
+    const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320; lp.connect(this.g);
+    for (const [f, a] of [[73.42, 0.11], [73.7, 0.08], [110, 0.06], [146.8, 0.035]]) { const o = c.createOscillator(), v = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; v.gain.value = a; o.connect(v); v.connect(lp); o.start(); }
+  }
+  note(k) { const D = [0, 2, 3, 5, 7, 9, 10]; return 293.66 * Math.pow(2, (D[((k % 7) + 7) % 7] + 12 * Math.floor(k / 7)) / 12); }
+  drum(t, a, low) { const S = this.S; S.thump.call({ ctx: S.ctx, slow: 1 }, this.g, t, low ? 62 : 118, a, low ? 0.32 : 0.14); S.burst.call({ ctx: S.ctx, slow: 1, noiseBuf: S.noiseBuf }, this.g, t, low ? 0.05 : 0.08, 'bandpass', low ? 500 : 1700, 0.9, a * 0.35); }
+  pluck(t, f, a) { const c = this.S.ctx; for (const [m, k, d] of [[1, 1, 0.9], [2, 0.4, 0.5], [3.01, 0.2, 0.25]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * k, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.g); o.start(t); o.stop(t + d + 0.05); } }
+  reed(t, f, L, a) { const c = this.S.ctx, o = c.createOscillator(), b = c.createBiquadFilter(), g = c.createGain(), v = c.createOscillator(), vg = c.createGain(); o.type = 'square'; o.frequency.setValueAtTime(f * 0.97, t); o.frequency.linearRampToValueAtTime(f, t + 0.05); v.frequency.value = 5.6; vg.gain.value = f * 0.008; v.connect(vg); vg.connect(o.frequency); b.type = 'bandpass'; b.frequency.value = f * 2.6; b.Q.value = 1.1; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a, t + 0.05); g.gain.setValueAtTime(a, t + L * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, t + L); o.connect(b); b.connect(g); g.connect(this.g); o.start(t); v.start(t); o.stop(t + L + 0.05); v.stop(t + L + 0.05); }
+  update(on, h, fighting) {
+    const c = this.S.ctx, now = c.currentTime; this.g.gain.setTargetAtTime(on ? 0.75 : 0, now, 0.4); this.lp.frequency.setTargetAtTime(240 + 900 * h, now, 0.5);
+    if (!on) { this.at = 0; return; } if (this.at < now) this.at = now + 0.05;
+    // twelve eighths to the bar, felt in four
+    while (this.at < now + 0.3) {
+      const s = this.i % 12, bar = Math.floor(this.i / 12), t = this.at, k = fighting ? 1 : 0.55, R = Math.random;
+      if (s === 0 || (s === 6 && h > 0.2) || (s === 10 && h > 0.5)) this.drum(t, 0.5 * k, true);
+      if ((s === 3 || s === 9) && h > 0.16) this.drum(t, 0.24 * k, false); if (h > 0.45 && s % 3 === 2) this.drum(t, 0.1 + 0.12 * R(), false);
+      if (s % 3 === 0 || R() < 0.25 + 0.4 * h) { const home = [0, 0, 3, 4][bar % 4]; this.n = clamp(this.n + Math.floor(R() * 3) - 1 + (this.n > 6 ? -1 : this.n < 0 ? 1 : 0), -3, 9); this.pluck(t, this.note(s % 6 === 0 ? home : this.n), 0.07 + 0.05 * h); }
+      if (h > 0.38 && s % 6 === 0 && bar % 4 < 3) this.reed(t, this.note(this.n) * (h > 0.75 ? 2 : 1), R() < 0.5 ? 0.62 : 0.36, 0.03 + 0.05 * h);
+      this.i++; this.at += 0.198 - 0.032 * h;
+    }
   }
 }
