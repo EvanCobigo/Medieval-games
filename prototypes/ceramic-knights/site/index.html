@@ -2318,7 +2318,14 @@ const HIT_Y = 0.56, MORD_HAND = 0.58, MORD_REACH = 0.58 + 0.03;
 
 // how far the hands may go from the swing's centre or the shoulder (m, authored arms), so that
 // what is missing is made up by the step and the hips: cuts, thrusts, parries (were 0.40, 0.45, 0.40)
-const ARM_OUT = { cut: 0.35, thrust: 0.33, parry: 0.36 };
+// Thrusts are driven from the ground: the trunk coils over the rear leg (load) and the lunge, hips and
+// shoulders carry the point home (hit), still moving when it lands. arm: how far the hand may reach from
+// the shoulder (m); carry: the lunge's speed as the point lands, in units of its mean speed; run: how long
+// it takes to settle after (s); step: the longest lunge (m); past: how far the point is driven on through the target (m).
+const THRUST = window.THRUST = { arm: 0.32, carry: 1.35, share: 0.92, run: 0.2, step: 0.70, past: 0.10,
+  load: { cy: -0.60, cp: 0.02, crouch: 0.13, weight: 0.12, lean: -0.04 },
+  hit: { cy: 0.40, cp: 0.30, crouch: 0.13, weight: 0.88, lean: 0.11 } };
+const ARM_OUT = window.ARM_OUT = { cut: 0.35, thrust: THRUST.arm, parry: 0.36 };
 function cutPlan(kind, s, target, opts = {}) {
   const c = CUTS[kind];
   const C = reachFit(mirX(c.C, s));
@@ -2401,7 +2408,7 @@ function thrustPlan(kind, s, target) {
   // chamber from the middle guard, drawn back a little before the point drives
   const chamber = guardPose('pflug', s), g0 = Object.assign({}, chamber.b);
   // the trunk gathers over the rear leg and takes the sword back with it; the arms stay where they were on the chest
-  Object.assign(chamber.b, { crouch: 0.10, cp: 0.04, cy: -0.52 * s, weight: 0.20, lean: -0.03 });
+  Object.assign(chamber.b, THRUST.load, { cy: THRUST.load.cy * s });
   carryPose(chamber, g0);
   chamber.H.add(v3(0, target.y > 1.15 ? 0.05 : 0, 0));
   const D = target.clone().sub(chamber.H).normalize();
@@ -2418,7 +2425,7 @@ function thrustPlan(kind, s, target) {
   const ext = new Pose().setSword(Hext, D, E).setGrip('normal');
   chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.1).normalize(), E);
   // the trunk through the thrust: gathered in the chamber, driving forward into the point
-  Object.assign(ext.b, { cp: 0.27, weight: 0.82, lean: 0.09, crouch: 0.12, cy: 0.36 * s, cr: chamber.b.cr, nod: chamber.b.nod });
+  Object.assign(ext.b, THRUST.hit, { cy: THRUST.hit.cy * s, cr: chamber.b.cr, nod: chamber.b.nod });
   return { kind, s, chamber, ext, short, target: target.clone(), D };
 }
 
@@ -2630,8 +2637,10 @@ class Fighter {
   }
   // --- root motion and facing -------------------------------------------------
   // a scripted advance that lands exactly when the blow does
-  lungeBy(dist, dur, dir = null) {
-    this.lunge = { from: this.root.clone(), dir: (dir || this.fwd()).clone(), dist, t: 0, dur: Math.max(0.05, dur) };
+  // through {carry, share, run}: a lunge that is still moving after dur (share of dist done by then, at
+  // carry x its mean speed) and runs out over about run s; without it, it starts and stops at rest
+  lungeBy(dist, dur, dir = null, through = null) {
+    this.lunge = { from: this.root.clone(), dir: (dir || this.fwd()).clone(), dist, t: 0, dur: Math.max(0.05, dur), th: through };
     this.goal = null;
   }
   updateRoot(dt) {
@@ -2641,7 +2650,12 @@ class Fighter {
     if (nu && (nu.x || nu.z)) { this.root.x += nu.x; this.root.z += nu.z; if (this.lunge) this.lunge.from.add(nu); nu.set(0, 0, 0); }
     if (this.lunge) {
       const L = this.lunge; L.t += dt * this.ts;
-      const u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
+      let u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
+      if (L.th) {   // two cubics that meet with the same speed
+        const k = L.th.share, r = L.th.carry, run = Math.max(0.05, L.th.run);
+        if (L.t < L.dur) { e = k * (u * u * (3 - 2 * u) + r * u * u * (u - 1)); u = 0; }
+        else { u = clamp((L.t - L.dur) / run, 0, 1); const m = Math.min(3, k * r / L.dur * run / (1 - k)); e = k + (1 - k) * (m * (u * u * u - 2 * u * u + u) + u * u * (3 - 2 * u)); }
+      }
       const prev = this.root.clone();
       this.root.copy(L.from).addScaledVector(L.dir, L.dist * e).addScaledVector(this.push, 0);
       this.rootVel.copy(this.root).sub(prev).divideScalar(Math.max(dt, 1e-4));
@@ -3165,12 +3179,15 @@ class Joint {
 // path, pre the pose a stage holds before it fires, post after it has run out.
 const CHAIN = {
   cut: { D1: [0.44, 0.40, 0.31, 0.26, 0.21], r: [0.9, 1.3, 1.4, 1.6, 2.0], m2: 1.6, D2: [0.18, 0.5] },
-  thrust: { D1: [0.32, 0.29, 0.21, 0.16, 0.12], r: [0.8, 1.2, 1.2, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
+  // a thrust is no whip: arms and wrists run together with the trunk (sync), so they only keep the point on
+  // its line while the legs and the trunk push it. Fired late, as in a cut, the turning trunk dragged the
+  // blade off the line and the wrists flicked it back at the end.
+  thrust: { D1: [0.28, 0.26, 0.26, 0.26, 0.26], r: [1.4, 1.4, 1.4, 1.4, 1.4], m2: 1.4, D2: [0.1, 0.4], sync: true },
 };
 if (typeof window !== 'undefined') window.__chain = CHAIN;
 class ChainProgram {
   constructor(spec, T, k, scale, poseAt, pre, post) {
-    this.T = T; this.k = k; this.poseAt = poseAt; this.pre = pre; this.post = post;
+    this.sync = !!spec.sync; this.T = T; this.k = k; this.poseAt = poseAt; this.pre = pre; this.post = post;
     this.st = spec.D1.map((d1, j) => {
       const D1 = d1 * scale, r = spec.r[j], vImp = k * r / D1;   // dsigma/dt at impact
       let D2 = clamp((1 - k) * spec.m2 / Math.max(vImp, 1e-3), spec.D2[0], spec.D2[1]);
@@ -3185,7 +3202,7 @@ class ChainProgram {
   // by then (from IK of poses along the path), so the speed profile is the
   // joints' own and a stage peaks when its profile says, wherever the path's
   // geometry is steep. Set by the body on the first frame.
-  setArc(tabs) { this.arc = tabs; }
+  setArc(tabs) { this.arc = this.sync ? tabs.map(() => null) : tabs; }   // sync: every stage at the same point of the path
   fwd(j, sg) { const A = this.arc && this.arc[j]; if (!A) return sg; const N = A.length - 1, x = clamp(sg, 0, 1) * N, i = Math.min(N - 1, Math.floor(x)); return A[i] + (A[i + 1] - A[i]) * (x - i); }
   inv(j, p) {
     const A = this.arc && this.arc[j]; if (!A) return p;
@@ -4130,14 +4147,14 @@ class Thrust extends Act {
     this.power = 0.85;
     const tm = f.toModel(this.targetW);
     let plan = thrustPlan(this.kind, this.s, tm);
-    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(0.55, f.distTo() - 0.85));
+    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(THRUST.step, f.distTo() - 0.85));
     if (this.advance < 0.05) this.advance = 0;
     tm.z -= this.advance;
     this.plan = thrustPlan(this.kind, this.s, tm);
     this.tc = o.chamberT ?? 0.27; this.te = 0.19; this.th = 0.10; this.tr = 0.42;   // was 0.36 / 0.24 / 0.12 / 0.55
     this.cost = 11;
     const P = this.plan, k = 0.8;
-    const follow = P.ext.clone(); follow.H.addScaledVector(P.D, 0.05); follow.b.cp += 0.03;
+    const follow = P.ext.clone(); follow.H.addScaledVector(P.D, THRUST.past); follow.b.cp += 0.03;
     this.T = this.tc + this.te * 0.8;
     const pp = new Pose();
     const poseAt = (sig, out) => sig <= k ? out.lerp(P.chamber, P.ext, sig / k) : out.lerp(P.ext, follow, (sig - k) / (1 - k));
@@ -4160,7 +4177,9 @@ class Thrust extends Act {
     const f = this.f, t = this.t, P = this.plan, D = f.drive;
     if (!this.stepped && t >= this.stepAt && !this.stopped) {
       this.stepped = true;
-      if (this.advance > 0) { const dur = Math.max(0.12, this.T - t); f.lungeBy(this.advance, dur * 0.97); f.forceStep(f.lead, dur); }
+      if (this.advance > 0) { const dur = Math.max(0.12, this.T - t);
+        // the rear leg is still driving as the point lands; the lunge settles after it
+        f.lungeBy(this.advance, dur, null, THRUST); f.forceStep(f.lead, dur); }
     }
     const t1 = t;
     this.committed = t1 > this.tc - 0.16;

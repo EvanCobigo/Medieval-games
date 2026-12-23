@@ -177,12 +177,15 @@ class Joint {
 // path, pre the pose a stage holds before it fires, post after it has run out.
 const CHAIN = {
   cut: { D1: [0.44, 0.40, 0.31, 0.26, 0.21], r: [0.9, 1.3, 1.4, 1.6, 2.0], m2: 1.6, D2: [0.18, 0.5] },
-  thrust: { D1: [0.32, 0.29, 0.21, 0.16, 0.12], r: [0.8, 1.2, 1.2, 1.6, 1.9], m2: 1.4, D2: [0.1, 0.4] },
+  // a thrust is no whip: arms and wrists run together with the trunk (sync), so they only keep the point on
+  // its line while the legs and the trunk push it. Fired late, as in a cut, the turning trunk dragged the
+  // blade off the line and the wrists flicked it back at the end.
+  thrust: { D1: [0.28, 0.26, 0.26, 0.26, 0.26], r: [1.4, 1.4, 1.4, 1.4, 1.4], m2: 1.4, D2: [0.1, 0.4], sync: true },
 };
 if (typeof window !== 'undefined') window.__chain = CHAIN;
 class ChainProgram {
   constructor(spec, T, k, scale, poseAt, pre, post) {
-    this.T = T; this.k = k; this.poseAt = poseAt; this.pre = pre; this.post = post;
+    this.sync = !!spec.sync; this.T = T; this.k = k; this.poseAt = poseAt; this.pre = pre; this.post = post;
     this.st = spec.D1.map((d1, j) => {
       const D1 = d1 * scale, r = spec.r[j], vImp = k * r / D1;   // dsigma/dt at impact
       let D2 = clamp((1 - k) * spec.m2 / Math.max(vImp, 1e-3), spec.D2[0], spec.D2[1]);
@@ -197,7 +200,7 @@ class ChainProgram {
   // by then (from IK of poses along the path), so the speed profile is the
   // joints' own and a stage peaks when its profile says, wherever the path's
   // geometry is steep. Set by the body on the first frame.
-  setArc(tabs) { this.arc = tabs; }
+  setArc(tabs) { this.arc = this.sync ? tabs.map(() => null) : tabs; }   // sync: every stage at the same point of the path
   fwd(j, sg) { const A = this.arc && this.arc[j]; if (!A) return sg; const N = A.length - 1, x = clamp(sg, 0, 1) * N, i = Math.min(N - 1, Math.floor(x)); return A[i] + (A[i + 1] - A[i]) * (x - i); }
   inv(j, p) {
     const A = this.arc && this.arc[j]; if (!A) return p;

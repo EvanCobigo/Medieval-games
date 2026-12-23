@@ -179,8 +179,10 @@ class Fighter {
   }
   // --- root motion and facing -------------------------------------------------
   // a scripted advance that lands exactly when the blow does
-  lungeBy(dist, dur, dir = null) {
-    this.lunge = { from: this.root.clone(), dir: (dir || this.fwd()).clone(), dist, t: 0, dur: Math.max(0.05, dur) };
+  // through {carry, share, run}: a lunge that is still moving after dur (share of dist done by then, at
+  // carry x its mean speed) and runs out over about run s; without it, it starts and stops at rest
+  lungeBy(dist, dur, dir = null, through = null) {
+    this.lunge = { from: this.root.clone(), dir: (dir || this.fwd()).clone(), dist, t: 0, dur: Math.max(0.05, dur), th: through };
     this.goal = null;
   }
   updateRoot(dt) {
@@ -190,7 +192,12 @@ class Fighter {
     if (nu && (nu.x || nu.z)) { this.root.x += nu.x; this.root.z += nu.z; if (this.lunge) this.lunge.from.add(nu); nu.set(0, 0, 0); }
     if (this.lunge) {
       const L = this.lunge; L.t += dt * this.ts;
-      const u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
+      let u = clamp(L.t / L.dur, 0, 1), e = 0.5 - 0.5 * Math.cos(Math.PI * u);
+      if (L.th) {   // two cubics that meet with the same speed
+        const k = L.th.share, r = L.th.carry, run = Math.max(0.05, L.th.run);
+        if (L.t < L.dur) { e = k * (u * u * (3 - 2 * u) + r * u * u * (u - 1)); u = 0; }
+        else { u = clamp((L.t - L.dur) / run, 0, 1); const m = Math.min(3, k * r / L.dur * run / (1 - k)); e = k + (1 - k) * (m * (u * u * u - 2 * u * u + u) + u * u * (3 - 2 * u)); }
+      }
       const prev = this.root.clone();
       this.root.copy(L.from).addScaledVector(L.dir, L.dist * e).addScaledVector(this.push, 0);
       this.rootVel.copy(this.root).sub(prev).divideScalar(Math.max(dt, 1e-4));

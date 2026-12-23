@@ -198,14 +198,14 @@ class Thrust extends Act {
     this.power = 0.85;
     const tm = f.toModel(this.targetW);
     let plan = thrustPlan(this.kind, this.s, tm);
-    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(0.55, f.distTo() - 0.85));
+    this.advance = o.noStep ? 0 : clamp(plan.short + 0.04, 0, Math.min(THRUST.step, f.distTo() - 0.85));
     if (this.advance < 0.05) this.advance = 0;
     tm.z -= this.advance;
     this.plan = thrustPlan(this.kind, this.s, tm);
     this.tc = o.chamberT ?? 0.27; this.te = 0.19; this.th = 0.10; this.tr = 0.42;   // was 0.36 / 0.24 / 0.12 / 0.55
     this.cost = 11;
     const P = this.plan, k = 0.8;
-    const follow = P.ext.clone(); follow.H.addScaledVector(P.D, 0.05); follow.b.cp += 0.03;
+    const follow = P.ext.clone(); follow.H.addScaledVector(P.D, THRUST.past); follow.b.cp += 0.03;
     this.T = this.tc + this.te * 0.8;
     const pp = new Pose();
     const poseAt = (sig, out) => sig <= k ? out.lerp(P.chamber, P.ext, sig / k) : out.lerp(P.ext, follow, (sig - k) / (1 - k));
@@ -228,7 +228,9 @@ class Thrust extends Act {
     const f = this.f, t = this.t, P = this.plan, D = f.drive;
     if (!this.stepped && t >= this.stepAt && !this.stopped) {
       this.stepped = true;
-      if (this.advance > 0) { const dur = Math.max(0.12, this.T - t); f.lungeBy(this.advance, dur * 0.97); f.forceStep(f.lead, dur); }
+      if (this.advance > 0) { const dur = Math.max(0.12, this.T - t);
+        // the rear leg is still driving as the point lands; the lunge settles after it
+        f.lungeBy(this.advance, dur, null, THRUST); f.forceStep(f.lead, dur); }
     }
     const t1 = t;
     this.committed = t1 > this.tc - 0.16;

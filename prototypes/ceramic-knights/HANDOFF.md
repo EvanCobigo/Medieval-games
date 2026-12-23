@@ -6,7 +6,7 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
 ## Where things stand
 
 - **Live page:** the "Ceramic knights" artifact on claude.ai is published from this folder
-  (`site/index.html` and `site/knight.json`); live version `1798008656-0843`, from commit `ecfd404`. The page live until 2026-12-23 (`1797381286-0f7e`)
+  (`site/index.html` and `site/knight.json`); live version `1798008656-0843`, from commit `ecfd404`. The fourth round below is not on it yet. The page live until 2026-12-23 (`1797381286-0f7e`)
   came from work that was never committed; it is merged here, see the next section. Before publishing,
   compare the live files with the last commit, so uncommitted work is not overwritten again.
 - **Source:** `site/src/NN_*.js` (concatenated by `build_site.py` into `site/index.html`,
@@ -23,6 +23,18 @@ Last updated 2026-12-23. Read `README.md` first for the hypothesis and layout.
   bare head and shoulder stubs was never committed). Re-bake clips only, with
   `node bake.js out/knight/clips10.json && python3 set_clips.py out/knight/clips10.json --keep b_walk && python3 build_site.py && python3 battle_build.py`.
   Check the bake with an upper-arm snap scan (worst direction change per baked frame; the cuts are now 35 to 70°, b_walk under ~15°).
+
+## Thrusts from the body (2026-12-23, fourth round)
+
+- **Cause:** the joints fired hips first, wrists last, as in a cut. The turning trunk dragged the blade off its line
+  (the point went back ~14 cm mid-drive) and the wrists flicked it back; the lunge had also stopped by the time the
+  point landed.
+- **Now:** arms and wrists run together with the trunk (`CHAIN.thrust.sync`, `03b_body.js`) and only hold the line; the
+  lunge is still moving as the point lands (`lungeBy(..., through)`, `03_fighter.js`); deeper load over the rear leg
+  and a longer step (`THRUST`, `02_moves.js`). The `thrust` clip is re-baked; the others are unchanged.
+- **Measured** (18 scripted thrusts, medians): hips at contact 0.8 -> 2.2 m/s, shoulder 2.7 -> 4.0. Six 60 s fights:
+  thrusts landed 48/160 -> 64/185. `impale_test.js`: 5 of 6 thrusts hit (2 before). Continuity seeds 11-14 clean,
+  no foot slide. Before/after: `evidence/thrust_before_after.jpg`.
 
 ## Merge of the uncommitted live build (2026-12-23, third round)
 

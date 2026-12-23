@@ -153,7 +153,14 @@ const HIT_Y = 0.56, MORD_HAND = 0.58, MORD_REACH = 0.58 + 0.03;
 
 // how far the hands may go from the swing's centre or the shoulder (m, authored arms), so that
 // what is missing is made up by the step and the hips: cuts, thrusts, parries (were 0.40, 0.45, 0.40)
-const ARM_OUT = { cut: 0.35, thrust: 0.33, parry: 0.36 };
+// Thrusts are driven from the ground: the trunk coils over the rear leg (load) and the lunge, hips and
+// shoulders carry the point home (hit), still moving when it lands. arm: how far the hand may reach from
+// the shoulder (m); carry: the lunge's speed as the point lands, in units of its mean speed; run: how long
+// it takes to settle after (s); step: the longest lunge (m); past: how far the point is driven on through the target (m).
+const THRUST = window.THRUST = { arm: 0.32, carry: 1.35, share: 0.92, run: 0.2, step: 0.70, past: 0.10,
+  load: { cy: -0.60, cp: 0.02, crouch: 0.13, weight: 0.12, lean: -0.04 },
+  hit: { cy: 0.40, cp: 0.30, crouch: 0.13, weight: 0.88, lean: 0.11 } };
+const ARM_OUT = window.ARM_OUT = { cut: 0.35, thrust: THRUST.arm, parry: 0.36 };
 function cutPlan(kind, s, target, opts = {}) {
   const c = CUTS[kind];
   const C = reachFit(mirX(c.C, s));
@@ -236,7 +243,7 @@ function thrustPlan(kind, s, target) {
   // chamber from the middle guard, drawn back a little before the point drives
   const chamber = guardPose('pflug', s), g0 = Object.assign({}, chamber.b);
   // the trunk gathers over the rear leg and takes the sword back with it; the arms stay where they were on the chest
-  Object.assign(chamber.b, { crouch: 0.10, cp: 0.04, cy: -0.52 * s, weight: 0.20, lean: -0.03 });
+  Object.assign(chamber.b, THRUST.load, { cy: THRUST.load.cy * s });
   carryPose(chamber, g0);
   chamber.H.add(v3(0, target.y > 1.15 ? 0.05 : 0, 0));
   const D = target.clone().sub(chamber.H).normalize();
@@ -253,7 +260,7 @@ function thrustPlan(kind, s, target) {
   const ext = new Pose().setSword(Hext, D, E).setGrip('normal');
   chamber.setSword(chamber.H, D.clone().lerp(chamber.dir(), 0.1).normalize(), E);
   // the trunk through the thrust: gathered in the chamber, driving forward into the point
-  Object.assign(ext.b, { cp: 0.27, weight: 0.82, lean: 0.09, crouch: 0.12, cy: 0.36 * s, cr: chamber.b.cr, nod: chamber.b.nod });
+  Object.assign(ext.b, THRUST.hit, { cy: THRUST.hit.cy * s, cr: chamber.b.cr, nod: chamber.b.nod });
   return { kind, s, chamber, ext, short, target: target.clone(), D };
 }
 
