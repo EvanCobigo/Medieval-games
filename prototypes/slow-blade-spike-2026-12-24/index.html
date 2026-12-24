@@ -1,0 +1,224 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Can a dagger duel be blindingly fast and still show why someone got hit? -->
+<!-- Date: 2026-12-24 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slow Blade</title>
+<meta name="claude:search" content="Slow Blade is a 3D dagger duel between two AI fighters in ceramic armour, Bone (white) and Ink (black), in a dark ceremonial hall. Energy shields stop fast strikes, so each fighter looks for an opening to push a slow blade through. You watch, pause, slow time, orbit the camera and start new duels. A sword-fight simulation and fighting game prototype.">
+<style>
+  html, body { margin: 0; height: 100%; background: #07080a; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; color: #f1eee6; font-family: Optima, Candara, "Gill Sans", "Trebuchet MS", sans-serif; font-size: clamp(15px, 1.9vh, 24px); }
+  canvas { display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  #vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 52%, transparent 52%, rgba(0,0,0,.6) 100%); }
+  .side { position: fixed; top: 3.2vh; width: min(34vw, 420px); pointer-events: none; }
+  #bone { left: 3.2vw; } #ink { right: 3.2vw; text-align: right; }
+  .name { font-size: 1.7em; line-height: 1; letter-spacing: .04em; }
+  .marks { display: flex; gap: .5em; margin-top: .55em; align-items: center; } #ink .marks { flex-direction: row-reverse; }
+  .plate { width: 1.9em; height: .62em; background: #f1eee6; clip-path: polygon(12% 0, 100% 0, 88% 100%, 0 100%); }
+  #ink .plate { background: #aab3c0; }
+  .plate.gone { background: rgba(255,255,255,.16); }
+  .wins { display: flex; gap: .35em; margin: 0 .5em; } .win { width: .55em; height: .55em; transform: rotate(45deg); border: 1.5px solid #d9a441; } .win.on { background: #d9a441; }
+  .gauge { position: relative; height: 4px; margin-top: .95em; background: rgba(255,255,255,.16); }
+  .gauge i { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; transform-origin: left; background: #9fd0ff; } #ink .gauge i { transform-origin: right; }
+  .gauge b { position: absolute; top: -5px; width: 2px; height: 14px; background: #ff5a36; }
+  .gl { font-size: 14px; font-size: max(14px, .78em); margin-top: .55em; color: #c9c5bb; }
+  #say { position: fixed; left: 50%; bottom: 12.5vh; transform: translateX(-50%); width: min(86vw, 34em); text-align: center; font-size: 1.35em; line-height: 1.3; text-wrap: balance; background: rgba(6,7,9,.8); padding: .4em .9em; box-sizing: border-box; opacity: 0; transition: opacity .18s; pointer-events: none; }
+  .tg { font-size: 1.3em; margin-top: .45em; color: #f0b64a; min-height: 1.3em; } .amber .tg { opacity: 0; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 2.6vh; display: flex; gap: .5em; justify-content: center; flex-wrap: wrap; }
+  button { font: inherit; font-size: max(14px, .82em); color: #f1eee6; background: rgba(12,13,16,.82); border: 1px solid rgba(255,255,255,.28); padding: .42em .8em; min-height: 40px; cursor: pointer; border-radius: 2px; }
+  button:hover { border-color: #fff; } button:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; } button span { color: #d9a441; margin-left: .35em; }
+  #card { position: fixed; inset: 0; display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: rgba(5,6,8,.72); padding: 0 6vw; }
+  #card h1 { font-weight: 400; font-size: clamp(44px, 10.5vh, 120px); line-height: 1; margin: 0 0 .28em; letter-spacing: .02em; }
+  #card p { margin: 0 0 .9em; max-width: 32em; line-height: 1.45; text-wrap: balance; } #card table { border-collapse: collapse; margin: .3em 0 1.3em; } #card td { padding: .22em 1.1em; } #card td:nth-child(2) { color: #d6d2c8; }
+  #card button { font-size: 1.1em; padding: .55em 1.5em; background: #f1eee6; color: #0b0c0e; border: 0; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+  #labels { display: none; position: fixed; bottom: 7vh; left: 0; right: 0; justify-content: center; gap: 22vw; font-size: 1.6em; color: #0c0c0d; }
+  .amber .side, .amber .gl { color: #180b00; } .amber .win { border-color: #180b00; } .amber .win.on { background: #180b00; } .amber .plate, .amber #ink .plate { background: #180b00; } .amber .plate.gone, .amber #ink .plate.gone, .amber .gauge { background: rgba(24,11,0,.25); } .amber #vig { opacity: 0; }
+  @media (max-width: 700px) { .name { font-size: 1.35em; } .gl { display: none; } .plate { width: 1.3em; } #say { bottom: 17vh; font-size: 1.1em; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vig"></div>
+<div id="hud">
+  <div class="side" id="bone"></div><div class="side" id="ink"></div>
+  <div id="say" role="status"></div>
+</div>
+<div id="labels"><div>Bone</div><div>Ink</div></div>
+<div id="fade"></div>
+<div id="card"></div>
+<div id="bar"></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked: the starter's hooks ----------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // one step of the loop; the duel itself takes two half steps inside it
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
+const CHEAP = params.get('render') === 'cheap';
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = [];
+
+// ---- Input ---------------------------------------------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+addEventListener('keydown', e => {
+  startAudio(); if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('pointerdown', () => startAudio());
+addEventListener('blur', () => down.clear());
+
+// ---- Sound: all of it made here, in a stone room ---------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const out = ac.createGain(), room = ac.createGain(), con = ac.createConvolver(), n = ac.sampleRate * 1.8 | 0, ir = ac.createBuffer(2, n, ac.sampleRate), ns = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    let s = 9; const nz = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 2147483648 - 1; };
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = nz() * Math.pow(1 - i / n, 3.2) * 0.5; }
+    { const d = ns.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = nz(); }
+    con.buffer = ir; room.gain.value = 0.3; room.connect(con).connect(out); const dry = ac.createGain(); dry.connect(out); dry.connect(room);
+    out.gain.value = muted ? 0 : tune.volume; out.connect(ac.destination); audio = { ac, out, bus: dry, ns };
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function env(v, dur, at = 0.002) { const g = audio.ac.createGain(), t = audio.ac.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(audio.bus); return g; }
+function osc(type, f0, f1, dur, v, at) { const o = audio.ac.createOscillator(), t = audio.ac.currentTime; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); o.connect(env(v, dur, at)); o.start(t); o.stop(t + dur + 0.02); return o; }
+function noise(type, f0, f1, q, dur, v, at) { const s = audio.ac.createBufferSource(), f = audio.ac.createBiquadFilter(), t = audio.ac.currentTime; s.buffer = audio.ns; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f).connect(env(v, dur, at)); s.start(t, vr() * 0.8); s.stop(t + dur + 0.02); }
+let drone = null;
+function endDrone() { if (!drone || !audio) return; const t = audio.ac.currentTime; drone.g.gain.cancelScheduledValues(t); drone.g.gain.setTargetAtTime(0.0001, t, 0.04); drone.o.forEach(o => o.stop(t + 0.3)); drone = null; }
+function sound(e) {
+  if (!audio || muted || scene === 'title') return;
+  const v = e.v || 0.6;
+  switch (e.type) {
+    case 'whoosh': noise('bandpass', 900, 3600, 1.2, 0.09, 0.09, 0.03); break;
+    case 'clash': { const b = vrr(2300, 3300); [1, 1.483, 2.17, 2.94].forEach((m, i) => osc('triangle', b * m, b * m * 0.985, 0.32 - i * 0.055, 0.1 * v / (i + 1))); noise('highpass', 5200, 3000, 0.7, 0.05, 0.22 * v); break; }
+    case 'bounce': osc('sine', 210, 62, 0.13, 0.42 * v); osc('sawtooth', 640, 1500, 0.09, 0.05 * v); noise('bandpass', 2600, 700, 3, 0.12, 0.16 * v); break;
+    case 'slap': noise('bandpass', 1500, 500, 1.1, 0.055, 0.34); osc('sine', 170, 80, 0.06, 0.25); break;
+    case 'grind': noise('bandpass', 4200, 5600, 7, e.dur, 0.13, 0.05); break;
+    case 'step': noise('lowpass', 420, 120, 0.8, 0.075, 0.2 * v); break;
+    case 'stagger': osc('sine', 120, 40, 0.25, 0.35); break;
+    case 'slow': { endDrone(); const t = audio.ac.currentTime, g = audio.ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.17, t + 0.6 / speed); g.connect(audio.bus);
+      const o = [[58, 74], [87.4, 131], [233, 470]].map(([a, b], i) => { const q = audio.ac.createOscillator(), h = audio.ac.createGain(); q.type = i === 2 ? 'sine' : 'sawtooth'; q.frequency.setValueAtTime(a, t); q.frequency.linearRampToValueAtTime(b, t + 1.1 / speed); h.gain.value = [0.5, 0.25, 0.3][i]; q.connect(h).connect(g); q.start(t); return q; }); drone = { g, o }; break; }
+    case 'slowEnd': endDrone(); break;
+    case 'break': osc('sine', e.last ? 95 : 130, 32, e.last ? 1.3 : 0.45, 0.62); noise('highpass', 3200, 1500, 0.6, 0.3, 0.34); for (let i = 0; i < (e.last ? 10 : 5); i++) { const f = vrr(1500, 5200); setTimeout(() => { if (audio && !muted) osc('triangle', f, f * 0.97, 0.13, 0.05); }, vrr(30, 420)); } if (e.last) { osc('sine', 392, 390, 3.2, 0.09, 0.01); osc('sine', 589, 586, 2.6, 0.05, 0.01); } break;
+  }
+}
+</script>
+<script src="sim.js"></script>
+<script src="view.js"></script>
+<script>
+'use strict';
+// ---- HUD ------------------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const SPEEDS = [1, 0.5, 0.2]; let speed = 1, si = 0, lastReal = STEP;
+for (const id of ['bone', 'ink']) $(id).innerHTML = `<div class="name">${id === 'bone' ? 'Bone' : 'Ink'}</div><div class="marks"><div class="plate"></div><div class="plate"></div><div class="plate"></div><div class="wins"><div class="win"></div><div class="win"></div></div></div><div class="gauge"><i></i><b></b></div><div class="gl">Blade speed. Red mark: shield limit</div><div class="tg"></div>`;
+const BTN = [['Space', () => scene === 'pause' ? 'Resume' : 'Pause', 'Space'], ['KeyS', () => `Speed ${speed === 1 ? 'full' : speed === 0.5 ? 'half' : 'slow'}`, 'S'], ['KeyC', () => `View ${VIEWS[view.i].n.toLowerCase()}`, 'C'], ['KeyR', () => 'New duel', 'R'], ['KeyM', () => muted ? 'Sound off' : 'Sound on', 'M']];
+const btns = BTN.map(([code, , k]) => { const b = document.createElement('button'); b.innerHTML = `<em style="font-style:normal"></em><span>${k}</span>`; b.onclick = () => { hit.add(code); b.blur(); }; $('bar').append(b); return b; });
+const put = (el, k, v) => { if (el[k] !== v) el[k] = v; }, sty = (el, k, v) => { if (el.style[k] !== v) el.style[k] = v; };
+const gx = v => clamp(Math.log(1 + v) / Math.log(13), 0, 1);
+function hud() {
+  const playing = scene === 'play' || scene === 'pause';
+  sty($('hud'), 'display', playing ? 'block' : 'none'); sty($('bar'), 'display', scene === 'play' || scene === 'pause' ? 'flex' : 'none'); sty($('labels'), 'display', scene === 'figures' ? 'flex' : 'none');
+  sty($('fade'), 'opacity', scene === 'figures' ? '0' : String(D.fade.toFixed(2)));
+  for (const F of D.F) {
+    const el = $(F.id); el.querySelectorAll('.plate').forEach((p, i) => p.classList.toggle('gone', i >= tune.hitsToWin - F.hits)); el.querySelectorAll('.win').forEach((p, i) => p.classList.toggle('on', i < F.wins));
+    const g = el.querySelector('.gauge'); g.children[0].style.transform = `scaleX(${gx(F.tipV).toFixed(3)})`; g.children[0].style.background = F.act && F.act.type === 'slow' ? '#ff5a36' : '#9fd0ff'; g.children[1].style[F.id === 'bone' ? 'left' : 'right'] = gx(tune.shieldSpeed) * 100 + '%';
+  }
+  document.body.classList.toggle('amber', playing && D.finish > 0.5);
+  const s = D.say, on = s && s.t < (s.last ? 3.3 : 2.6); if (s) put($('say'), 'textContent', s.s); sty($('say'), 'opacity', on ? '1' : '0');
+for (const F of D.F) { const t = D.tag && D.tag.who === F.id ? D.tag : null, el = $(F.id).lastChild; put(el, 'textContent', t ? t.s : ''); }
+  btns.forEach((b, i) => put(b.firstChild, 'textContent', BTN[i][1]()));
+}
+function card(html) { const c = $('card'); sty(c, 'display', html ? 'flex' : 'none'); if (html && c.dataset.h !== html) { c.innerHTML = html; c.dataset.h = html; const b = c.querySelector('button'); if (b) b.onclick = () => hit.add('Enter'); } }
+
+// ---- Scenes ---------------------------------------------------------------------------------
+let scene, state, run = 0;
+function reset(keep) {
+  if (!keep) run = 0; seed = ((Number(params.get('seed')) || CONFIG.seed) + run * 7919) | 0;
+  newDuel(); fxq.length = 0; fx('reset', {}); view.first = true; state = { t: 0, score: '0-0', round: 1, phase: 'intro', view: view.i, speed, hits: '0-0', gained: '' };
+}
+function advance(real) {
+  D.scale = speed; stepDuel(real * speed / 2); stepDuel(real * speed / 2); state.t += real;
+  Object.assign(state, { score: D.F.map(f => f.wins).join('-'), hits: D.F.map(f => f.hits).join('-'), round: D.round, phase: D.phase, gained: D.lastWhy });
+}
+function common() {
+  if (pressed('KeyC')) { view.i = (view.i + 1) % VIEWS.length; view.off = view.up = 0; state.view = view.i; }
+  if (pressed('KeyS')) { si = (si + 1) % SPEEDS.length; speed = SPEEDS[si]; state.speed = speed; }
+  if (pressed('KeyR')) { run++; endDrone(); reset(true); scene = 'play'; card(); return true; }
+}
+const scenes = {
+  figures: { update(dt) { D.phase = 'pose'; D.t = 0; D.far = 1.7; D.fade = 0; for (const F of D.F) { think(F, dt, 1.7); body(F, dt, sepOf()); F.solve(); F.tip.copy(F.tipAt()); } state.t += dt; } },
+  title: {
+    update(dt) {
+      advance(dt); if (D.over) reset(true);
+      card(`<h1>Slow Blade</h1><p>Two fighters, two daggers. Their shields stop anything fast, so every flurry is a hunt for the moment to go in slow.</p><table><tr><td>Space</td><td>pause</td></tr><tr><td>S</td><td>speed: full, half, slow</td></tr><tr><td>C</td><td>camera; drag to orbit, wheel to zoom</td></tr><tr><td>R</td><td>a new duel</td></tr><tr><td>M</td><td>sound</td></tr></table><button>Watch the duel (Enter)</button>`);
+      if (pressed('Enter') || pressed('Space')) { card(); reset(); scene = 'play'; }
+    },
+  },
+  play: {
+    update(dt) {
+      if (pressed('Space') || pressed('KeyP') || pressed('Escape')) { scene = 'pause'; endDrone(); return; }
+      if (common()) return; advance(dt);
+      if (D.over) { scene = 'results'; state.over = 0; }
+    },
+  },
+  pause: { update() { if (pressed('Space') || pressed('KeyP') || pressed('Escape')) scene = 'play'; else common(); } },
+  results: {
+    update(dt) {
+      state.over += dt; const [A, B] = D.F, W = D.winner, r = (n, k) => `<tr><td>${A.stat[k]}</td><td>${n}</td><td>${B.stat[k]}</td></tr>`;
+      card(`<h1>${W.name} wins</h1><p>${D.lastWhy}</p><table><tr><td>Bone</td><td></td><td>Ink</td></tr>${r('strikes thrown', 'thrown')}${r('bounced off the shield', 'bounced')}${r('parries and hand checks', 'parried')}${r('dodges', 'dodged')}${r('slow blades tried', 'slow')}${r('clean hits', 'clean')}</table><p>Fastest flurry: ${D.peak} strikes in one second.</p><button>Next duel (Enter)</button>`);
+      if (pressed('Enter') || pressed('Space') || pressed('KeyR') || state.over > tune.autoNext) { run++; reset(true); card(); scene = 'play'; }
+    },
+  },
+};
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); view.drag = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointermove', e => { if (!view.drag || !e.buttons) return; view.off += (e.clientX - view.drag[0]) * 0.006; view.up = clamp(view.up + (e.clientY - view.drag[1]) * 0.012, -1, 4); view.drag = [e.clientX, e.clientY]; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); view.zoom = clamp(view.zoom * Math.exp(e.deltaY * 0.001), 0.5, 1.9); }, { passive: false });
+
+// ---- Loop: fixed step, frame time clamped -----------------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, drawn = 0;
+function tick() {
+  const now = clock.now(), d = Math.min(now - last, 0.25); acc += d; last = now;
+  while (acc >= STEP) { step(); acc -= STEP; drawn += STEP; }
+  if (drawn > 0) { drawFrame(drawn); drawn = 0; }
+}
+function drawFrame(real = 0) { drawDuel(scene === 'pause' ? 0 : Math.min(real, 0.1)); hud(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+window.game = {
+  get scene() { return scene; }, get state() { return state; },
+  press(code) { hit.add(code); }, hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true) { for (let i = 0; i < n; i++) step(); if (!draw) { if (fxq.length > 60) { drain(); } } else drawFrame(STEP); },
+};
+reset(); scene = params.get('scene') || 'title';
+if (scene === 'figures') { view.i = 0; view.off = -0.35; for (let i = 0; i < 90; i++) scenes.figures.update(STEP); }
+last = clock.now();
+if (params.get('manual') === '1') drawFrame(STEP);
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

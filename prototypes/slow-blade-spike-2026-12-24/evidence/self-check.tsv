@@ -1,0 +1,30 @@
+time	2026-12-24 22:33:45
+not_assessed	keep	no brief.md
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/159.0.0.0
+console	play	957	[.WebGL-0x3b8c00345400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	959	[.WebGL-0x3b8c00345400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+measure	step-time	play	0.074	3.100	402
+lane	play	stop	6.7	1290
+console	play	0	[.WebGL-0x3b8c00345400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	0	[.WebGL-0x3b8c00345400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	html	41,21,105,49	15.0	17.28	inside	Bone
+text	play	html	41,93,260,109	15.0	11.63	inside	Blade speed. Red mark: shield limit
+text	play	html	1202,21,1239,49	15.0	17.28	inside	Ink
+text	play	html	1020,93,1239,109	15.0	11.63	inside	Blade speed. Red mark: shield limit
+text	play	html	378,677,417,693	15.0	16.76	inside	Pause
+text	play	html	422,677,462,693	15.0	8.64	inside	Space
+text	play	html	494,677,561,693	15.0	16.76	inside	Speed half
+text	play	html	566,677,575,693	15.0	8.64	inside	S
+text	play	html	607,677,674,693	15.0	16.76	inside	View close
+text	play	html	679,677,689,693	15.0	8.64	inside	C
+text	play	html	721,677,779,693	15.0	16.76	inside	New duel
+text	play	html	784,677,794,693	15.0	8.64	inside	R
+text	play	html	826,677,886,693	15.0	16.76	inside	Sound on
+text	play	html	891,677,902,693	15.0	8.64	inside	M
+screen	play	drawn
+shot	play	prototypes/slow-blade-spike-2026-12-24/evidence/play.png
+responds	changed	184
