@@ -1,0 +1,111 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-24 05:57:09"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/look-full.png"
+    item: "Look: sunlit 3D low-poly diorama; terracotta roofs, white marble, crimson cloaks, olive trees, long warm shadows. Rome is crimson and gold, the Gauls woad blue and ochre *(guessed)*. Every figure drawn, never emoji or plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/look-full.png"
+    item: "References: Thronefall (clean low-poly diorama look), Beyond All Reason (difficulty and constant pressure)."
+  - id: L3
+    result: pass
+    evidence: "index.html:226"
+    item: "View: 3D · Camera: angled, with pan, zoom and rotate. *(provisional)*"
+  - id: F1
+    result: pass
+    evidence: "evidence/town.png"
+    item: "Wood, stone and grain, gathered by workers"
+  - id: F2
+    result: pass
+    evidence: "evidence/testudo-boosted-start.png"
+    item: "Town buildings: forum, houses, farm, barracks, stable, workshop, walls and towers"
+  - id: F3
+    result: pass
+    evidence: "sim.js:309"
+    item: "Crowds: soldiers train in squads, aiming for about 400 on the map at once"
+  - id: F4
+    result: pass
+    evidence: "sim.js:515"
+    item: "Counters: spearmen beat cavalry, cavalry beats archers, archers beat spearmen; legionaries are all-rounders"
+  - id: F5
+    result: pass
+    evidence: "evidence/testudo-boosted-start.png"
+    item: "Testudo: legionaries raise shields, moving slower but shrugging off arrows"
+  - id: F6
+    result: pass
+    evidence: "evidence/battle-boosted-start.png"
+    item: "Catapults, war elephants and a hero general who strengthens nearby troops"
+  - id: F7
+    result: pass
+    evidence: "evidence/battle-boosted-start.png"
+    item: "Growing Gallic waves with warnings, and a stronghold to destroy"
+  - id: M1
+    result: pass
+    evidence: "evidence/look-full.png"
+    item: "Workers are already gathering."
+  - id: M2
+    result: pass
+    evidence: "sim.js:720"
+    item: "The player places a farm and a barracks, and the first squad marches out as scouts spot a warband."
+  - id: M3
+    result: pass
+    evidence: "sim.js:720"
+    item: "*(guessed)*"
+  - id: C1
+    result: pass
+    evidence: "sim.js:720"
+    item: "Raids start around minute 2 and pressure never fully stops."
+  - id: C2
+    result: pass
+    evidence: "sim.js:708"
+    item: "Idle resources and slow expansion get punished."
+  - id: C3
+    result: pass
+    evidence: "sim.js:708"
+    item: "Attacks grow and come from more than one direction."
+  - id: C4
+    result: pass
+    evidence: "index.html:363"
+    item: "Losing the forum ends the match and restarts it."
+  - id: C5
+    result: pass
+    evidence: "sim.js:708"
+    item: "*(inferred (strong), from \"similar to beyond all reason\")*"
+measures:
+  - id: step-time
+    value: 19.300
+    unit: ms
+    by: browser
+    detail: "mean 0.177 ms, slowest 19.300 ms, 1166 steps"

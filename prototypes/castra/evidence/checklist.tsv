@@ -1,0 +1,18 @@
+L1	pass	evidence/look-full.png	faceted models, terracotta, marble, crimson, olives, cast shadows; Gauls in blue and ochre in battle-boosted-start.png
+L2	pass	evidence/look-full.png	clean diorama; pressure as C1 to C3
+L3	pass	index.html:226	angled 3D camera pans, zooms and turns
+F1	pass	evidence/town.png	workers bring in all three; totals rise
+F2	pass	evidence/testudo-boosted-start.png	stable, workshop, tower, barracks here; farm, walls and gate in town.png
+F3	pass	sim.js:309	squads of ten; room for 260 Romans and 220 Gauls
+F4	pass	sim.js:515	2.3 times damage to the kind each beats
+F5	pass	evidence/testudo-boosted-start.png	raised shields; half pace, 12% arrow damage
+F6	pass	evidence/battle-boosted-start.png	catapults, elephants and general in the assault; banner bonus in stepWorld
+F7	pass	evidence/battle-boosted-start.png	warnings, growth and a stronghold that burned in a check run
+M1	pass	evidence/look-full.png	workers walking to work at 0:03
+M2	pass	sim.js:720	steps on screen; scouts report at 0:50 and name the pass
+M3	pass	sim.js:720	a mark in the brief, not an item to build
+C1	pass	sim.js:720	first warband leaves at 1:40, then every 55 s
+C2	pass	sim.js:708	an idle match was lost at about 7 minutes
+C3	pass	sim.js:708	size grows each time; three passes, great warbands take two
+C4	pass	index.html:363	seen in the idle run: end screen, then R restarts
+C5	pass	sim.js:708	a mark in the brief, not an item to build

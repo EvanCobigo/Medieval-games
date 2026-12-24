@@ -1,0 +1,412 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is commanding a legion of hundreds, fed by a town you built, fun for a whole match? -->
+<!-- Date: 2026-12-24 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Castra</title>
+<meta name="claude:search" content="Castra is a single-player real-time strategy game set in low-poly Rome. The player gathers grain, wood and stone, builds a town, trains squads of legionaries, archers, cavalry, catapults and elephants, holds off Gallic warbands and burns their stronghold. Sunlit 3D diorama look, played with mouse and keyboard.">
+<style>
+  :root { --ink: #3a2418; --marble: #f6eedd; --edge: #cdb98f; --red: #9d1c2a; --gold: #d99f2f; }
+  html, body { margin: 0; height: 100%; background: #f3d9ae; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body { font: 14px/1.3 "Gill Sans", "Trebuchet MS", "Segoe UI", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  canvas { display: block; } #game { position: fixed; inset: 0; }
+  .plate { background: var(--marble); border: 2px solid var(--edge); border-radius: 4px; box-shadow: 0 3px 0 #a58c5c, 0 8px 18px #5a3a1a40; }
+  .hud { position: fixed; z-index: 2; } [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; background: #fffaf0; border: 2px solid var(--edge); border-radius: 4px; }
+  button:hover { border-color: var(--red); } button:focus-visible { outline: 3px solid var(--gold); }
+  #res { top: 10px; left: 10px; display: flex; gap: 4px; padding: 5px 8px; align-items: center; }
+  .r { display: flex; align-items: center; gap: 6px; padding: 0 8px; border-right: 1px solid var(--edge); } .r:last-child { border: 0; }
+  .r svg { width: 24px; height: 24px; } .r b { font-size: 19px; min-width: 42px; } .r button { width: 22px; height: 24px; padding: 0; font-weight: bold; } .jobs { display: flex; align-items: center; gap: 4px; } .jobs span { min-width: 18px; text-align: center; }
+  #wave { top: 10px; right: 10px; padding: 7px 14px; text-align: right; min-width: 230px; } #wave b { font-size: 18px; color: var(--red); display: block; }
+  #goal { top: 66px; left: 10px; padding: 8px 14px; width: 270px; border-left: 6px solid var(--red); } #goal b { display: block; font-size: 15px; }
+  #msg { top: 66px; left: 50%; transform: translateX(-50%); width: min(480px, 40vw); text-align: center; pointer-events: none; }
+  #msg div { background: #3a2418e8; color: #fff3da; padding: 7px 14px; margin-bottom: 5px; border-radius: 4px; font-size: 15px; } #msg .warn { background: #8a1624f0; } #msg .good { background: #4b6426f0; }
+  #map { left: 10px; bottom: 12px; padding: 4px; line-height: 0; } #map canvas { width: 196px; height: 196px; cursor: crosshair; }
+  #bar { left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 8px; display: grid; gap: 5px; }
+  .row { display: flex; gap: 5px; } .row button { position: relative; width: 74px; height: 72px; padding: 0; overflow: hidden; }
+  .row img { width: 54px; height: 50px; object-fit: cover; display: block; margin: 0 auto; pointer-events: none; } .row span { font-size: 12px; display: block; white-space: nowrap; line-height: 18px; }
+  .row kbd { position: absolute; left: 4px; top: 2px; font: bold 12px sans-serif; color: var(--red); } .row i { position: absolute; right: 3px; top: 2px; font: bold 13px sans-serif; background: var(--red); color: #fff; border-radius: 3px; padding: 0 5px; }
+  .row em { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); } .row button.off img { filter: grayscale(1) opacity(.45); } .row button.on { border-color: var(--red); background: #ffe6b8; }
+  #tip { left: 50%; transform: translateX(-50%); bottom: 186px; padding: 7px 14px; pointer-events: none; white-space: nowrap; } #tip b { font-size: 16px; }
+  #sel { right: 10px; bottom: 12px; padding: 8px; width: 232px; } #sel .list { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } #sel .list div { display: flex; align-items: center; background: #fffaf0; border: 1px solid var(--edge); border-radius: 3px; padding-right: 7px; font-weight: bold; } #sel .list img { width: 34px; height: 34px; }
+  #sel .cmd { display: flex; gap: 5px; flex-wrap: wrap; } #sel .cmd button { padding: 5px 9px; } #sel .cmd .on { background: var(--red); color: #fff; }
+  #box { position: fixed; z-index: 1; border: 2px solid #fff3c8; background: #ffe9a830; pointer-events: none; }
+  #cover { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: linear-gradient(90deg, #2c1610d9, #2c161066); color: #fff3da; }
+  #cover > div { max-width: 780px; padding: 24px; text-align: left; } h1 { font: 700 104px/1 "Trajan Pro", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 8px; margin: 0; color: #fbeccb; } #cover.end h1 { font-size: 64px; letter-spacing: 2px; }
+  #cover p { font-size: 19px; margin: 12px 0 16px; max-width: 600px; } #cover dl { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 6px 14px; margin: 0 0 22px; font-size: 15px; } dt { font-weight: bold; color: #ffd27a; } dd { margin: 0 18px 0 0; }
+  #cover button { background: var(--red); border-color: #ffd27a; color: #fff; font-size: 21px; padding: 11px 32px; }
+  .fig { position: fixed; transform: translateX(-50%); font-size: 15px; font-weight: bold; }
+  @media (max-width: 1240px) { .row button { width: 60px; } .row span { font-size: 11px; } #sel { bottom: 210px; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="box" hidden></div>
+<div id="hud" hidden>
+  <div id="res" class="hud plate"></div>
+  <div id="wave" class="hud plate"></div>
+  <div id="goal" class="hud plate"></div>
+  <div id="msg" class="hud" role="status"></div>
+  <div id="map" class="hud plate"><canvas width="240" height="240"></canvas></div>
+  <div id="bar" class="hud plate"><div class="row" id="build"></div><div class="row" id="train"></div></div>
+  <div id="tip" class="hud plate" hidden></div>
+  <div id="sel" class="hud plate" hidden></div>
+</div>
+<div id="cover"></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
+let seed = Number(params.get('seed')) || CONFIG.seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = []; // window.game.events: anything the game wants a run to see
+</script>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="view.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const look = view.look;
+
+// ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code); // true for one step after the key goes down
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (/^(Space|Arrow|Tab|Slash)/.test(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('pointerdown', () => startAudio());
+addEventListener('blur', () => { down.clear(); mouse.in = false; });
+
+// ---- Audio: started on first input, mute on M --------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // a check may inject one
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out };
+    const b = audio.noise = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate), d = b.getChannelData(0); let s = 1;
+    for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741824 - 1; }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function tone(freq, dur, type = 'triangle', vol = 0.2, at = 0, to = freq) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime + at, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.04, dur / 4)); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+function hiss(freq, dur, vol, q = 1) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime, n = audio.ac.createBufferSource(), f = audio.ac.createBiquadFilter(), g = audio.ac.createGain();
+  n.buffer = audio.noise; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  n.connect(f).connect(g).connect(audio.out); n.start(t); n.stop(t + dur);
+}
+const horn = () => [[196, 0], [294, 0.35], [294, 0.62], [392, 0.85]].forEach(([f, a]) => { tone(f, 0.45, 'sawtooth', 0.09, a); tone(f / 2, 0.45, 'triangle', 0.14, a); });
+const quiet = {}; // a crowd makes one sound at a time, not three hundred
+const LOUD = {
+  hit: [0.07, v => { hiss(2600 + Math.random() * 1800, 0.07, 0.16 * v, 4); tone(700 + Math.random() * 500, 0.05, 'square', 0.025 * v); }], die: [0.15, v => tone(170, 0.18, 'triangle', 0.16 * v, 0, 80)],
+  arrow: [0.09, v => hiss(1500, 0.12, 0.09 * v, 2)], stone: [0.2, v => { hiss(400, 0.3, 0.3 * v); tone(110, 0.25, 'triangle', 0.25 * v, 0, 60); }], smash: [0.12, v => { hiss(220, 0.35, 0.5 * v); tone(75, 0.3, 'sine', 0.3 * v, 0, 40); }],
+  chop: [0.16, (v, e) => hiss(e.kind === 'stone' ? 3200 : e.kind === 'wood' ? 700 : 5000, 0.05, 0.12 * v, 3)], tap: [0.2, v => hiss(1100, 0.05, 0.14 * v, 4)],
+  raze: [0.1, () => { hiss(160, 0.5, 0.8); tone(60, 0.7, 'sine', 0.4, 0, 30); }], built: [0.2, () => { tone(523, 0.16, 'triangle', 0.16); tone(784, 0.3, 'triangle', 0.16, 0.12); }], trained: [0.2, () => { tone(392, 0.12, 'sawtooth', 0.06); tone(523, 0.22, 'sawtooth', 0.07, 0.1); }],
+  horn: [2, horn], drum: [1, () => { for (let i = 0; i < 6; i++) tone(92, 0.22, 'sine', 0.35, i * 0.24, 48); }], alert: [3, () => { tone(660, 0.13, 'square', 0.06); tone(660, 0.13, 'square', 0.06, 0.2); }], say: [0.1, () => {}],
+};
+const FAR = new Set(['hit', 'die', 'arrow', 'stone', 'smash', 'chop', 'tap']);
+function playFx() {
+  for (const e of S.fx) {
+    view.effects(e); const L = LOUD[e.k]; if (!L || S.t - (quiet[e.k] ?? -99) < L[0]) continue;
+    const v = FAR.has(e.k) ? Math.max(0, 1 - dist(e.x, e.z, look.x, look.z) / (look.d * 1.2)) : 1; if (v <= 0) continue;
+    quiet[e.k] = S.t; L[1](v, e);
+  }
+  S.fx.length = 0;
+}
+
+// ---- Selecting and ordering ---------------------------------------------------------------
+let sel = new Set(), groups = {}, placing = null, setRally = false, drag = null, wallFrom = null, lastRight = { t: -9, x: 0, y: 0 }, lastLeft = { t: -9, x: 0, y: 0 }, lastDigit = { k: '', t: 0 };
+const mouse = { x: 0, y: 0, in: false };
+const mine = () => [...sel].filter(u => u.k && !u.dead);
+const soldiers = () => mine().filter(u => u.kind !== 'worker');
+function pickUnit(sx, sy, ok) {
+  let best = null, bd = 22;
+  for (const u of S.units) { if (!ok(u)) continue; const p = view.toScreen(u.x, u.k.r > 1 ? 2 : 1.1, u.z), d = Math.hypot(p.x - sx, p.y - sy) - u.k.r * 8; if (p.in && d < bd) { bd = d; best = u; } }
+  return best;
+}
+function pickBuilding(sx, sy, ok) {
+  for (const y of [0, 1.5, 3]) { const g = view.groundAt(sx, sy, y); if (!g) continue; const b = S.buildings.find(q => ok(q) && Math.abs(q.x - g.x) <= q.hw && Math.abs(q.z - g.z) <= q.hh && y <= q.d.tall); if (b) return b; }
+  return null;
+}
+const chirp = n => { tone(n > 25 ? 220 : 330, 0.09, 'triangle', 0.18); tone(n > 25 ? 294 : 440, 0.12, 'triangle', 0.15, 0.07); };
+function selectBox(x0, y0, x1, y1, add) {
+  if (!add) sel.clear();
+  const got = S.units.filter(u => { if (u.team !== ROME || u.dead) return false; const p = view.toScreen(u.x, 1, u.z); return p.in && p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1; });
+  const army = got.filter(u => u.kind !== 'worker'); (army.length ? army : got).forEach(u => sel.add(u)); if (sel.size) tone(440, 0.06, 'triangle', 0.12);
+}
+function command(sx, sy, fast) { // the right button
+  const army = soldiers(), hands = mine().filter(u => u.kind === 'worker'); if (!army.length && !hands.length) return;
+  const foe = pickUnit(sx, sy, u => u.team === GAUL) || pickBuilding(sx, sy, b => b.team === GAUL);
+  if (foe && army.length) { order(army, 'attack', foe.x, foe.z, foe); view.ping(foe.x, foe.z, 0xff5a3c); chirp(army.length); return; }
+  const g = view.groundAt(sx, sy); if (!g) return;
+  if (hands.length) {
+    const b = pickBuilding(sx, sy, q => q.team === ROME), nd = S.nodes.filter(n => dist(n.x, n.z, g.x, g.z) < (n.farm ? 4 : 2.6)).sort((p, q) => dist(p.x, p.z, g.x, g.z) - dist(q.x, q.z, g.x, g.z))[0];
+    if (b && (!b.done || b.hp < b.max)) hands.forEach(u => { u.order = 'idle'; u.site = b; u.aimT = 0; });
+    else if (nd) hands.forEach(u => { u.order = 'idle'; u.site = null; setNode(u, null); u.job = nd.kind; if (nd.w < nd.max) setNode(u, nd); u.aimT = 0; });
+    else order(hands, 'run', g.x, g.z);
+  }
+  if (army.length) order(army, fast ? 'run' : 'march', g.x, g.z);
+  view.ping(g.x, g.z, fast ? 0x7fd0ff : 0xfff0a8); chirp(sel.size);
+}
+function mapOrder(x, z) { const a = soldiers(); if (a.length) { order(a, 'march', x, z); view.ping(x, z, 0xfff0a8); chirp(a.length); } }
+function startPlacing(type) { setRally = false; placing = placing === type ? null : type; wallFrom = null; if (!placing) view.ghost([]); }
+function ghostCells() {
+  const d = BUILD[placing], g = view.groundAt(mouse.x, mouse.y); if (!g) return [];
+  const cx = cellOf(g.x - d.w + 1), cz = cellOf(g.z - d.h + 1);
+  if (placing === 'wall') { const c = [cellOf(g.x), cellOf(g.z)]; return wallFrom ? wallLine(...wallFrom, ...c) : [c]; }
+  return [[cx, cz]];
+}
+function drawGhost() {
+  if (!placing) return view.ghost([]);
+  const d = BUILD[placing], cells = ghostCells(), c = costOf(placing);
+  view.ghost(cells.map(([x, z], i) => { const gate = placing === 'wall' && cells.length >= 6 && Math.abs(i - Math.floor(cells.length / 2)) <= 1, p = cells[Math.max(0, i - 1)], q = cells[Math.min(cells.length - 1, i + 1)];
+    return { type: gate ? 'gate' : placing, x: x * CELL - HALF + d.w, z: z * CELL - HALF + d.h, ok: canPut(placing, x, z) && canPay(c, i + 1), axis: gate && Math.abs(q[1] - p[1]) > Math.abs(q[0] - p[0]) }; }));
+}
+function tell(err) { if (!err) return true; if (S.t - S.shortT > 1.2 || S.msg.at(-1)?.text !== err) { S.shortT = S.t; say(err, 'warn'); tone(150, 0.15, 'square', 0.07); } return false; }
+const canvas = $('game');
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  if (scene !== 'play') return; mouse.x = e.clientX; mouse.y = e.clientY;
+  if (e.button === 1) { e.preventDefault(); drag = { pan: true, x: e.clientX, y: e.clientY }; return; }
+  if (e.button === 2 || (e.button === 0 && e.ctrlKey)) { // Control-click is a Mac's right button
+    if (placing || setRally) { placing = null; setRally = false; return; }
+    const now = clock.now(), twice = now - lastRight.t < 0.35 && Math.hypot(e.clientX - lastRight.x, e.clientY - lastRight.y) < 20; lastRight = { t: now, x: e.clientX, y: e.clientY };
+    return command(e.clientX, e.clientY, twice);
+  }
+  if (setRally) { const g = view.groundAt(e.clientX, e.clientY); if (g) { [S.rally.x, S.rally.z] = nearFree(clampMap(g.x), clampMap(g.z), ROME); chirp(1); } setRally = false; return; }
+  if (placing === 'wall') { wallFrom = ghostCells()[0]; return; }
+  if (placing) { const c = ghostCells()[0]; if (c && tell(placeBuilding(placing, c[0], c[1]))) { chirp(1); if (!e.shiftKey) placing = null; } return; }
+  drag = { x: e.clientX, y: e.clientY, add: e.shiftKey };
+});
+addEventListener('pointermove', e => {
+  if (drag && drag.pan) { const k = look.d / innerHeight * 0.9; move(-(e.clientX - mouse.x) * k, -(e.clientY - mouse.y) * k * 1.3); }
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.in = true;
+  if (drag && !drag.pan) { const b = $('box'), w = Math.abs(mouse.x - drag.x), h = Math.abs(mouse.y - drag.y); b.hidden = w + h < 8; b.style.cssText = `left:${Math.min(mouse.x, drag.x)}px;top:${Math.min(mouse.y, drag.y)}px;width:${w}px;height:${h}px`; }
+});
+addEventListener('pointerup', e => {
+  if (wallFrom && e.button === 0) { const cells = ghostCells(); wallFrom = null; if (scene === 'play' && placing && cells.length) { tell(placeWall(cells)); if (!e.shiftKey) placing = null; } return; }
+  const d = drag; drag = null; $('box').hidden = true; if (!d || d.pan || scene !== 'play' || e.button !== 0) return;
+  const x0 = Math.min(d.x, e.clientX), x1 = Math.max(d.x, e.clientX), y0 = Math.min(d.y, e.clientY), y1 = Math.max(d.y, e.clientY);
+  if (x1 - x0 + y1 - y0 >= 8) return selectBox(x0, y0, x1, y1, d.add);
+  const now = clock.now(), twice = now - lastLeft.t < 0.35 && Math.hypot(e.clientX - lastLeft.x, e.clientY - lastLeft.y) < 14; lastLeft = { t: now, x: e.clientX, y: e.clientY };
+  const u = pickUnit(e.clientX, e.clientY, q => q.team === ROME), b = u ? null : pickBuilding(e.clientX, e.clientY, () => true);
+  if (!d.add) sel.clear();
+  if (u && twice) S.units.forEach(o => { if (o.kind === u.kind && o.team === ROME) { const p = view.toScreen(o.x, 1, o.z); if (p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight) sel.add(o); } });
+  else if (u) sel.add(u); else if (b) { sel.clear(); sel.add(b); }
+});
+document.addEventListener('mouseleave', () => { mouse.in = false; });
+canvas.addEventListener('wheel', e => { e.preventDefault(); look.d = Math.max(26, Math.min(135, look.d * Math.exp(Math.sign(e.deltaY) * 0.11))); }, { passive: false });
+function move(x, z) { const c = Math.cos(look.yaw), s = Math.sin(look.yaw); look.x = Math.max(-HALF, Math.min(HALF, look.x + x * c + z * s)); look.z = Math.max(-HALF, Math.min(HALF, look.z - x * s + z * c)); }
+function camera(dt) {
+  const v = look.d * 1.05 * tune.pan_speed * dt; let x = down.has('ArrowRight') - down.has('ArrowLeft'), z = down.has('ArrowDown') - down.has('ArrowUp');
+  if (tune.edge_pan && mouse.in && !drag) { const m = 5; if (mouse.x <= m) x = -1; if (mouse.x >= innerWidth - 1 - m) x = 1; if (mouse.y <= m) z = -1; if (mouse.y >= innerHeight - 1 - m) z = 1; }
+  if (x || z) move(x * v, z * v);
+  look.yaw += (down.has('Period') - down.has('Comma')) * 1.4 * dt;
+}
+const BKEY = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI'], TKEY = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'KeyG'];
+function testudo() { const l = soldiers().filter(u => u.kind === 'legion'); if (!l.length) return; const on = !l.every(u => u.test); l.forEach(u => { u.test = on; }); hiss(900, 0.2, 0.4, 2); tone(on ? 196 : 262, 0.2, 'triangle', 0.2); }
+function halt() { mine().forEach(u => { u.order = 'idle'; u.target = null; u.forced = false; u.ox = u.x; u.oz = u.z; }); }
+function army() { sel = new Set(S.units.filter(u => u.team === ROME && u.kind !== 'worker')); if (sel.size) chirp(sel.size); }
+function demolish() { for (const b of [...sel]) if (b.d && b.team === ROME && b !== S.forum) { const c = costOf(b.type), k = b.done ? 0.5 : 1; for (const r of RES) S.res[r] += Math.round(c[r] * k); razeBuilding(b); } sel.clear(); }
+function jumpAlert() { const a = S.alerts.at(-1); if (a) { look.x = a.x; look.z = a.z; } }
+function keys() {
+  BKEY.forEach((k, i) => { if (pressed(k)) startPlacing(BUILDABLE[i]); }); TKEY.forEach((k, i) => { if (pressed(k) && tell(train(TRAIN[i]))) tone(523, 0.07, 'triangle', 0.12); });
+  if (pressed('KeyF')) testudo(); if (pressed('KeyD')) command(mouse.x, mouse.y, false); if (pressed('KeyS')) halt(); if (pressed('KeyA')) army(); if (pressed('KeyJ')) { placing = null; setRally = !setRally; } if (pressed('Space')) jumpAlert();
+  if (pressed('Home')) { look.x = HOME.x; look.z = HOME.z; } if (pressed('Delete') || pressed('Backspace')) demolish();
+  for (let i = 1; i <= 9; i++) if (pressed('Digit' + i)) {
+    if (down.has('ShiftLeft') || down.has('ShiftRight')) { groups[i] = mine(); if (groups[i].length) say(`Group ${i}: ${groups[i].length} selected with ${i}`); }
+    else if (groups[i]) { groups[i] = groups[i].filter(u => !u.dead); sel = new Set(groups[i]); if (lastDigit.k === i && S.t - lastDigit.t < 0.4 && sel.size) { const g = groups[i]; look.x = g.reduce((n, u) => n + u.x, 0) / g.length; look.z = g.reduce((n, u) => n + u.z, 0) / g.length; } lastDigit = { k: i, t: S.t }; }
+  }
+}
+
+// ---- The HUD ------------------------------------------------------------------------------
+const ICON = {
+  grain: '<svg viewBox="0 0 24 24"><path d="M12 23V8" stroke="#a5761c" stroke-width="2"/><path d="M12 1l3 4-3 4-3-4zM6 7l5 2v4L7 12zM18 7l-5 2v4l4-1zM6 13l5 2v4l-4-1zM18 13l-5 2v4l4-1z" fill="#d99f2f"/></svg>',
+  wood: '<svg viewBox="0 0 24 24"><path d="M3 13l12-7 6 4-12 8z" fill="#8c6239"/><path d="M3 13l6 5v4l-6-5z" fill="#5f3f20"/><path d="M9 18l12-8v4L9 22z" fill="#6d4826"/></svg>',
+  stone: '<svg viewBox="0 0 24 24"><path d="M2 18l4-10 7-4 8 7 1 8-9 3z" fill="#b3a68c"/><path d="M6 8l7-4 2 8-6 3z" fill="#dcd2bd"/></svg>',
+  people: '<svg viewBox="0 0 24 24"><path d="M7 10V6l5-4 5 4v4l-2 3H9z" fill="#9d1c2a"/><path d="M3 23l2-7 7-3 7 3 2 7z" fill="#c43c48"/><path d="M11 0h2v7h-2z" fill="#d99f2f"/></svg>',
+};
+const LABEL = { legion: 'Legion', cavalry: 'Cavalry', onager: 'Catapult', elephant: 'Elephant', general: 'General', worker: 'Worker', spear: 'Spears', archer: 'Archers' };
+const thumbs = {};
+function makeHud() {
+  for (const k of [...TRAIN, ...BUILDABLE]) thumbs[k] = view.thumb(k); view.size();
+  $('res').innerHTML = RES.map(r => `<div class="r" title="${r}">${ICON[r]}<b id="n_${r}"></b><div class="jobs"><button data-job="${r}" data-d="-1" aria-label="Fewer workers on ${r}">-</button><span id="j_${r}"></span><button data-job="${r}" data-d="1" aria-label="More workers on ${r}">+</button></div></div>`).join('') + `<div class="r" title="people and room">${ICON.people}<b id="n_pop"></b></div>`;
+  const row = (id, list, ks, names) => { $(id).innerHTML = list.map((k, i) => `<button data-${id}="${k}"><kbd>${ks[i].slice(3)}</kbd><img alt="" src="${thumbs[k]}"><span>${names(k)}</span><i hidden></i><em></em></button>`).join(''); };
+  row('build', BUILDABLE, BKEY, k => BUILD[k].name); row('train', TRAIN, TKEY, k => LABEL[k]);
+  $('hud').addEventListener('click', e => {
+    if (scene !== 'play') return; const b = e.target.closest('button'); if (!b) return; b.blur(); const d = b.dataset;
+    if (d.build) startPlacing(d.build); else if (d.train) { if (tell(train(d.train))) tone(523, 0.07, 'triangle', 0.12); } else if (d.job) shiftJob(d.job, Number(d.d)); else if (d.cmd) ({ testudo, halt, demolish })[d.cmd]();
+  });
+  $('train').addEventListener('contextmenu', e => { e.preventDefault(); const b = e.target.closest('button'); if (b) untrain(b.dataset.train); });
+  $('bar').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.build || b.dataset.train, u = b.dataset.train, c = u ? priceOf(k) : costOf(k);
+    const cost = RES.filter(r => c[r]).map(r => `${c[r]} ${r}`).join(', '); $('tip').innerHTML = `<b>${u ? (tune[k + '_squad'] > 1 ? tune[k + '_squad'] + ' ' : '') + KINDS[k].name : BUILD[k].name}</b> · ${cost}<br>${u ? KINDS[k].note || 'Gathers and builds' : BUILD[k].note}${u ? ' · right-click cancels one' : ''}`; $('tip').hidden = false; });
+  $('bar').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+  const m = $('map').firstChild, at = e => { const r = m.getBoundingClientRect(); return [((e.clientX - r.left) / r.width - 0.5) * 240, ((e.clientY - r.top) / r.height - 0.5) * 240]; };
+  m.addEventListener('contextmenu', e => e.preventDefault());
+  m.addEventListener('pointerdown', e => { if (scene !== 'play') return; const [x, z] = at(e); if (e.button === 2) mapOrder(x, z); else { look.x = x; look.z = z; m.setPointerCapture(e.pointerId); } });
+  m.addEventListener('pointermove', e => { if (e.buttons & 1 && scene === 'play') [look.x, look.z] = at(e); });
+}
+let mapBase = null;
+function drawMap() {
+  const c = $('map').firstChild.getContext('2d');
+  if (!mapBase) { mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = 240; const g = mapBase.getContext('2d'); g.fillStyle = '#c3b36c'; g.fillRect(0, 0, 240, 240); g.fillStyle = '#8d7a5c'; for (const r of S.rocks) g.fillRect(r.x + 118, r.z + 118, 4, 4); }
+  c.drawImage(mapBase, 0, 0);
+  for (const n of S.nodes) { c.fillStyle = n.kind === 'wood' ? '#6f8440' : n.kind === 'stone' ? '#fbf6ea' : '#efc545'; c.fillRect(n.x + 119, n.z + 119, n.kind === 'wood' ? 2 : 4, n.kind === 'wood' ? 2 : 4); }
+  for (const b of S.buildings) { c.fillStyle = b.team ? '#1f4c86' : '#9d1c2a'; c.fillRect(b.x - b.hw + 120, b.z - b.hh + 120, b.hw * 2, b.hh * 2); }
+  for (const u of S.units) { c.fillStyle = u.team ? '#0f3a78' : u.kind === 'worker' ? '#fff' : '#d3172c'; c.fillRect(u.x + 118.8, u.z + 118.8, 2.6, 2.6); }
+  for (const a of S.alerts) { const t = S.t - a.t; if (t < 6) { c.strokeStyle = '#ff2a1a'; c.lineWidth = 2.5; c.beginPath(); c.arc(a.x + 120, a.z + 120, 5 + (t * 14) % 14, 0, 7); c.stroke(); } }
+  c.strokeStyle = '#fffbe8'; c.lineWidth = 1.5; c.beginPath(); for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const g = view.groundAt(x * innerWidth, y * innerHeight); if (g) c.lineTo(g.x + 120, g.z + 120); } c.closePath(); c.stroke();
+}
+const put = (id, s) => { const e = $(id); if (e.dataset.s !== s) { e.dataset.s = s; e.innerHTML = s; } };
+const mmss = t => { t = Math.max(0, Math.ceil(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+function goal() {
+  const d = S.did, seen = S.scouted;
+  if (!d.farm) return ['Place a farm', 'Press Q or click Farm, then click open ground near the forum. Workers build it.'];
+  if (!d.barracks) return ['Build a barracks', 'Press R, then place it. It trains legionaries, spearmen and archers.'];
+  if (seen && S.wave === 0) return ['Meet the warband', 'Press A for your army, then right-click the middle pass to march. Space jumps to the alarm.'];
+  if (!d.squad) return ['Train a squad', S.buildings.some(b => b.type === 'barracks' && b.done) ? 'Press X for legionaries, or Z for more workers.' : 'Your barracks is going up. Press Z to train workers meanwhile.'];
+  if (S.cap < 95) return ['Make room to grow', 'Build houses (W). Watch who is coming, top right, and train what beats them.'];
+  if (S.camps === 2) return ['Burn a Gallic camp', 'Two camps lie past the outer passes. Each one burned pays loot and shrinks every warband.'];
+  return ['Burn the stronghold', 'Bring catapults and a general to the far corner. Lose your forum and it is over.'];
+}
+let hudT = 0;
+function drawHud() {
+  if (++hudT % 6 !== 1 && !CHEAP) return;
+  for (const r of RES) { put('n_' + r, String(Math.floor(S.res[r]))); put('j_' + r, String(S.jobs[r])); } put('n_pop', `${S.pop}/${S.cap}`);
+  const w = S.next; put('wave', `<b>${S.scouted ? `Warband ${S.wave + 1} in ${mmss(S.waveT)}` : 'The frontier is quiet'}</b>${S.scouted ? `${w.size} Gauls, mostly ${KINDS[w.main].name.toLowerCase()}<br>` : ''}${mmss(S.t)} played`);
+  const g = goal(); put('goal', `<b>${g[0]}</b>${g[1]}`);
+  put('msg', setRally ? '<div>Click where new squads should gather</div>' : placing === 'wall' ? '<div>Drag to draw a wall. Right-click to cancel</div>' : S.msg.filter(m => S.t - m.t < 7).slice(-2).map(m => `<div class="${m.tone}">${m.text}</div>`).join(''));
+  const q = {}; for (const b of S.buildings) b.queue.forEach((k, i) => { q[k] = q[k] || { n: 0, p: 0 }; q[k].n++; if (!i) { q[k].p = Math.max(q[k].p, b.qT / tune[k + '_train']); q[k].stuck = b.stuck; } });
+  for (const b of $('train').children) { const k = b.dataset.train, at = k === 'worker' ? 'forum' : KINDS[k].at, on = q[k]; b.classList.toggle('off', !canPay(priceOf(k)) || !S.buildings.some(o => o.type === at && o.done)); const i = b.querySelector('i'); i.hidden = !on; i.textContent = on ? on.stuck ? 'full' : on.n : ''; b.lastChild.style.width = on ? on.p * 100 + '%' : 0; }
+  for (const b of $('build').children) { const k = b.dataset.build; b.classList.toggle('off', !canPay(costOf(k))); b.classList.toggle('on', placing === k); }
+  for (const u of sel) if (u.dead) sel.delete(u);
+  $('sel').hidden = !sel.size;
+  if (sel.size) {
+    const b = [...sel].find(u => u.d);
+    if (b) put('sel', `<b>${b.d.name}</b><br>${b.done ? `${Math.ceil(b.hp)} of ${b.max} strength` : `Building: ${Math.floor(b.prog * 100)}%`}${b.team === ROME && b !== S.forum ? '<div class="cmd" style="margin-top:6px"><button data-cmd="demolish">Pull down (Del)</button></div>' : ''}`);
+    else { const n = {}; let t = 0, l = 0; for (const u of sel) { n[u.kind] = (n[u.kind] || 0) + 1; if (u.kind === 'legion') { l++; t += u.test; } }
+      put('sel', `<b>${sel.size} selected</b><div class="list">${TRAIN.filter(k => n[k]).map(k => `<div title="${KINDS[k].name}"><img alt="${KINDS[k].name}" src="${thumbs[k]}">${n[k]}</div>`).join('')}</div><div class="cmd">${l ? `<button data-cmd="testudo" class="${t === l ? 'on' : ''}">Testudo (F)</button>` : ''}<button data-cmd="halt">Stop (S)</button></div>`); }
+  }
+  drawMap();
+}
+
+// ---- Scenes -------------------------------------------------------------------------------
+let scene, state;
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  newWorld(); view.fresh(); mapBase = null; sel.clear(); groups = {}; placing = null; setRally = false; drag = null; wallFrom = null; $('box').hidden = true; for (const k in quiet) delete quiet[k];
+  Object.assign(look, { x: HOME.x + 9, z: HOME.z - 3, d: 56, yaw: 0 });
+  state = {}; summary();
+}
+function summary() { // what a check reads: plain numbers, never the world itself
+  const r = v => Math.round(v * 100) / 100;
+  Object.assign(state, { t: r(S.t), grain: Math.floor(S.res.grain), wood: Math.floor(S.res.wood), stone: Math.floor(S.res.stone), pop: S.pop, room: S.cap, soldiers: S.soldiers, workers: S.workers, gauls: S.gauls, wave: S.wave, kills: S.kills, lost: S.lost, buildings: S.buildings.filter(b => b.team === ROME).length, forum: Math.max(0, Math.ceil(S.forum.hp)), hall: Math.max(0, Math.ceil(S.hall.hp)), camps: S.camps, x: r(look.x), z: r(look.z), zoom: r(look.d), gained: state.gained || '' });
+}
+const HELP = `<dl><dt>Select</dt><dd>Drag a box, or A for the whole army</dd><dt>March</dt><dd>Right-click, or D at the pointer: go and fight on the way</dd><dt>Run</dt><dd>Double right-click: move without fighting</dd><dt>Attack</dt><dd>Right-click a Gaul or a building</dd>
+<dt>Testudo</dt><dd>F, with legionaries selected</dd><dt>Groups</dt><dd>Shift+1 to 9 to set, 1 to 9 to recall</dd><dt>Camera</dt><dd>Arrows or window edge; wheel zooms; , and . turn</dd><dt>Gathering point</dt><dd>J, then click</dd>
+<dt>Alarm</dt><dd>Space jumps to the last one</dd><dt>Pause, sound</dt><dd>P pauses, M mutes</dd></dl>`;
+function cover(html, end) { const c = $('cover'); c.hidden = !html; c.className = end ? 'end' : ''; if (c.dataset.s !== html) { c.dataset.s = html; c.innerHTML = html ? `<div>${html}</div>` : ''; } }
+$('cover').addEventListener('click', e => { if (e.target.closest('button')) hit.add('Enter'); });
+let lastDraw = 0;
+function world(live) { const now = clock.now(), dt = live ? Math.max(0, Math.min(0.1, now - lastDraw)) : 0; lastDraw = now; if (live) playFx(); else S.fx.length = 0; view.draw(dt, live ? ALPHA : 1, sel); }
+function enter(s) { scene = s; $('hud').hidden = s === 'title' || s === 'figures'; if (s === 'play') cover(''); }
+const scenes = {
+  figures: {
+    update() {},
+    draw() { cover(''); document.querySelectorAll('.fig').forEach(e => e.remove()); for (const f of view.figures()) { const d = document.createElement('div'); d.className = 'fig'; d.textContent = f.k === 'legion_t' ? 'Testudo' : KINDS[f.k].name; d.style.left = f.x + 'px'; d.style.top = f.y + 'px'; document.body.append(d); } },
+  },
+  title: {
+    update() { look.yaw = Math.sin(S.n++ * STEP * 0.05) * 0.4; if (pressed('Enter') || pressed('Space')) { reset(); enter('play'); } },
+    draw() { cover(`<h1>CASTRA</h1><p>Grow a frontier camp into a Roman town, raise a legion hundreds strong, and burn the Gallic stronghold before its warbands burn you.</p>${HELP}<button>Start</button>`); world(false); },
+  },
+  play: {
+    update(dt) {
+      if (pressed('Escape') && (placing || setRally)) { placing = null; setRally = false; } else if (pressed('KeyP') || pressed('Escape')) { enter('pause'); return; }
+      camera(dt); view.place(); keys(); stepWorld(dt); summary();
+      if (S.over) {
+        state.gained = `${S.over === 'win' ? 'You burned the stronghold' : `You held through ${S.wave} warbands`}, ${S.kills} Gauls felled, in ${mmss(S.t)}`; events.push(S.over);
+        S.over === 'win' ? horn() : tone(98, 1.6, 'sawtooth', 0.12, 0, 49); enter(S.over === 'win' ? 'results' : 'over');
+      }
+    },
+    draw() { drawGhost(); world(true); drawHud(); },
+  },
+  pause: {
+    update() { if (pressed('KeyP') || pressed('Escape') || pressed('Enter')) enter('play'); },
+    draw() { cover(`<h1>Paused</h1>${HELP}<button>Resume</button>`, true); world(false); },
+  },
+  over: {
+    update() { if (pressed('KeyR') || pressed('Enter')) { reset(); enter('play'); } },
+    draw() { cover(`<h1>The forum has fallen</h1><p>${state.gained}. You lost ${S.lost} Romans.</p><button>Try again (R)</button>`, true); world(false); },
+  },
+  results: {
+    update() { if (pressed('Enter')) { reset(); enter('play'); } },
+    draw() { cover(`<h1>Gaul is broken</h1><p>${state.gained}. You lost ${S.lost} Romans.</p><button>Play again</button>`, true); world(false); },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1; // ALPHA: how far the frame is between the last two steps
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.1); last = now; // a stall never fast-forwards the game
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP; // draw between steps, so the view never judders
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+// A headless browser on a time budget runs timers but almost no animation frames: a timer
+// ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; }, // the loop steps; a check empties it
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+makeHud(); reset(); enter(params.get('scene') || 'title');
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+time	2026-12-24 05:57:09
+keep	lines	0	pinned	0
+briefword	low poly	shown	evidence/look-full.png
+briefword	Thronefall	shown	evidence/look-full.png
+briefword	low-poly	shown	evidence/look-full.png
+checklist	L1	pass	evidence/look-full.png	Look: sunlit 3D low-poly diorama; terracotta roofs, white marble, crimson cloaks, olive trees, long warm shadows. Rome is crimson and gold, the Gauls woad blue and ochre *(guessed)*. Every figure drawn, never emoji or plain circles.	faceted models, terracotta, marble, crimson, olives, cast shadows; Gauls in blue and ochre in battle-boosted-start.png
+checklist	L2	pass	evidence/look-full.png	References: Thronefall (clean low-poly diorama look), Beyond All Reason (difficulty and constant pressure).	clean diorama; pressure as C1 to C3
+checklist	L3	pass	index.html:226	View: 3D · Camera: angled, with pan, zoom and rotate. *(provisional)*	angled 3D camera pans, zooms and turns
+checklist	F1	pass	evidence/town.png	Wood, stone and grain, gathered by workers	workers bring in all three; totals rise
+checklist	F2	pass	evidence/testudo-boosted-start.png	Town buildings: forum, houses, farm, barracks, stable, workshop, walls and towers	stable, workshop, tower, barracks here; farm, walls and gate in town.png
+checklist	F3	pass	sim.js:309	Crowds: soldiers train in squads, aiming for about 400 on the map at once	squads of ten; room for 260 Romans and 220 Gauls
+checklist	F4	pass	sim.js:515	Counters: spearmen beat cavalry, cavalry beats archers, archers beat spearmen; legionaries are all-rounders	2.3 times damage to the kind each beats
+checklist	F5	pass	evidence/testudo-boosted-start.png	Testudo: legionaries raise shields, moving slower but shrugging off arrows	raised shields; half pace, 12% arrow damage
+checklist	F6	pass	evidence/battle-boosted-start.png	Catapults, war elephants and a hero general who strengthens nearby troops	catapults, elephants and general in the assault; banner bonus in stepWorld
+checklist	F7	pass	evidence/battle-boosted-start.png	Growing Gallic waves with warnings, and a stronghold to destroy	warnings, growth and a stronghold that burned in a check run
+checklist	M1	pass	evidence/look-full.png	Workers are already gathering.	workers walking to work at 0:03
+checklist	M2	pass	sim.js:720	The player places a farm and a barracks, and the first squad marches out as scouts spot a warband.	steps on screen; scouts report at 0:50 and name the pass
+checklist	M3	pass	sim.js:720	*(guessed)*	a mark in the brief, not an item to build
+checklist	C1	pass	sim.js:720	Raids start around minute 2 and pressure never fully stops.	first warband leaves at 1:40, then every 55 s
+checklist	C2	pass	sim.js:708	Idle resources and slow expansion get punished.	an idle match was lost at about 7 minutes
+checklist	C3	pass	sim.js:708	Attacks grow and come from more than one direction.	size grows each time; three passes, great warbands take two
+checklist	C4	pass	index.html:363	Losing the forum ends the match and restarts it.	seen in the idle run: end screen, then R restarts
+checklist	C5	pass	sim.js:708	*(inferred (strong), from "similar to beyond all reason")*	a mark in the brief, not an item to build
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/159.0.0.0
+console	play	1145	[.WebGL-0x37ac00368200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	1145	[.WebGL-0x37ac00368200]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+scene	play	0	title
+scene	play	1	play
+measure	step-time	play	0.177	19.300	1166
+lane	play	stop	19.4	2069
+uncaught	play	0
+text	play	html	58,17,95,40	18.0	12.59	inside	140
+text	play	html	112,20,122,37	18.0	13.96	inside	-
+text	play	html	136,20,146,37	18.0	12.59	inside	4
+text	play	html	160,20,170,37	18.0	13.96	inside	+
+text	play	html	227,17,264,40	18.0	12.59	inside	250
+text	play	html	281,20,291,37	18.0	13.96	inside	-
+text	play	html	305,20,315,37	18.0	12.59	inside	4
+text	play	html	329,20,339,37	18.0	13.96	inside	+
+text	play	html	396,17,433,40	18.0	12.59	inside	130
+text	play	html	450,20,460,37	18.0	13.96	inside	-
+text	play	html	474,20,484,37	18.0	12.59	inside	4
+text	play	html	498,20,508,37	18.0	13.96	inside	+
+text	play	html	565,17,622,40	18.0	12.59	inside	22/45
+text	play	html	1080,20,1254,41	18.0	6.91	inside	The frontier is quiet
+text	play	html	1175,42,1254,59	18.0	12.59	inside	0:20 played
+text	play	html	30,76,149,95	18.0	12.59	inside	Build a barracks
+text	play	html	30,96,262,131	18.0	12.59	inside	Press R, then place it. It trains legionaries, spearmen and 
+text	play	html	333,555,342,569	18.0	7.67	inside	Q
+text	play	html	349,604,378,619	18.0	13.96	inside	Farm
+text	play	html	412,555,423,569	18.0	7.67	inside	W
+text	play	html	424,604,461,619	18.0	13.96	inside	House
+text	play	html	491,555,499,569	18.0	7.67	inside	E
+text	play	html	489,604,554,619	18.0	13.96	inside	Storehouse
+text	play	html	570,555,578,569	18.0	7.67	inside	R
+text	play	html	575,604,626,619	18.0	13.96	inside	Barracks
+text	play	html	649,555,656,569	18.0	7.67	inside	T
+text	play	html	662,604,697,619	18.0	13.96	inside	Stable
+text	play	html	728,555,736,569	18.0	7.67	inside	Y
+text	play	html	730,604,787,619	18.0	13.96	inside	Workshop
+text	play	html	807,555,815,569	18.0	7.67	inside	U
+text	play	html	820,604,855,619	18.0	13.96	inside	Tower
+text	play	html	886,555,889,569	18.0	7.67	inside	I
+text	play	html	905,604,928,619	18.0	13.96	inside	Wall
+text	play	html	333,632,340,646	18.0	7.67	inside	Z
+text	play	html	343,681,384,696	18.0	13.96	inside	Worker
+text	play	html	412,632,420,646	18.0	7.67	inside	X
+text	play	html	423,681,462,696	18.0	13.96	inside	Legion
+text	play	html	491,632,499,646	18.0	7.67	inside	C
+text	play	html	502,681,541,696	18.0	13.96	inside	Spears
+text	play	html	570,632,578,646	18.0	7.67	inside	V
+text	play	html	578,681,623,696	18.0	13.96	inside	Archers
+text	play	html	649,632,657,646	18.0	7.67	inside	B
+text	play	html	658,681,701,696	18.0	13.96	inside	Cavalry
+text	play	html	728,632,736,646	18.0	7.67	inside	N
+text	play	html	735,681,782,696	18.0	13.96	inside	Catapult
+text	play	html	807,632,815,646	18.0	7.67	inside	H
+text	play	html	813,681,862,696	18.0	13.96	inside	Elephant
+text	play	html	886,632,895,646	18.0	7.67	inside	G
+text	play	html	894,681,939,696	18.0	13.96	inside	General
+text	play	html	1028,602,1109,619	18.0	12.59	inside	10 selected
+text	play	html	1063,633,1081,650	18.0	13.96	inside	10
+text	play	html	1039,673,1115,690	18.0	13.96	inside	Testudo (F)
+text	play	html	1142,673,1196,690	18.0	13.96	inside	Stop (S)
+screen	play	drawn
+shot	play	prototypes/castra/evidence/play.png
+responds	changed	64
