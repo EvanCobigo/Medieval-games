@@ -1,0 +1,123 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-27 09:48:23"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/office-night.png"
+    item: "Look: cozy 16-bit pixel art, one palette of 32 colours; day, sunset and night are swaps inside that palette; glowing monitors and lit windows. Every figure drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/office-day.png"
+    item: "References: classic management sims, for the angled view of a room with its front walls cut away."
+  - id: L3
+    result: pass
+    evidence: "evidence/office-day.png"
+    item: "View: 2D isometric · Camera: fixed, slight angle from above, one room filling a phone held upright."
+  - id: F1
+    result: pass
+    evidence: "evidence/office-day.png"
+    item: "A small isometric office with two desks, a coffee machine, windows on the city and a live ticker board"
+  - id: F2
+    result: pass
+    evidence: "sim.js:11"
+    item: "3 companies with their own personalities: steady, wild, hype"
+  - id: F3
+    result: pass
+    evidence: "evidence/morning.png"
+    item: "2 or 3 headlines each morning, reports and rumors, some of them wrong"
+  - id: F4
+    result: pass
+    evidence: "evidence/trade.png"
+    item: "Buying and selling on a live pixel chart, with pause, 1x and 3x"
+  - id: F5
+    result: pass
+    evidence: "evidence/close.png"
+    item: "A close with profit and loss, rent and wages"
+  - id: F6
+    result: pass
+    evidence: "evidence/shop.png"
+    item: "One analyst to hire, with a wage, a mood, a quirk and a judgement on every headline"
+  - id: F7
+    result: pass
+    evidence: "evidence/place.png"
+    item: "One extra desk to buy and place, where the spot matters"
+  - id: F8
+    result: pass
+    evidence: "play_test.js:41"
+    item: "Progress saves itself"
+  - id: M1
+    result: pass
+    evidence: "evidence/title.png"
+    item: "Title, one tap."
+  - id: M2
+    result: pass
+    evidence: "evidence/morning.png"
+    item: "The morning paper shows two or three headlines, the first a good printed report."
+  - id: M3
+    result: pass
+    evidence: "game.js:203"
+    item: "One tap opens the market and a hand points at the desk."
+  - id: M4
+    result: pass
+    evidence: "evidence/trade.png"
+    item: "Tapping the desk opens the live chart with today's story under it."
+  - id: M5
+    result: pass
+    evidence: "evidence/trade.png"
+    item: "Buy."
+  - id: M6
+    result: pass
+    evidence: "game.js:110"
+    item: "The phone rings, the story turns out true or false, the price moves, and the person at the desk cheers or slumps when you sell."
+  - id: C1
+    result: pass
+    evidence: "sim.js:254"
+    item: "Rent is due every evening and rises by a quarter every five days, so doing nothing loses."
+  - id: C2
+    result: pass
+    evidence: "config.js:36"
+    item: "About one report in four and more than half of rumors are wrong."
+  - id: C3
+    result: pass
+    evidence: "sim.js:132"
+    item: "Market crashes can come from day five *(guessed)*."
+  - id: C4
+    result: pass
+    evidence: "evidence/over.png"
+    item: "Bills you cannot pay sell your shares cheaply; still short ends the run."
+measures:
+  - id: step-time
+    value: 2.200
+    unit: ms
+    by: browser
+    detail: "mean 0.013 ms, slowest 2.200 ms, 466 steps"
