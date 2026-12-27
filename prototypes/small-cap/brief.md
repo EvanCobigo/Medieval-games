@@ -24,7 +24,7 @@ Build a pixel-art stock market tycoon game as a single web page that plays well 
 Title, one tap. The morning paper shows two or three headlines, the first a good printed report. One tap opens the market and a hand points at the desk. Tapping the desk opens the live chart with today's story under it. Buy. The phone rings, the story turns out true or false, the price moves, and the person at the desk cheers or slumps when you sell.
 
 ## Challenge
-Rent is due every evening and rises by a quarter every five days, so doing nothing loses. About one report in four and more than half of rumors are wrong. Market crashes can come from day five *(guessed)*. Bills you cannot pay sell your shares cheaply; still short ends the run.
+Rent is due every evening and rises by a quarter every five days, so doing nothing loses. About one report in four and more than half of rumors are wrong. Market crashes can come from day five *(guessed)*. Bills you cannot pay sell your shares cheaply; still short ends the run. After a warning, closing under $6,000 ends it too.
 
 ## Core loop
 - Read the headlines and decide what to believe.
@@ -33,7 +33,7 @@ Rent is due every evening and rises by a quarter every five days, so doing nothi
 - Hire the analyst or place a desk, which make the next day's decisions better or bigger.
 
 ## Goal & fail state
-- Reach $15,000, enough to sign for a bigger floor *(guessed)*. The run ends when the bills cannot be paid.
+- Reach $15,000, enough to sign for a bigger floor *(guessed)*. The run ends when the bills cannot be paid, or when the firm closes under $6,000 after a warning.
 
 ## Features
 - [x] A small isometric office with two desks, a coffee machine, windows on the city and a live ticker board

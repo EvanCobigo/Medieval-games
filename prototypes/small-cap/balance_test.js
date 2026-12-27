@@ -8,23 +8,23 @@
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'); // a habit per worker
 globalThis.window = globalThis;
 require('./config.js'); require('./sim.js');
-const { Sim, CONFIG } = globalThis, RUNS = Number(process.argv[2]) || 3000, DAYS = 20;
+const { Sim, CONFIG } = globalThis, RUNS = Number(process.argv[2]) || 3000, DAYS = 30;
 const dirOf = n => Sim.NEWS[n.id][1], who = n => Sim.NEWS[n.id][0], isRumor = n => Sim.NEWS[n.id][3];
 const targets = n => who(n) === -1 ? [1] : [who(n)]; // a market-wide story is played through VOLQ
 function botRng(seed) { let s = seed * 7919 + 13; return () => (s = (s * 48271) % 2147483647) / 2147483647; }
 
-/** Buy good stories at the open that pass `trust`, sell bad ones, leave when a story is denied or an hour after it lands. */
-const reader = (trust, team) => ({
+/** Buy good stories at the open that pass `trust`, leave when a story is denied or an hour after it lands. late: ticks a person needs to act (12 is about 5 s). */
+const reader = (trust, team, late = 12) => ({
   team,
   tick(S) {
     const T = CONFIG.ticks_per_day.value;
-    if (S.tick === 1) {
+    if (S.tick === 1 + late) {
       const good = S.news.filter(n => (dirOf(n) > 0) === trust(n) && (trust(n) || n.call === false));
       good.forEach((n, k) => targets(n).forEach(i => Sim.buy(S, i, Sim.canBuy(S, i, 1 / (good.length - k)))));
     }
     for (const n of S.news) if (n.shown) targets(n).forEach(i => {
-      const up = (dirOf(n) > 0) === n.real, late = S.tick > n.at + 34;
-      if (S.stocks[i].sh && (!up || late)) Sim.sell(S, i, S.stocks[i].sh);
+      const up = (dirOf(n) > 0) === n.real, done = S.tick > n.at + 34 + late;
+      if (S.stocks[i].sh && ((!up && S.tick > n.at + 2 + late) || done)) Sim.sell(S, i, S.stocks[i].sh);
     });
     if (S.tick === T - 1) S.stocks.forEach((s, i) => Sim.sell(S, i, s.sh));
   },
@@ -40,6 +40,7 @@ const bots = {
   'Trust reports only': reader(n => !isRumor(n)),
   'Trust the analyst': reader(n => n.call === null ? !isRumor(n) : n.call, { hire: true }),
   'Analyst and new desk': reader(n => n.call === null ? !isRumor(n) : n.call, { hire: true, desk: true }),
+  'The same, instantly': reader(n => n.call === null ? !isRumor(n) : n.call, { hire: true, desk: true }, 0),
 };
 
 const pc = v => (100 * v / RUNS).toFixed(1) + '%', usd = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -75,7 +76,7 @@ async function main() {
     w.on('message', ([n, r]) => { out[n] = r; }); w.on('error', fail); w.on('exit', c => c ? fail(new Error('worker stopped')) : done());
   })));
   console.log(`${RUNS} runs of ${DAYS} days each, $${CONFIG.start_cash.value} to start, after rent and wages\n`);
-  console.log('habit'.padEnd(24) + 'ends up'.padStart(9) + 'hits goal'.padStart(11) + 'bankrupt'.padStart(10) + 'worst 10%'.padStart(11) + 'typical'.padStart(9) + 'best 10%'.padStart(10));
+  console.log('habit'.padEnd(24) + 'ends up'.padStart(9) + 'hits goal'.padStart(11) + 'run ends'.padStart(10) + 'worst 10%'.padStart(11) + 'typical'.padStart(9) + 'best 10%'.padStart(10));
   for (const n of names) { const r = out[n]; console.log(n.padEnd(24) + pc(r.up * RUNS).padStart(9) + pc(r.goal * RUNS).padStart(11) + pc(r.bust * RUNS).padStart(10) + usd(r.low).padStart(11) + usd(r.mid).padStart(9) + usd(r.high).padStart(10)); }
   judge(out);
 }
@@ -88,6 +89,8 @@ need(lazy.some(l => out[l].up > 0.05), 'luck still counts: a lazy habit sometime
 need(out['Trust reports only'].up > Math.max(...lazy.map(l => out[l].up)) + 0.15, 'reading the news clearly beats every lazy habit');
 need(out['Trust the analyst'].mid > out['Trust reports only'].mid, 'the analyst earns more than their wage');
 need(out['Analyst and new desk'].mid > out['Trust the analyst'].mid, 'the extra desk pays for itself');
-need(out['Analyst and new desk'].up < 0.97, 'even careful play is not a sure thing');
+need(out['The same, instantly'].up < 0.97, 'even perfect reflexes are not a sure thing');
+  need(out['Do nothing'].bust === 1, 'doing nothing ends the run within the month');
+  need(out['Analyst and new desk'].bust < 0.25, 'careful play at human speed usually survives the month');
 process.exit(fails.length ? 1 : 0);
 }

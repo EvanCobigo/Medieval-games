@@ -214,6 +214,8 @@
     const p = S.stocks[i].p, room = Math.max(0, limit(S) - invested(S));
     return Math.max(0, Math.floor(Math.min(S.cash / (1 + tune.trade_fee), room) * part / p));
   }
+  /** Shares in one order: part of the desks' whole limit, so equal sizes are equal money, capped by room and cash. */
+  const lot = (S, i, part) => Math.min(canBuy(S, i), Math.floor(limit(S) * part / S.stocks[i].p));
   function buy(S, i, n) {
     const s = S.stocks[i];
     n = Math.min(n | 0, canBuy(S, i));
@@ -235,7 +237,8 @@
     return { got, gain: got - basis };
   }
 
-  /** The close: the day's result, then rent and wages. Bills you cannot cover sell your shares; still short ends the run. */
+  /** The close: the day's result, then rent and wages. Bills you cannot cover sell your shares; still short ends the
+   *  run. So does closing under the floor, but only after an evening's warning: the backers never leave without one. */
   function closeDay(S) {
     S.phase = 'closed';
     const wages = S.analyst ? tune.wage : 0, before = worth(S);
@@ -258,7 +261,9 @@
       a.mood = Math.round(clamp(a.mood, 0, 100)); a.shift = a.mood - was;
     }
     S.ledger = L;
-    if (S.cash < 0) S.phase = 'over';
+    if (S.cash < 0) { S.phase = 'over'; S.why = 'bills'; }
+    else if (L.worth < tune.floor_worth && S.warned) { S.phase = 'over'; S.why = 'floor'; }
+    S.warned = L.worth < tune.warn_worth;
     return L;
   }
 
@@ -306,6 +311,6 @@
     return true;
   }
 
-  root.Sim = { STOCKS, NEWS, ANALYST, GRID, COFFEE, FIXED, DOOR, newRun, startDay, open, tick, closeDay, buy, sell, canBuy, price,
+  root.Sim = { STOCKS, NEWS, ANALYST, GRID, COFFEE, FIXED, DOOR, newRun, startDay, open, tick, closeDay, buy, sell, canBuy, lot, price,
     holdings, invested, worth, limit, comfort, comfortSum, analystDesk, accuracy, hire, letGo, blocked, path, canPlace, buyDesk };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -30,6 +30,21 @@ async function run(browser, name, [width, height, deviceScaleFactor]) {
   await tap('primary'); need(await get('game.state.phase') === 'open', name + ': the market opens'); await step(120);
   await tapAt(deskPoint); need(await get('game.ui.screen') === 'trade', name + ': tapping a desk opens the trading screen');
   await tap('tab1'); await tap('part1'); await tap('buy'); need(await get('game.state.stocks[1].sh') > 0, name + ': buying'); await step(700); if (name === 'iphone-15') await shot('trade');
+  // the news banner: clear of the tabs, opens its own stock from anywhere on it, and from the office
+  const land = (i, sel, screen) => p.evaluate(([i, sel, screen]) => { game.ui.sel = sel; game.ui.screen = screen; flash('VOLQ is climbing', 'False: melting chip', 1, i); game.step(2); }, [i, sel, screen]);
+  const bannerAt = share => p.evaluate(s => { const z = game.zones.find(q => q.id === 'flash'), r = document.getElementById('game').getBoundingClientRect(); return [r.left + (z.x + z.w * s) * game.css, r.top + (z.y + z.h / 2) * game.css]; }, share);
+  for (const screen of ['trade', 'office']) for (const at of [0.08, 0.5, 0.93]) { await land(1, 2, screen); const [x, y] = await bannerAt(at); await p.touchscreen.tap(x, y); await step(2); need(await get('game.ui.sel') === 1 && await get('game.ui.screen') === 'trade' && await get('game.ui.flash.until') === 0, `${name}: the banner opens its stock from the ${screen}, tapped at ${at}`); }
+  await land(-1, 2, 'trade'); await tap('flash'); need(await get('game.ui.sel') === 2, name + ': a market-wide story only closes');
+  await land(1, 2, 'trade'); if (name === 'iphone-13-safari') await shot('trade-banner'); await tap('tab0'); need(await get('game.ui.sel') === 0, name + ': the tabs work under a banner'); await p.evaluate(() => { game.ui.flash = null; game.ui.sel = 1; });
+  // sizes and selling
+  await tap('sell'); need(await get('game.state.stocks[1].sh') === 0, name + ': one tap sells everything');
+  await tap('part0'); await tap('buy'); const q1 = await get('game.state.stocks[1].sh'); await tap('buy'); const q2 = await get('game.state.stocks[1].sh') - q1; need(q1 > 1 && Math.abs(q1 - q2) <= 1, `${name}: two quarters are equal (${q1}, ${q2})`);
+  await tap('half'); need(Math.abs(await get('game.state.stocks[1].sh') - (q1 + q2) / 2) <= 1, name + ': half sells half');
+  const label = () => p.evaluate(() => { const t = [], was = Art.text, f = Art.text; Art.text = (s, ...a) => { t.push(String(s)); return f(s, ...a); }; game.step(1); Art.text = was; return t; });
+  await p.evaluate(() => { const S = game.state; S.cash += 20000; Sim.buy(S, 1, Sim.canBuy(S, 1)); S.kept = S.cash; }); let l = await label(); need(l.includes('Desks full') && l.includes('Sell VOLQ first'), name + ': full desks say what to sell'); if (name === 'iphone-13-safari') await shot('trade-full');
+  await p.evaluate(() => { const S = game.state; Sim.sell(S, 1, 40); S.cash = 3; }); l = await label(); need(l.includes('No cash left') && !l.includes('Desks full'), name + ': no cash is only said without cash');
+  need(await p.evaluate(() => ['$15,000 of $15,000', '$10,000 of $10,000'].every(s => Art.textW('Desk room left: ' + s) <= Art.W - 12)), name + ': the desk room line fits');
+  await p.evaluate(() => { const S = game.state; S.stocks[1].sh = 20; S.stocks[1].cost = 20 * S.stocks[1].p; S.cash = 7800; delete S.kept; });
   await tap('speed0'); const t0 = await get('game.state.tick'); await step(120); need(await get('game.state.tick') === t0, name + ': pause holds the market');
   await tap('speed1'); await step(260); const one = await get('game.state.tick') - t0; await tap('speed2'); const t1 = await get('game.state.tick'); await step(260); const fast = await get('game.state.tick') - t1;
   need(fast > one * 1.5, `${name}: fast is faster (${one} against ${fast})`);
@@ -72,6 +87,11 @@ async function run(browser, name, [width, height, deviceScaleFactor]) {
   });
   wrong[0].forEach(w => need(false, name + ': ' + w));
 
+  // the backers: a warning first, always, then the end
+  await p.evaluate(() => { game.ui.sheet = null; S = Sim.newRun(77); Office.reset(S); S.day = 2; Sim.open(S); S.cash = 5500; }); await close();
+  need(await get('game.state.phase') === 'closed' && await get('game.state.warned'), name + ': the first close under the floor is a warning'); await step(5); if (name === 'iphone-15') await shot('warning');
+  await tap('primary'); await tap('primary'); await tap('primary'); await close(); need(await get('game.state.phase') === 'over' && await get('game.state.why') === 'floor', name + ': the second one ends the run'); await step(5); if (name === 'iphone-15') await shot('shut-down');
+  await tap('primary'); await tap('primary');
   // the end of a run, and a new one
   await p.evaluate(() => { const S = game.state; S.stocks.forEach(s => { s.sh = 0; s.cost = 0; }); if (S.phase === 'morning') { game.press('Enter'); } S.cash = 5; }); await close(); await step(5);
   need(await get('game.state.phase') === 'over' && await get('game.ui.sheet') === 'over', name + ': unpaid bills end the run'); if (name === 'iphone-15') await shot('over');

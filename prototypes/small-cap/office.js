@@ -228,7 +228,7 @@ const Office = (() => {
       return { key: 'panic', at: 'run', pose: 'up', why: me ? 'The market is crashing and you own shares!' : 'The market is crashing!', icon: 'alert' };
     }
     if (me) {
-      if (S.phase === 'over') return { key: 'over', at: seat(home), pose: 'sad', why: 'The firm is out of money.', icon: 'rain' };
+      if (S.phase === 'over') return { key: 'over', at: seat(home), pose: 'sad', why: S.why === 'floor' ? 'The backers have pulled out.' : 'The firm is out of money.', icon: 'rain' };
       if (S.phase === 'morning') return { key: 'paper', at: { ...seat(home), dir: 's', sit: false }, pose: 'paper', why: 'Reading the morning paper.', icon: 'news' };
       if (S.phase === 'closed') {
         const g = S.ledger ? S.ledger.trading : 0;

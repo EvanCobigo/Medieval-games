@@ -94,13 +94,13 @@ function begin(fresh) {
 }
 function openMarket() { Sim.open(S); A.sheet = null; A.speed = 1; A.last = 1; A.acc = 0; sfx.bell(); const n = S.news.find(q => NEWS[q.id][0] >= 0); if (n) A.sel = NEWS[n.id][0]; save(true); }
 function setSpeed(v) { if (S.phase !== 'open') return; A.speed = v; if (v) A.last = v; sfx.tap(); save(); }
-function flash(a, b, kind) { A.flash = { a, b, kind, until: A.t + 5.5 }; $('say').textContent = a + '. ' + b; }
+function flash(a, b, kind, i = -1) { A.flash = { a, b, kind, i, until: A.t + 5.5 }; $('say').textContent = a + '. ' + b; }
 function doBuy() {
-  const r = Sim.buy(S, A.sel, Sim.canBuy(S, A.sel, A.part)); if (!r) return sfx.no();
+  const r = Sim.buy(S, A.sel, Sim.lot(S, A.sel, A.part)); if (!r) return sfx.no();
   sfx.buy(); Office.react('boss', 'type', `Buying ${r.n} ${STOCKS[A.sel].id} for ${money(r.cost)}.`, 'coin', 1.6); events.push('buy'); save();
 }
-function doSell() {
-  const s = S.stocks[A.sel], r = Sim.sell(S, A.sel, Math.ceil(s.sh * A.part)); if (!r) return sfx.no();
+function doSell(part = 1) {
+  const s = S.stocks[A.sel], r = Sim.sell(S, A.sel, Math.ceil(s.sh * part)); if (!r) return sfx.no();
   const id = STOCKS[A.sel].id;
   if (r.gain >= 0) { sfx.win(); Office.react('boss', 'up', `Sold ${id} for a profit of ${money(r.gain)}!`, 'coin', 2.8, true); }
   else { sfx.lose(); Office.react('boss', 'sad', `Sold ${id} at a loss of ${money(-r.gain)}.`, 'rain', 2.8); }
@@ -113,7 +113,7 @@ function hear(ev) { // what the market did reaches the office
     if (e.type === 'news') {
       const h = NEWS[e.n.id], id = h[0] < 0 ? 'Market' : STOCKS[h[0]].id, up = (h[1] > 0) === e.n.real;
       sfx.ring(); if (A.speed > 1) A.speed = A.last = 1;
-      flash(e.n.real ? 'True: ' + h[5] : 'False: ' + h[5], `${id} is ${up ? 'climbing' : 'slipping'}`, up ? 1 : -1);
+      flash(`${id} is ${up ? 'climbing' : 'slipping'}`, (e.n.real ? 'True: ' : 'False: ') + h[5], up ? 1 : -1, h[0]);
       if (S.analyst && e.n.call !== null) { const ok = e.n.call === e.n.real; Office.react('analyst', ok ? 'up' : 'sad', ok ? `Called it: the ${h[5]} story.` : `Got the ${h[5]} story wrong.`, ok ? 'up' : 'rain', 3, ok); }
       const s = h[0] < 0 ? null : S.stocks[h[0]];
       Office.react('boss', 'phone', s && s.sh ? `On the phone about ${id}. You own ${s.sh}.` : `On the phone: news about ${h[0] < 0 ? 'the whole market' : id}.`, 'phone', 2.6);
@@ -128,9 +128,9 @@ function hear(ev) { // what the market did reaches the office
 
 // ---- Drawing kit
 let zones = [], down = null;
-const zone = (id, x, y, w, h, fn) => { // never smaller than a fingertip
+const zone = (id, x, y, w, h, fn, top) => { // never smaller than a fingertip
   const m = Math.ceil(44 / css), px = Math.max(0, m - w), py = Math.max(0, m - h);
-  zones.push({ id, x: x - px / 2, y: y - py / 2, w: w + px, h: h + py, fn });
+  zones.push({ id, x: x - px / 2, y: y - py / 2, w: w + px, h: h + py, fn, top }); // top: wins every tap inside it
 };
 function panel(x, y, w, h, fill = C.cream, edge = C.ink, hi = C.white) {
   Art.rect(x + 1, y, w - 2, h, edge); Art.rect(x, y + 1, w, h - 2, edge);
@@ -160,14 +160,17 @@ function hud() {
   const g = Math.max(0, Math.min(1, w / tune.goal_worth)), bw = 58;
   Art.text(`${today >= 0 ? '^' : '_'} ${signed(today)} today`, 6, 23, today >= 0 ? C.lime : C.orange);
   Art.text(tune.goal_worth / 1000 + 'k', W - 6, 24, C.rose, 2);
-  Art.rect(W - 24 - bw, 25, bw, 5, C.ink); Art.rect(W - 23 - bw, 26, Math.round((bw - 2) * g), 3, S.goal ? C.lime : C.amber);
+  const low = w < tune.warn_worth; // the notch is the floor the backers set
+  Art.rect(W - 24 - bw, 25, bw, 5, C.ink); Art.rect(W - 23 - bw, 26, Math.round((bw - 2) * g), 3, S.goal ? C.lime : low ? C.red : C.amber);
+  Art.rect(W - 23 - bw + Math.round((bw - 2) * tune.floor_worth / tune.goal_worth), 24, 1, 7, C.cream);
 }
 function banner() {
   const f = A.flash; if (!f || A.t > f.until) return;
-  const W = Art.W, k = Math.min(1, (f.until - A.t) * 4, 1), y = HUD + 3 - Math.round((1 - k) * 30), col = f.kind > 0 ? C.teal1 : C.red1;
-  Art.clip(0, HUD, W, 60); panel(4, y, W - 8, 25, col, C.ink, f.kind > 0 ? C.teal : C.red);
+  const W = Art.W, trading = A.screen === 'trade' && S.phase === 'open', k = trading ? 1 : Math.min(1, (f.until - A.t) * 4);
+  const y = trading ? A.bannerY : HUD + 3 - Math.round((1 - k) * 30), col = f.kind > 0 ? C.teal1 : C.red1;
+  Art.clip(0, HUD, W, Art.H - HUD); panel(4, y, W - 8, 25, col, C.ink, f.kind > 0 ? C.teal : C.red);
   Art.blit(ICON.ring, 10, y + 8, false); Art.text(f.a, 21, y + 4, C.white); Art.text(f.b, 21, y + 14, f.kind > 0 ? C.lime : C.yellow); Art.clip();
-  zone('flash', 4, y, W - 8, 25, () => { A.flash.until = 0; });
+  zone('flash', 4, y, W - 8, 25, () => { A.flash.until = 0; sfx.tap(); if (f.i >= 0 && S.phase === 'open') { A.sel = f.i; A.screen = 'trade'; } }, true);
 }
 function speedKeys(x, y, h) {
   const w = 24, l = [[0, ICON.pause], [1, ICON.play], [tune.fast_speed, ICON.fast]];
@@ -242,18 +245,22 @@ function trade() {
   const own = s.sh * s.p - s.cost, story = S.news.filter(n => NEWS[n.id][0] === i || NEWS[n.id][0] < 0)[0];
   const lines = story ? Art.wrap(storyLine(story), W - 24).slice(0, 3) : ['No story about this one today.'];
   const bY = H - BAR - 33, pY = bY - 25, oY = pY - 24, sY = oY - lines.length * 9 - 9, ch = sY - y - 4;
+  A.bannerY = oY - 28;
   drawChart(4, y, W - 8, ch, s, c);
   panel(4, sY, W - 8, lines.length * 9 + 6, C.cream); lines.forEach((l, k) => Art.text(l, 10, sY + 4 + k * 9, C.ink));
   const used = Sim.invested(S), lim = Sim.limit(S);
   if (A.sold && A.t < A.sold.until) Art.text(A.sold.text, 6, oY + 1, A.sold.good ? C.lime : C.orange);
   else if (s.sh) { Art.text(`You own ${s.sh} at ${(s.cost / s.sh).toFixed(2)}`, 6, oY + 1, C.cream); Art.text(signed(own), W - 6, oY + 1, own >= 0 ? C.lime : C.orange, 2); }
   else Art.text('You own none', 6, oY + 1, C.cream);
-  Art.text(`Desks handle ${money(used)} of ${money(lim)}`, 6, oY + 12, used > lim * 0.95 ? C.amber : C.rose);
+  Art.text(`Desk room left: ${money(Math.max(0, lim - used))} of ${money(lim)}`, 6, oY + 12, C.cream);
   const pw = Math.floor((W - 12) / 3);
-  [[0.25, 'Quarter'], [0.5, 'Half'], [1, 'All']].forEach(([v, l], k) => button('part' + k, 4 + k * (pw + 2), pY, pw, 21, l, A.part === v ? 'on' : 'dark', () => { A.part = v; sfx.tap(); }));
-  const n = Sim.canBuy(S, i, A.part), m = Math.ceil(s.sh * A.part), hw = Math.floor((W - 10) / 2), full = lim - used < s.p;
-  button('buy', 4, bY, hw, 30, n ? `Buy ${n}` : full ? 'Desks full' : 'Buy', n ? 'go' : 'off', doBuy, n ? money(n * s.p) : full ? 'Get a desk' : 'No cash');
-  button('sell', W - 4 - hw, bY, hw, 30, m ? `Sell ${m}` : 'Sell', m ? 'stop' : 'off', doSell, m ? money(m * s.p) : 'None owned');
+  [[0.25, 'Buy 1/4'], [0.5, 'Buy 1/2'], [1, 'Buy max']].forEach(([v, l], k) => button('part' + k, 4 + k * (pw + 2), pY, pw, 21, l, A.part === v ? 'on' : 'dark', () => { A.part = v; sfx.tap(); }));
+  // when buying is blocked, the button says what would free it
+  const n = Sim.lot(S, i, A.part), full = lim - used < s.p, big = Sim.holdings(S) > 0 ? S.stocks.reduce((b, q, k) => q.sh * q.p > S.stocks[b].sh * S.stocks[b].p ? k : b, 0) : -1;
+  const half = 31, sw = Math.floor((W - 8 - half - 4) * 0.485), bw = W - 8 - half - 4 - sw;
+  button('buy', 4, bY, bw, 30, n ? `Buy ${n}` : full ? 'Desks full' : 'No cash left', n ? 'go' : 'off', doBuy, n ? money(n * s.p) : big >= 0 ? `Sell ${STOCKS[big].id} first` : `Costs ${money(s.p)}`);
+  button('sell', 6 + bw, bY, sw, 30, s.sh ? `Sell all ${s.sh}` : 'Sell', s.sh ? 'stop' : 'off', () => doSell(1), s.sh ? money(s.sh * s.p) : 'None owned');
+  button('half', W - 4 - half, bY, half, 30, 'Half', s.sh > 1 ? 'stop' : 'off', () => doSell(0.5));
   bar('Office', () => { A.screen = 'office'; sfx.tap(); });
 }
 function storyLine(n) {
@@ -290,7 +297,7 @@ function sheet(h, title, sub, dark) { // returns [x, y, w] of the space inside
 const tag = (s, x, y, fill, ink) => { const w = Art.textW(s) + 6; Art.rect(x, y, w, 9, fill); Art.text(s, x + 3, y + 1, ink); return x + w + 4; };
 function stories(live) {
   const W = Art.W, w = W - 22, rows = S.news.map(n => ({ n, h: NEWS[n.id], l: Art.wrap(NEWS[n.id][4], w) }));
-  const extra = !live && S.day < 4 ? Art.wrap('Reports are right about three times in four. Rumors, less than half.', w) : [];
+  const extra = !live && S.warned ? Art.wrap(`Last warning: close under ${money(tune.floor_worth)} and your backers pull out.`, w) : !live && S.day < 4 ? Art.wrap('Reports are right about three times in four. Rumors, less than half.', w) : [];
   const hh = rows.reduce((a, r) => a + 14 + r.l.length * 9 + (S.analyst ? 11 : 0) + 5, 0);
   let [x, y] = sheet(39 + hh + (extra.length ? extra.length * 9 + 4 : 0) + 35, 'Morning Tick', live ? `Day ${S.day}, ${clockText()}` : `Day ${S.day}. Rent tonight: ${money(S.rent)}`);
   for (const r of rows) {
@@ -300,7 +307,7 @@ function stories(live) {
     if (S.analyst) { if (r.n.call !== null) { Art.blit(ICON.person, x, y); Art.text(r.n.call ? 'Odette: I believe it' : 'Odette: smells off', x + 11, y + 1, r.n.call ? C.teal1 : C.red1); } y += 11; }
     Art.rect(x, y + 1, w, 1, C.tan); y += 6;
   }
-  if (extra.length) { y += 1; extra.forEach(t => { Art.text(t, x, y, C.wood1); y += 9; }); y += 3; }
+  if (extra.length) { y += 1; extra.forEach(t => { Art.text(t, x, y, S.warned ? C.red1 : C.wood1); y += 9; }); y += 3; }
   if (live) button('primary', 10, y, W - 20, 27, 'Back to work', 'go', () => { A.sheet = null; A.speed = A.last; sfx.tap(); });
   else button('primary', 10, y, W - 20, 27, 'Open the market', 'go', openMarket);
 }
@@ -308,6 +315,7 @@ function ledger() {
   const L = S.ledger, W = Art.W, rows = [['Trading', L.trading], ['Rent', -L.rent]]; if (L.wages) rows.push(['Wages', -L.wages]);
   const note = []; if (L.forced) note.push('Cash ran short, so shares were sold cheaply to pay the bills.');
   const dueIn = tune.rent_every - S.day % tune.rent_every; if (L.rise) note.push(`Rent goes up to ${money(S.rent)} from tomorrow.`); else if (dueIn <= 2) note.push(`Rent goes up in ${dueIn} day${dueIn > 1 ? 's' : ''}.`);
+  if (S.warned) note.push(`Your backers will pull out if you close under ${money(tune.floor_worth)}.`);
   const nl = note.flatMap(n => Art.wrap(n, W - 22));
   let [x, y, w] = sheet(30 + 30 + rows.length * 11 + 34 + (nl.length ? nl.length * 9 + 5 : 0) + 35, `Day ${L.day} closed`);
   const cw = Math.floor(w / 3); STOCKS.forEach((c, i) => { const v = L.stocks[i], cx = x + i * cw; Art.text(c.id, cx, y + 1, C.wood1); Art.text(pct(v), cx, y + 11, v >= 0 ? C.teal1 : C.red1); }); y += 23; Art.rect(x, y, w, 1, C.tan); y += 6;
@@ -348,7 +356,7 @@ function message(title, body, lines, label, fn, dark) {
 const SHEETS = {
   paper: () => stories(false), news: () => stories(true), ledger, shop,
   goal: () => message('You made it!', 'The firm is big enough to sign for a real floor. That is as far as this first version goes. Keep trading if you like.', [['Days taken', S.day], ['Trades made', S.trades], ['Firm is worth', money(Sim.worth(S))]], 'See the day', () => { A.sheet = 'ledger'; sfx.tap(); }),
-  over: () => message('Out of money', 'The bills came in and there was nothing left to sell. The landlord has the keys.', [['Days in business', S.day], ['Trades made', S.trades], ['Best ever worth', money(S.best)]], 'Start a new firm', () => begin(true), true),
+  over: () => message(S.why === 'floor' ? 'Shut down' : 'Out of money', S.why === 'floor' ? `The firm closed under ${money(tune.floor_worth)}, so your backers pulled out. The landlord has the keys.` : 'The bills came in and there was nothing left to sell. The landlord has the keys.', [['Days in business', S.day], ['Trades made', S.trades], ['Best ever worth', money(S.best)]], 'Start a new firm', () => begin(true), true),
 };
 
 // ---- Title, and the figures sheet the checks look at
@@ -395,7 +403,7 @@ function frame() { tick(); requestAnimationFrame(frame); }
 
 // ---- Touch, mouse and keys
 const spotOf = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / css, (e.clientY - r.top) / css]; };
-const over = (x, y) => { for (let i = zones.length - 1; i >= 0; i--) { const z = zones[i]; if (x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h) return nearest(x, y); } return null; };
+const over = (x, y) => { const t = zones.find(z => z.top && x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h); if (t) return t; for (let i = zones.length - 1; i >= 0; i--) { const z = zones[i]; if (x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h) return nearest(x, y); } return null; };
 const nearest = (x, y) => { let b = null, bd = 1e9; for (const z of zones) if (x >= z.x && y >= z.y && x < z.x + z.w && y < z.y + z.h) { const d = Math.hypot((x - z.x - z.w / 2) / z.w, (y - z.y - z.h / 2) / z.h); if (d <= bd) { bd = d; b = z; } } return b; };
 const inFloor = y => y > HUD + 40 && y < Art.H - BAR - CHIPS;
 const move = (x, y) => { const t = Office.tileAt(x, y); A.ghost.x = Math.max(0, Math.min(4, t.x)); A.ghost.y = Math.max(0, Math.min(4, t.y)); };
@@ -424,7 +432,7 @@ function key(code) {
   if (code === 'Space') setSpeed(A.speed ? 0 : A.last); else if (code === 'Digit1') setSpeed(1); else if (code === 'Digit3') setSpeed(tune.fast_speed);
   else if (code === 'KeyT') A.screen = A.screen === 'trade' ? 'office' : 'trade'; else if (code === 'KeyN') hit('news');
   else if (code === 'ArrowLeft') A.sel = (A.sel + 2) % 3; else if (code === 'ArrowRight') A.sel = (A.sel + 1) % 3;
-  else if (code === 'KeyB') { A.screen = 'trade'; doBuy(); } else if (code === 'KeyS') { A.screen = 'trade'; doSell(); }
+  else if (code === 'KeyB') { A.screen = 'trade'; doBuy(); } else if (code === 'KeyS' || code === 'KeyH') { A.screen = 'trade'; doSell(code === 'KeyH' ? 0.5 : 1); }
 }
 addEventListener('keydown', e => { startAudio(); if (e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); key(e.code); });
 const away = () => { if (scene === 'play') { if (S.phase === 'open') A.speed = 0; save(true); } };

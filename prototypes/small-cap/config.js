@@ -20,16 +20,19 @@ window.CONFIG = {
   trade_fee: { value: 0.002, min: 0, max: 0.02, step: 0.0005 }, // share of each order
   fire_sale: { value: 0.03, min: 0, max: 0.2, step: 0.01 },   // lost when shares are force-sold for bills
 
+  floor_worth: { value: 6000, min: 0, max: 9000, step: 250 }, // closing under this, once warned, ends the run
+  warn_worth: { value: 7500, min: 0, max: 10000, step: 250 }, // the backers' warning starts under this
+
   // Desks
-  desk_limit: { value: 4000, min: 1000, max: 20000, step: 500 }, // $ of stock (at cost) each desk can look after
+  desk_limit: { value: 5000, min: 1000, max: 20000, step: 500 }, // $ of stock (at cost) each desk can look after
   desk_price: { value: 1000, min: 200, max: 10000, step: 100 },
 
   // The analyst
   hire_fee: { value: 400, min: 0, max: 5000, step: 50 },
   wage: { value: 60, min: 0, max: 1000, step: 10 },          // $ a day
-  accuracy_base: { value: 0.66, min: 0.5, max: 0.95, step: 0.01 },  // chance a call is right at mood 0
+  accuracy_base: { value: 0.7, min: 0.5, max: 0.95, step: 0.01 },  // chance a call is right at mood 0
   accuracy_mood: { value: 0.2, min: 0, max: 0.4, step: 0.01 },     // added at mood 100
-  quirk_rumor: { value: 0.08, min: 0, max: 0.2, step: 0.01 },      // the rumor hound: better on rumors
+  quirk_rumor: { value: 0.04, min: 0, max: 0.2, step: 0.01 },      // the rumor hound: better on rumors
   quirk_report: { value: -0.04, min: -0.2, max: 0, step: 0.01 },   // and careless with reports
 
   // News
