@@ -1,0 +1,21 @@
+L1	pass	evidence/office-night.png	32 colours, night light by palette swaps, monitors glow
+L2	pass	evidence/office-day.png	front walls cut away, angled view
+L3	pass	evidence/office-day.png	one isometric room filling a phone
+F1	pass	evidence/office-day.png	two desks, coffee machine, windows, live board
+F2	pass	sim.js:11	steady, wild and hype with their own numbers
+F3	pass	evidence/morning.png	reports and rumors, each marked
+F4	pass	evidence/trade.png	live chart, buy and sell, three speed keys
+F5	pass	evidence/close.png	trading, rent, the day's result
+F6	pass	evidence/shop.png	wage and quirk shown; judgement on each headline once hired
+F7	pass	evidence/place.png	green spots and what each place gives
+F8	pass	play_test.js:41	reload returns to the same cash, tick and prices
+M1	pass	evidence/title.png	one button
+M2	pass	evidence/morning.png	a good report first
+M3	pass	game.js:203	hand and callout until the first trade
+M4	pass	evidence/trade.png	chart with the story under it
+M5	pass	evidence/trade.png	buying worked by touch
+M6	pass	game.js:110	phone, true or false banner; cheer or slump on a sale
+C1	pass	sim.js:254	doing nothing ended 0 of 3000 test runs ahead
+C2	pass	config.js:36	0.78 of reports and 0.45 of rumors are true
+C3	pass	sim.js:132	a daily chance from day five
+C4	pass	evidence/over.png	forced sale, then the end

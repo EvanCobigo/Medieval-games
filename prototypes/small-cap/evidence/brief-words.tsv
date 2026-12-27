@@ -1,0 +1,14 @@
+pixel-art	every picture is drawn into a buffer of 32 palette colours	evidence/office-day.png
+16-bit	sprites, dithered skies and palette swaps for light	evidence/office-night.png
+cozy	warm lamps, wood, a rug and an old red coffee machine	evidence/office-night.png
+one limited palette	32 colours in art.js; day and night only swap between them	evidence/office-night.png
+crisp pixels, no blur	whole device pixels per game pixel at every size	evidence/trade.png
+slight angle above	isometric room, front walls cut away	evidence/office-day.png
+City skyline through the windows	glass shows towers that light up by the hour	evidence/office-night.png
+day and night light	morning sun on the floor, sunset, lamps at night	evidence/office-night.png
+glowing monitors	screens show the real charts and ignore the dark	evidence/office-night.png
+Readable pixel font	own font, 7 pixels tall, about 14 points on a phone	evidence/morning.png
+portrait	laid out for a phone held upright	evidence/trade.png
+like a classic management sim	staff walk, sit and work in a room you furnish	evidence/office-day.png
+pixel art	every picture is drawn into a buffer of 32 palette colours	evidence/office-day.png
+a classic management	staff walk, sit and work in a room you furnish	evidence/office-day.png

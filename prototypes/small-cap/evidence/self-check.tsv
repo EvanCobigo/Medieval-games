@@ -1,0 +1,35 @@
+time	2026-12-27 09:48:23
+keep	lines	0	pinned	0
+briefword	pixel-art	shown	evidence/office-day.png
+briefword	a classic management	shown	evidence/office-day.png
+briefword	pixel art	shown	evidence/office-day.png
+checklist	L1	pass	evidence/office-night.png	Look: cozy 16-bit pixel art, one palette of 32 colours; day, sunset and night are swaps inside that palette; glowing monitors and lit windows. Every figure drawn, no emoji, no plain circles.	32 colours, night light by palette swaps, monitors glow
+checklist	L2	pass	evidence/office-day.png	References: classic management sims, for the angled view of a room with its front walls cut away.	front walls cut away, angled view
+checklist	L3	pass	evidence/office-day.png	View: 2D isometric · Camera: fixed, slight angle from above, one room filling a phone held upright.	one isometric room filling a phone
+checklist	F1	pass	evidence/office-day.png	A small isometric office with two desks, a coffee machine, windows on the city and a live ticker board	two desks, coffee machine, windows, live board
+checklist	F2	pass	sim.js:11	3 companies with their own personalities: steady, wild, hype	steady, wild and hype with their own numbers
+checklist	F3	pass	evidence/morning.png	2 or 3 headlines each morning, reports and rumors, some of them wrong	reports and rumors, each marked
+checklist	F4	pass	evidence/trade.png	Buying and selling on a live pixel chart, with pause, 1x and 3x	live chart, buy and sell, three speed keys
+checklist	F5	pass	evidence/close.png	A close with profit and loss, rent and wages	trading, rent, the day's result
+checklist	F6	pass	evidence/shop.png	One analyst to hire, with a wage, a mood, a quirk and a judgement on every headline	wage and quirk shown; judgement on each headline once hired
+checklist	F7	pass	evidence/place.png	One extra desk to buy and place, where the spot matters	green spots and what each place gives
+checklist	F8	pass	play_test.js:41	Progress saves itself	reload returns to the same cash, tick and prices
+checklist	M1	pass	evidence/title.png	Title, one tap.	one button
+checklist	M2	pass	evidence/morning.png	The morning paper shows two or three headlines, the first a good printed report.	a good report first
+checklist	M3	pass	game.js:203	One tap opens the market and a hand points at the desk.	hand and callout until the first trade
+checklist	M4	pass	evidence/trade.png	Tapping the desk opens the live chart with today's story under it.	chart with the story under it
+checklist	M5	pass	evidence/trade.png	Buy.	buying worked by touch
+checklist	M6	pass	game.js:110	The phone rings, the story turns out true or false, the price moves, and the person at the desk cheers or slumps when you sell.	phone, true or false banner; cheer or slump on a sale
+checklist	C1	pass	sim.js:254	Rent is due every evening and rises by a quarter every five days, so doing nothing loses.	doing nothing ended 0 of 3000 test runs ahead
+checklist	C2	pass	config.js:36	About one report in four and more than half of rumors are wrong.	0.78 of reports and 0.45 of rumors are true
+checklist	C3	pass	sim.js:132	Market crashes can come from day five *(guessed)*.	a daily chance from day five
+checklist	C4	pass	evidence/over.png	Bills you cannot pay sell your shares cheaply; still short ends the run.	forced sale, then the end
+browser	HeadlessChrome/159.0.0.0
+scene	play	0	title
+scene	play	1	play
+measure	step-time	play	0.013	2.200	466
+lane	play	stop	7.8	255
+uncaught	play	0
+screen	play	drawn
+shot	play	prototypes/small-cap/evidence/play.png
+responds	changed	0

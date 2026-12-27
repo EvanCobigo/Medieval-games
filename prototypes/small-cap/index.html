@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is reading the news, trading and growing a tiny office fun for ten days? -->
+<!-- Date: 2026-12-27 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Small Cap</title>
+<meta name="claude:search" content="A cozy pixel-art stock market tycoon game for a phone held upright. You run a tiny trading firm: read the morning headlines, buy and sell three made-up companies on a live chart, pay rent, hire an analyst and place a new desk in an isometric office whose staff react to what the market does. A management sim and trading game in 32 colours.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1a1423">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  html, body { margin: 0; height: 100%; background: #1a1423; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; }
+  canvas { position: absolute; display: block; touch-action: none; image-rendering: crisp-edges; image-rendering: pixelated;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; outline: none; }
+  #say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" role="application" aria-label="Small Cap, a stock market tycoon game. Enter: main button. Space: pause. Left and right: change stock. B: buy. S: sell. T: trading screen. N: news. M: mute."></canvas>
+<div id="say" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="office.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
