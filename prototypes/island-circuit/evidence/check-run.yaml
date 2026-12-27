@@ -1,0 +1,123 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-27 07:04:38"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/canyon.png"
+    item: "Look: photoreal golden hour, a low warm sun, long cool shadows and haze over the sea. *(provisional)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/title.png"
+    item: "Plane: a low-wing single-propeller aircraft of its own design, cream with a red stripe. *(guessed)*"
+  - id: L3
+    result: pass
+    evidence: "evidence/canyon.png"
+    item: "Palette: warm cream and red for the plane, amber for the gates, deep teal sea, ochre cliffs, dark green slopes. *(guessed)*"
+  - id: L4
+    result: pass
+    evidence: "evidence/sunbreak.png"
+    item: "Signature: the sun breaks through the cloud as you climb out of the canyon. *(guessed)*"
+  - id: L5
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "References: Microsoft Flight Simulator (light and weight), Pilotwings (a short graded course). Every figure drawn: no emoji, no plain circles. *(guessed)*"
+  - id: L6
+    result: pass
+    evidence: "evidence/cockpit.png"
+    item: "View: 3D · Camera: chase, with a full cockpit on one key. *(provisional)*"
+  - id: F1
+    result: pass
+    evidence: "flight.js:76"
+    item: "Flight model: lift, drag, stall, ground effect, wind and ground roll, with assists you can switch off"
+  - id: F2
+    result: not_run
+    mark: not assessed
+    why: "take-off, gate 1, a graded landing and the results screen each seen on their own, never flown start to finish"
+    evidence: "evidence/gate1.png"
+    item: "Full flight: takeoff, eight gates, graded landing, results and best time"
+  - id: F3
+    result: pass
+    evidence: "evidence/crash.png"
+    item: "Crosswind, turbulence, and a crash that breaks parts off the plane"
+  - id: F4
+    result: pass
+    evidence: "evidence/cockpit.png"
+    item: "Chase and cockpit cameras, working instruments, and a pilot whose arms follow the stick"
+  - id: F5
+    result: pass
+    evidence: "evidence/canyon.png"
+    item: "Golden-hour island: PBR, HDR, ray-marched clouds and light shafts, ambient occlusion, reflections, bounce light, temporal anti-aliasing"
+  - id: F6
+    result: pass
+    evidence: "evidence/settings.png"
+    item: "Settings for every effect, plus upscaling, dynamic resolution and ultrawide"
+  - id: F7
+    result: not_run
+    mark: not assessed
+    why: "sound was rendered and measured, not heard; no controller here for rumble"
+    evidence: "audio.js"
+    item: "3D sound with muffling and echo, plus gamepad rumble"
+  - id: M1
+    result: pass
+    evidence: "evidence/start.png"
+    item: "You start lined up on the runway with the engine idling."
+  - id: M2
+    result: pass
+    evidence: "course.js:21"
+    item: "Prompts teach throttle, then pulling up at takeoff speed."
+  - id: M3
+    result: pass
+    evidence: "evidence/gate1.png"
+    item: "You climb over the beach through gate 1."
+  - id: M4
+    result: pass
+    evidence: "evidence/gate1.png"
+    item: "Gate 2 sits low by the water, so you dive, gain speed, and spend it climbing the cliff beyond."
+  - id: C1
+    result: pass
+    evidence: "course.js:112"
+    item: "Crosswind and turbulence start at gate 3, and gates 4 to 6 run through a canyon and cloud."
+  - id: C2
+    result: pass
+    evidence: "evidence/crash.png"
+    item: "A crash puts you back at the last gate with the clock still running."
+  - id: C3
+    result: pass
+    evidence: "course.js:161"
+    item: "The landing is graded on sink rate, centreline and speed *(provisional)*."
+measures:
+  - id: step-time
+    value: 4.400
+    unit: ms
+    by: browser
+    detail: "mean 0.058 ms, slowest 4.400 ms, 740 steps"

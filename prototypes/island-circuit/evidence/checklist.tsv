@@ -1,0 +1,20 @@
+L1	pass	evidence/canyon.png	low warm sun, long shadows, haze over the sea and hills
+L2	pass	evidence/title.png	low-wing single propeller, cream with a red stripe
+L3	pass	evidence/canyon.png	cream and red plane, amber gate, deep teal water, ochre cliffs, dark green slopes
+L4	pass	evidence/sunbreak.png	above the cloud bank at gate 7 with the sun and its glow ahead
+L5	pass	evidence/figures.png	plane and race gate drawn and named, nothing drawn with emoji
+L6	pass	evidence/cockpit.png	full cockpit view on C; chase view in play.png
+F1	pass	flight.js:76	take-off, turns, climb and ground roll ran in the game; stall and ground effect are in the code and were checked outside it; assists are a setting
+F2	not_assessed	evidence/gate1.png	take-off, gate 1, a graded landing and the results screen each seen on their own, never flown start to finish
+F3	pass	evidence/crash.png	crash breaks the plane up and restarts at the last gate; wind and rough air from gate 3 in course.js
+F4	pass	evidence/cockpit.png	both cameras, live instruments, arms set by inverse kinematics in plane.js:693
+F5	pass	evidence/canyon.png	lit cliffs, clouds, reflections and soft shade all visible
+F6	pass	evidence/settings.png	five settings pages, drawn at ultrawide size
+F7	not_assessed	audio.js	sound was rendered and measured, not heard; no controller here for rumble
+M1	pass	evidence/start.png	lined up on runway 09, throttle 0
+M2	pass	course.js:21	throttle prompt, then pull up prompt
+M3	pass	evidence/gate1.png	flown from take-off through gate 1 with key presses, split recorded
+M4	pass	evidence/gate1.png	prompt after gate 1 says gate 2 is low, nose down
+C1	pass	course.js:112	wind and rough air by gate, strongest at gates 5 and 6
+C2	pass	evidence/crash.png	Back to gate 8, clock still showing
+C3	pass	course.js:161	grade from sink rate, centreline and speed; a hard test landing got a D

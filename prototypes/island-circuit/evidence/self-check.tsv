@@ -1,0 +1,115 @@
+time	2026-12-27 07:04:38
+keep	lines	0	pinned	0
+briefword	3D	shown	evidence/play.png
+checklist	L1	unlisted	-	Look: photoreal golden hour, a low warm sun, long cool shadows and haze over the sea. *(provisional)*	
+checklist	L2	unlisted	-	Plane: a low-wing single-propeller aircraft of its own design, cream with a red stripe. *(guessed)*	
+checklist	L3	unlisted	-	Palette: warm cream and red for the plane, amber for the gates, deep teal sea, ochre cliffs, dark green slopes. *(guessed)*	
+checklist	L4	unlisted	-	Signature: the sun breaks through the cloud as you climb out of the canyon. *(guessed)*	
+checklist	L5	unlisted	-	References: Microsoft Flight Simulator (light and weight), Pilotwings (a short graded course). Every figure drawn: no emoji, no plain circles. *(guessed)*	
+checklist	L6	unlisted	-	View: 3D · Camera: chase, with a full cockpit on one key. *(provisional)*	
+checklist	F1	unlisted	-	Flight model: lift, drag, stall, ground effect, wind and ground roll, with assists you can switch off	
+checklist	F2	unlisted	-	Full flight: takeoff, eight gates, graded landing, results and best time	
+checklist	F3	unlisted	-	Crosswind, turbulence, and a crash that breaks parts off the plane	
+checklist	F4	unlisted	-	Chase and cockpit cameras, working instruments, and a pilot whose arms follow the stick	
+checklist	F5	unlisted	-	Golden-hour island: PBR, HDR, ray-marched clouds and light shafts, ambient occlusion, reflections, bounce light, temporal anti-aliasing	
+checklist	F6	unlisted	-	Settings for every effect, plus upscaling, dynamic resolution and ultrawide	
+checklist	F7	unlisted	-	3D sound with muffling and echo, plus gamepad rumble	
+checklist	M1	unlisted	-	You start lined up on the runway with the engine idling.	
+checklist	M2	unlisted	-	Prompts teach throttle, then pulling up at takeoff speed.	
+checklist	M3	unlisted	-	You climb over the beach through gate 1.	
+checklist	M4	unlisted	-	Gate 2 sits low by the water, so you dive, gain speed, and spend it climbing the cliff beyond.	
+checklist	C1	unlisted	-	Crosswind and turbulence start at gate 3, and gates 4 to 6 run through a canyon and cloud.	
+checklist	C2	unlisted	-	A crash puts you back at the last gate with the clock still running.	
+checklist	C3	unlisted	-	The landing is graded on sink rate, centreline and speed.	
+checklist	C4	unlisted	-	*(provisional)*	
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/159.0.0.0
+console	play	1038	[.WebGL-0x2ac0036dc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	1040	[.WebGL-0x2ac0036dc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+digits	log	bold 29px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	7.108
+digits	log	bold 22px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	5.393
+digits	log	bold 38px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	9.314
+digits	log	bold 17px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	4.167
+digits	log	bold 18px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	4.412
+digits	log	bold 32px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	7.844
+digits	log	bold 25px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	6.128
+digits	log	bold 16px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	3.922
+digits	log	bold 28px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	6.863
+digits	log	bold 20px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	4.902
+digits	log	bold 31px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	7.599
+digits	log	bold 40px "Helvetica Neue", Helvetica, Arial, sans-serif	proportional	9.805
+digits	log	600 20px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	4.863
+digits	log	500 16px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	3.859
+digits	log	600 22px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	5.35
+digits	log	500 18px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	4.342
+digits	log	600 18px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	4.377
+digits	log	600 34px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	8.268
+digits	log	600 17px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	4.134
+digits	log	600 48px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	11.672
+digits	log	500 17px Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif	proportional	4.101
+measure	step-time	play	0.058	4.400	740
+lane	play	stop	12.3	12487
+console	play	0	[.WebGL-0x2ac0036dc00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	canvas	644,342,755,354	22.5	18.19	inside	Gate 1  1860 m
+text	play	canvas	531,34,545,44	18.0	8.17	inside	60
+text	play	canvas	734,34,756,44	18.0	7.26	inside	120
+text	play	canvas	623,28,633,41	23.6	18.36	inside	0
+text	play	canvas	634,28,644,41	23.6	18.36	inside	9
+text	play	canvas	645,28,654,41	23.6	18.36	inside	0
+text	play	canvas	655,28,661,34	23.6	18.36	inside	°
+text	play	canvas	64,501,71,512	20.3	6.82	inside	2
+text	play	canvas	72,501,80,513	20.3	6.82	inside	0
+text	play	canvas	63,447,71,458	20.3	16.83	inside	4
+text	play	canvas	72,447,80,459	20.3	16.83	inside	0
+text	play	canvas	64,393,71,405	20.3	18.26	inside	6
+text	play	canvas	72,393,80,405	20.3	18.26	inside	0
+text	play	canvas	55,285,62,296	20.3	17.98	inside	1
+text	play	canvas	64,285,71,297	20.3	17.98	inside	0
+text	play	canvas	72,285,80,297	20.3	17.98	inside	0
+text	play	canvas	55,231,62,242	20.3	10.50	inside	1
+text	play	canvas	64,231,71,242	20.3	10.50	inside	2
+text	play	canvas	72,231,80,243	20.3	10.50	inside	0
+text	play	canvas	1168,483,1174,485	20.3	11.26	inside	-
+text	play	canvas	1176,477,1184,488	20.3	11.25	inside	2
+text	play	canvas	1185,477,1192,489	20.3	11.23	inside	0
+text	play	canvas	1194,477,1201,489	20.3	11.22	inside	0
+text	play	canvas	1168,436,1174,438	20.3	17.61	inside	-
+text	play	canvas	1176,431,1184,441	20.3	17.67	inside	1
+text	play	canvas	1185,431,1192,442	20.3	17.81	inside	0
+text	play	canvas	1194,431,1201,442	20.3	17.73	inside	0
+text	play	canvas	1168,384,1175,396	20.3	18.27	inside	0
+text	play	canvas	1168,291,1175,302	20.3	18.10	inside	2
+text	play	canvas	1176,291,1184,303	20.3	18.10	inside	0
+text	play	canvas	1185,291,1192,303	20.3	18.10	inside	0
+text	play	canvas	1168,245,1175,256	20.3	14.01	inside	3
+text	play	canvas	1176,245,1184,256	20.3	14.01	inside	0
+text	play	canvas	1185,245,1192,256	20.3	14.01	inside	0
+text	play	canvas	30,628,77,638	19.1	14.77	inside	Throttle
+text	play	canvas	177,627,215,638	20.3	18.19	inside	100%
+text	play	canvas	31,652,63,664	19.1	14.77	inside	Flaps
+text	play	canvas	198,651,216,665	20.3	18.19	inside	Up
+text	play	canvas	30,676,60,686	19.1	14.77	inside	Gear
+text	play	canvas	179,675,215,686	20.3	18.19	inside	Down
+text	play	canvas	1171,529,1254,542	19.1	18.19	inside	Up 290 ft/min
+text	play	canvas	47,185,98,197	18.0	14.77	inside	Speed kt
+text	play	canvas	1150,184,1206,195	18.0	14.77	inside	Altitude ft
+text	play	canvas	56,352,70,370	37.1	18.37	inside	7
+text	play	canvas	72,352,87,370	37.1	18.37	inside	4
+text	play	canvas	1160,351,1175,371	37.1	18.37	inside	6
+text	play	canvas	1177,351,1191,370	37.1	18.37	inside	2
+text	play	canvas	143,442,183,452	19.1	18.19	inside	Gate 1
+text	play	canvas	139,497,173,509	18.0	11.73	inside	speed
+text	play	canvas	117,185,156,197	18.0	14.77	inside	Energy
+text	play	canvas	117,529,192,540	19.1	11.73	inside	135 m short
+text	play	canvas	32,28,52,55	51.8	18.19	inside	0
+text	play	canvas	55,36,62,55	51.8	18.19	inside	:
+text	play	canvas	66,28,84,55	51.8	18.19	inside	1
+text	play	canvas	89,28,107,55	51.8	18.19	inside	2
+text	play	canvas	111,49,118,55	51.8	18.19	inside	.
+text	play	canvas	121,28,140,55	51.8	18.19	inside	2
+screen	play	drawn
+shot	play	prototypes/island-circuit/evidence/play.png
+responds	changed	4

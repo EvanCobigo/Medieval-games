@@ -1,0 +1,304 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Does a real flight model stay fun when you race it through gates? -->
+<!-- Date: 2026-12-27 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island Circuit</title>
+<link rel="stylesheet" href="hud.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c1216; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; }
+  #game, #hud { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="hud"></canvas>
+<div id="ui"></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script src="world.js"></script>
+<script src="flight.js"></script>
+<script src="course.js"></script>
+<script src="input.js"></script>
+<script src="sky.js"></script>
+<script src="terrain.js"></script>
+<script src="render.js"></script>
+<script src="plane.js"></script>
+<script src="scenery.js"></script>
+<script src="fx.js"></script>
+<script src="audio.js"></script>
+<script src="hud.js"></script>
+<script>
+'use strict';
+// Ties the modules together: the fixed step, the scenes, the camera and the hooks the checks read.
+(function () {
+const { params, tune, CHEAP } = IC;
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const MANUAL = params.get('manual') === '1';
+const EYE = params.get('eye') ? params.get('eye').split(',').map(Number) : null; // a check's own camera: x,y,z,look x,y,z,fov
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+let seed = 1;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = [];              // window.game.events: anything the game wants a run to see
+const fl = IC.Flight.create();  // the aircraft
+const state = { t: 0 };         // the play state, filled in by the course rules
+IC.flight = fl;                 // the live aircraft, readable from the console and by checks
+let scene = 'loading', back = 'title', view = 'chase', muted = false, course, ready = false, viewT = 0;
+const env = { assist: true, wind: 0, turb: 0, rng, t: 0 };
+let cmd = { pitch: 0, roll: 0, yaw: 0, throttle: 0, flaps: 0, gear: 1, brake: 0 };
+
+// ---- Camera: a chase camera on a soft rig, the pilot's eye, and a slow orbit for the menus ------
+const pos = new THREE.Vector3(), quat = new THREE.Quaternion();                     // the drawn aircraft, between steps
+const rig = new THREE.Quaternion(), want = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), camPos = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const planeMat = new THREE.Matrix4(), prevPlaneMat = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1), m1 = new THREE.Matrix4();
+let cut = true, orbit = 0.6, gLag = 0, kick = 0;
+/** Smooth repeatable wobble for camera shake, from time alone. */
+function wobble(t, k) { return Math.sin(t * 31.7 + k * 1.7) * 0.5 + Math.sin(t * 47.3 + k * 4.1) * 0.3 + Math.sin(t * 73.9 + k * 2.9) * 0.2; }
+function aimCamera(cam, dt) {
+  const s = IC.settings, speed = fl.air.tas || 0, fast = IC.smooth(35, 105, speed);
+  const calm = s.reducedMotion ? 0 : 1;
+  let fov = s.fov, near = 0.5;
+  kick = Math.max(0, kick - dt * 1.6);
+  const shake = calm * (Math.pow(IC.sat(fl.air.buffet || 0), 1.5) * 0.7 + env.turb * 0.12 + kick) * tune.cam_shake;
+  if (scene === 'play' && view === 'cockpit' && state.phase !== 'crashed' || scene !== 'title' && scene !== 'play' && scene !== 'figures' && view === 'cockpit' && state.phase !== 'crashed') {
+    gLag = IC.damp(gLag, IC.clamp((fl.air.g || 1) - 1, -2, 5), 5, dt);
+    v1.set(0, 0.78 - gLag * 0.008 * calm, 0.35).applyQuaternion(quat);
+    cam.position.copy(pos).add(v1);
+    eul.set(-tune.cam_cockpit_down * Math.PI / 180 + wobble(viewT, 1) * shake * 0.004, wobble(viewT, 2) * shake * 0.003, wobble(viewT, 3) * shake * 0.004);
+    cam.quaternion.setFromEuler(eul).premultiply(quat);
+    near = 0.1; fov = s.fov + 6;
+  } else if (scene === 'title' || scene === 'figures') {
+    if (scene === 'title') orbit += dt * tune.cam_orbit * calm;
+    const r = scene === 'title' ? 14 : 30, a = scene === 'title' ? orbit : 2.55;
+    cam.position.set(pos.x + Math.cos(a) * r, pos.y + (scene === 'title' ? 1.6 + Math.sin(orbit * 0.7) * 0.7 : 7), pos.z + Math.sin(a) * r);
+    // The aircraft stands right of centre, clear of the title's text.
+    v1.copy(pos).sub(cam.position).setY(0).normalize(); v2.crossVectors(v1, UP);
+    v1.copy(pos).addScaledVector(v2, scene === 'title' ? -4 : 5); v1.y += scene === 'title' ? 0.5 : 3;
+    m1.lookAt(cam.position, v1, UP); cam.quaternion.setFromRotationMatrix(m1);
+    fov = scene === 'title' ? 42 : 46;
+  } else if (state.phase === 'crashed' || state.phase === 'done') {
+    orbit += dt * 0.25 * calm;
+    v1.set(Math.cos(orbit) * 24, 9, Math.sin(orbit) * 24).add(pos);
+    camPos.lerp(v1, 1 - Math.exp(-2.2 * dt));
+    camPos.y = Math.max(camPos.y, Math.max(0, IC.World.height(camPos.x, camPos.z)) + 2.5);
+    cam.position.copy(camPos);
+    m1.lookAt(cam.position, v2.copy(pos).setY(pos.y + 0.6), UP); want.setFromRotationMatrix(m1);
+    cam.quaternion.slerp(want, 1 - Math.exp(-5 * dt)); rig.copy(cam.quaternion);
+  } else {
+    // Follow the way the aircraft points, softly, and take only part of its bank, so the horizon still
+    // reads. The parts come from the axes, not Euler angles, so a loop passes through straight up cleanly.
+    want.copy(quat);
+    v1.set(0, 0, -1).applyQuaternion(quat);
+    const flat = Math.hypot(v1.x, v1.z);
+    if (env.assist || flat > 0.5) {
+      eul.setFromQuaternion(quat, 'YXZ');
+      const upright = IC.sat((flat - 0.5) * 4);
+      if (Math.abs(eul.z) < 1.75) { eul.z *= IC.lerp(1, tune.cam_bank, upright); want.setFromEuler(eul); }
+    }
+    if (cut) rig.copy(want); else rig.slerp(want, 1 - Math.exp(-tune.cam_follow * dt));
+    const back = tune.cam_distance + fast * tune.cam_speed_pull * calm;
+    v1.set(0, tune.cam_height, back).applyQuaternion(rig);
+    camPos.copy(pos).add(v1);
+    const floor = Math.max(0, IC.World.height(camPos.x, camPos.z)) + 1.2;
+    if (camPos.y < floor) camPos.y = floor;
+    cam.position.copy(camPos);
+    cam.position.x += wobble(viewT, 1) * shake * 0.12; cam.position.y += wobble(viewT, 2) * shake * 0.12;
+    const agl = fl.air.agl || 0, tip = IC.smooth(60, 12, agl) * (fl.onGround ? 0 : 1); // look down a touch when low
+    v1.set(0, 0, -1).applyQuaternion(rig); v2.copy(pos).addScaledVector(v1, 26); v2.y += 0.8 - tip * 1.6;
+    v1.set(0, 1, 0).applyQuaternion(rig);
+    m1.lookAt(cam.position, v2, v1); cam.quaternion.setFromRotationMatrix(m1);
+    fov = s.fov + fast * tune.cam_speed_fov * calm;
+  }
+  if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) { cam.fov = cut ? fov : IC.damp(cam.fov, fov, 6, dt); if (cam.near !== near) cam.fov = fov; cam.near = near; cam.updateProjectionMatrix(); }
+  cam.updateMatrixWorld();
+}
+
+// ---- What happens when the course says something happened ----------------------------------------
+const hooks = {
+  onGate(i) { IC.Audio.play('gate'); IC.Scenery.setGate(i + 1); IC.Fx.burst('gate', IC.gates[i].pos, fl.vel); IC.Input.rumble(0.25, 0.5, 140); events.push({ type: 'gate', n: i + 1, t: state.time }); },
+  onCrash() {
+    const e = fl.events.find(x => x.type === 'crash') || {}, wet = e.reason === 'water';
+    IC.Audio.play(wet ? 'splash' : 'crash'); IC.Plane.break(fl);
+    IC.Fx.burst(wet ? 'splash' : 'smoke', fl.pos, fl.vel); if (!wet) { IC.Fx.burst('sparks', fl.pos, fl.vel); IC.Fx.burst(e.reason === 'tree' ? 'leaves' : 'dust', fl.pos, fl.vel); }
+    IC.Input.rumble(1, 1, 500); camPos.copy(IC.Render.camera.position); orbit = Math.atan2(camPos.z - fl.pos.z, camPos.x - fl.pos.x); kick = 1;
+    events.push({ type: 'crash', reason: e.reason || '', t: state.time });
+  },
+  onRespawn() { IC.Plane.mend(); IC.Scenery.setGate(state.gate); cut = true; kick = 0; },
+  onMiss() { IC.Audio.play('miss'); },
+  onResult() {
+    const r = state.result || {}; IC.Audio.play(r.ok ? 'medal' : 'fail');
+    camPos.copy(IC.Render.camera.position); orbit = Math.atan2(camPos.z - fl.pos.z, camPos.x - fl.pos.x);
+    events.push({ type: 'result', ok: !!r.ok, t: state.time }); go(r.ok ? 'results' : 'over');
+  },
+};
+
+// ---- Scenes: title, play, pause, settings, results, over, figures ------------------------------
+function reset() { // a fresh flight, on the runway
+  seed = (Number(params.get('seed')) || CONFIG.seed) | 0;
+  env.t = 0; env.assist = IC.settings.assist; fl.events.length = 0;
+  IC.Plane.mend(); course.start(); IC.Scenery.setGate(0); cut = true; kick = 0;
+}
+function go(name) {
+  if (name === 'settings') back = scene;
+  scene = name; IC.Hud.show(name, state);
+  IC.Audio.setPaused(name === 'pause' || (name === 'settings' && back === 'pause'));
+}
+function act(name) {
+  if (scene === 'loading') return;
+  IC.Audio.start(); IC.Audio.play('click');
+  if (name === 'start' || name === 'restart') { reset(); go('play'); }
+  else if (name === 'resume') go('play');
+  else if (name === 'settings') { if (scene !== 'settings') go('settings'); }
+  else if (name === 'back') go(back);
+  else if (name === 'quit') { reset(); go('title'); }
+}
+function fly() { // one step of the simulation
+  const input = IC.Input;
+  cmd = input.poll(STEP, fl);
+  env.assist = IC.settings.assist; env.wind = course.env.wind; env.turb = course.env.turb; env.t += STEP;
+  IC.Flight.step(fl, cmd, env, STEP);
+  course.step(STEP, input);
+  for (const e of fl.events) {
+    if (e.type === 'touchdown') { IC.Fx.burst('dust', fl.pos, fl.vel); kick = Math.max(kick, IC.sat(e.sink / 7) * 0.8); }
+  }
+  fl.events.length = 0;
+  IC.Plane.step(STEP);
+}
+const MENU_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Escape'];
+function step() {
+  const input = IC.Input; state.t += STEP;
+  if (input.pressed('KeyM')) { muted = !muted; IC.Audio.setMuted(muted); }
+  if (scene === 'play') {
+    if (input.pressed('Escape') || input.pressed('KeyP')) { go('pause'); input.endStep(); return; }
+    if (input.pressed('KeyC')) { view = view === 'chase' ? 'cockpit' : 'chase'; cut = true; }
+    fly();
+  } else if (scene === 'title' || scene === 'figures') {
+    input.poll(STEP, fl);
+    if (scene === 'title') { env.wind = 0.25; env.turb = 0; env.t += STEP; IC.Flight.step(fl, IDLE, env, STEP); fl.events.length = 0; }
+    menuKeys(input);
+  } else {
+    input.poll(STEP, fl);
+    if (scene === 'over' || scene === 'results') { IC.Flight.step(fl, IDLE, env, STEP); fl.events.length = 0; IC.Plane.step(STEP); }
+    if (scene === 'pause' && input.pressed('KeyP')) go('play'); else menuKeys(input);
+  }
+  input.endStep();
+}
+const IDLE = { pitch: 0, roll: 0, yaw: 0, throttle: 0, flaps: 0, gear: 1, brake: 1 };
+function menuKeys(input) { for (const k of MENU_KEYS) if (input.pressed(k)) { const was = scene; IC.Hud.navigate(k); if (scene !== was) return; } }
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+let last = 0, acc = 0, ALPHA = 1, lastDraw = 0, drawnAt = 0;
+function drawFrame(dt) {
+  if (!ready) return;
+  const R = IC.Render; viewT += dt;
+  pos.lerpVectors(fl.prevPos, fl.pos, ALPHA); quat.slerpQuaternions(fl.prevQuat, fl.quat, ALPHA);
+  planeMat.compose(pos, quat, ONE); if (cut) prevPlaneMat.copy(planeMat);
+  IC.U.uTime.value = viewT; R.focus.copy(pos);
+  if (EYE) { R.camera.position.set(EYE[0], EYE[1], EYE[2]); R.camera.lookAt(EYE[3], EYE[4], EYE[5]); R.camera.fov = EYE[6] || 50; R.camera.near = 0.5; R.camera.updateProjectionMatrix(); R.camera.updateMatrixWorld(); } else aimCamera(R.camera, dt);
+  const cockpit = view === 'cockpit' && scene !== 'title' && scene !== 'figures' && state.phase !== 'crashed';
+  IC.Plane.update(dt, fl, cmd, pos, quat, cockpit ? 'cockpit' : 'chase');
+  IC.Scenery.update(dt, viewT, R.camera, fl);
+  IC.Terrain.update(R.camera); IC.Sky.update(viewT);
+  if (scene !== 'pause' && scene !== 'settings') IC.Fx.update(dt, state, fl);
+  IC.Audio.update(dt, state, fl, R.camera, cockpit ? 'cockpit' : 'chase');
+  if (scene === 'play') IC.Input.rumbleUpdate(dt, state, fl);
+  IC.Hud.draw(dt, cockpit ? 'cockpit' : 'chase', scene, state, fl, R.camera);
+  R.frame(dt, { planeMat, prevPlaneMat, cut });
+  prevPlaneMat.copy(planeMat); cut = false;
+}
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now; // a stall never fast-forwards the game
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP; // draw between steps, so the view never judders
+  drawFrame(Math.min(0.1, now - drawnAt)); drawnAt = now;
+}
+function frame() {
+  requestAnimationFrame(frame);
+  const cap = IC.settings.frameCap, now = clock.now();
+  if (cap > 0) { // even pacing: keep to the cap's own beat, not "at least this long since the last one"
+    if (now < lastDraw + 1 / cap - 0.0015) return;
+    lastDraw = Math.max(lastDraw + 1 / cap, now - 1 / cap);
+  }
+  tick();
+}
+// A headless browser on a time budget runs timers but almost no animation frames: a timer
+// ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
+function timer() { if (ready && document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { IC.Input.press(code); },
+  hold(code, on) { IC.Input.hold(code, on); },
+  get events() { return events; }, // the loop steps; a check empties it
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(Math.max(1, n) * STEP); }
+  },
+};
+
+// ---- Start up: build the island, bake the light, compile the shaders, then open the title -------
+function* load() {
+  yield [0.02, 'Reading the charts'];
+  IC.Render.init(document.getElementById('game'));
+  yield [0.05, 'Raising the island'];
+  for (const p of IC.World.build()) yield [0.05 + p * 0.55, 'Raising the island'];
+  yield [0.62, 'Lighting the sky']; IC.Sky.init(IC.Render.renderer);
+  yield [0.72, 'Laying the ground']; IC.Terrain.init(IC.Render.scene);
+  yield [0.8, 'Planting the woods']; IC.Scenery.init(IC.Render.scene, IC.Render.fxScene);
+  yield [0.86, 'Rolling out the aircraft']; IC.Plane.init(IC.Render.scene, IC.Render.fxScene); IC.Fx.init(IC.Render.fxScene);
+  course = IC.Course.create(state, fl, hooks);
+  yield [0.92, 'Warming up the engine'];
+}
+function begin() {
+  ready = true; scene = 'title'; reset();
+  const first = params.get('scene'), from = Number(params.get('from')) || 0;
+  if (params.get('view') === 'cockpit') view = 'cockpit';
+  if (first === 'play') { go('play'); if (from > 0) { state.gate = Math.min(from, 8); course.respawn(); hooks.onRespawn(); }
+    if (from === 9) { const far = 900, R = IC.RUNWAY; IC.Flight.reset(fl, { pos: v1.set(R.x0 - far, R.y + 6 + far * 0.056, R.z), dir: v2.set(1, -0.056, 0).normalize(), speed: 42, throttle: 0.35, onGround: false }); cut = true; } } // on final approach
+  else if (first === 'figures') { go('figures'); figures(); }
+  else if (first) { go(first); } else go('title');
+  last = drawnAt = lastDraw = clock.now();
+  const warm = Number(params.get('steps')) || 0; for (let i = 0; i < warm; i++) step(); // a check's shot may ask for a moment later in play
+  const shots = Number(params.get('frames')) || 1;
+  if (MANUAL) { ALPHA = 1; for (let i = 0; i < shots; i++) drawFrame(STEP); }
+  else { requestAnimationFrame(frame); setInterval(timer, 50); }
+}
+function figures() { const g = IC.Scenery.gateFigure(); if (g) { g.position.set(fl.pos.x + 2, fl.pos.y - 1, fl.pos.z - 12); IC.Render.scene.add(g); } }
+function fail(err) { console.error(err); IC.Hud.progress(1, 'Could not start: ' + (err && err.message || err)); throw err; }
+
+IC.Hud.init(); IC.Hud.onAction(act);
+addEventListener('resize', () => { if (!ready) return; IC.Render.resize(); if (MANUAL) drawFrame(0); }); // resizing wipes the picture
+addEventListener('pointerdown', () => IC.Audio.start());
+addEventListener('keydown', () => IC.Audio.start());
+const unfocused = () => { if (ready && !MANUAL && scene === 'play') go('pause'); };
+addEventListener('blur', unfocused); document.addEventListener('visibilitychange', () => { if (document.hidden) unfocused(); });
+
+const job = load();
+if (MANUAL || CHEAP) { try { for (const [p, label] of job) IC.Hud.progress(p, label); begin(); } catch (err) { fail(err); } }
+else (function next() {
+  try {
+    const until = performance.now() + 24; let r;
+    do { r = job.next(); if (r.value) IC.Hud.progress(r.value[0], r.value[1]); } while (!r.done && performance.now() < until && r.value[0] < 0.6);
+    if (r.done) IC.Render.compile().catch(err => console.warn(err)).then(() => { IC.Hud.progress(1, 'Ready'); begin(); }).catch(fail);
+    else setTimeout(next, 0);
+  } catch (err) { fail(err); }
+})();
+})();
+</script>
+</body>
+</html>

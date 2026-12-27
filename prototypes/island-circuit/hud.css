@@ -1,0 +1,139 @@
+/* PROTOTYPE - NOT FOR PRODUCTION
+   Question: Does a real flight model stay fun when you race it through gates?
+   Date: 2026-12-27
+   The menus over the live scene. Every size is a multiple of --u, which hud.js sets from the window height. */
+#ui {
+  --warm: #fff6e4; --soft: #e0d6c2; --amber: #ffbd42; --ink: 10, 15, 19; --rule: rgba(255, 246, 228, .24);
+  position: fixed; inset: 0; pointer-events: none; color: var(--warm);
+  font: 500 calc(19 * var(--u))/1.4 "Bahnschrift", "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
+#ui h1, #ui h2, #ui p, #ui dl, #ui dd, #ui figure { margin: 0; }
+#ui button, #ui select, #ui input { font: inherit; color: inherit; margin: 0; }
+#ui [hidden] { display: none !important; }
+#ui .screen { position: absolute; inset: 0; pointer-events: auto; animation: ic-in .22s ease-out; }
+#ui[data-still="1"] * { animation: none !important; transition: none !important; }
+@keyframes ic-in { from { opacity: 0; } }
+
+/* Words sit on a shade that falls away to the right, where the aircraft is. */
+#ui .title, #ui .pause {
+  display: flex; flex-direction: column; justify-content: space-between;
+  background: linear-gradient(90deg, rgba(var(--ink), .86), rgba(var(--ink), .7) 26%, rgba(var(--ink), 0) 58%), linear-gradient(0deg, rgba(var(--ink), .9), rgba(var(--ink), .82) 24%, rgba(var(--ink), 0) 42%);
+}
+#ui .lead { padding: calc(72 * var(--u)) calc(88 * var(--u)) 0; }
+#ui h1 { font-weight: 700; font-size: calc(72 * var(--u)); line-height: 1; letter-spacing: -.012em; }
+#ui .title h1, #ui .loading h1 { font-size: calc(136 * var(--u)); line-height: .88; letter-spacing: -.02em; margin-left: calc(-7 * var(--u)); }
+#ui .say { margin-top: calc(22 * var(--u)); font-size: calc(23 * var(--u)); max-width: 34em; }
+#ui .menu { display: flex; gap: calc(14 * var(--u)); margin-top: calc(34 * var(--u)); }
+#ui .menu.tall { flex-direction: column; width: calc(320 * var(--u)); gap: calc(10 * var(--u)); }
+#ui .bestline { margin-top: calc(24 * var(--u)); font-size: calc(21 * var(--u)); }
+#ui .bestline b { color: var(--amber); font-size: 1.25em; margin-left: .3em; }
+
+#ui .btn {
+  display: inline-flex; align-items: center; min-height: calc(54 * var(--u)); padding: 0 calc(26 * var(--u)); cursor: pointer; text-align: left; white-space: nowrap;
+  font-size: calc(22 * var(--u)); font-weight: 600; background: rgba(var(--ink), .74); border: calc(1.6 * var(--u)) solid rgba(255, 246, 228, .6); border-radius: calc(3 * var(--u));
+  transition: background-color .12s, border-color .12s;
+}
+#ui .btn.big { min-height: calc(66 * var(--u)); min-width: calc(190 * var(--u)); font-size: calc(27 * var(--u)); }
+#ui .btn.main { background: var(--amber); border-color: var(--amber); color: #14110a; }
+#ui .btn:hover { background: rgba(48, 56, 61, .92); border-color: var(--warm); }
+#ui .btn.main:hover { background: #ffd07a; border-color: #ffd07a; }
+#ui .btn:active { transform: translateY(1px); }
+#ui :focus { outline: none; }
+#ui .btn:focus, #ui .switch:focus, #ui select:focus, #ui input:focus, #ui [role=radio]:focus, #ui [role=tab]:focus { outline: calc(3 * var(--u)) solid var(--warm); outline-offset: calc(4 * var(--u)); }
+#ui [role=radio]:focus, #ui [role=tab]:focus { outline-offset: calc(2 * var(--u)); position: relative; z-index: 1; }
+
+/* Controls: keys are square with a heavy lower edge, pad buttons are round-ended. */
+#ui .band { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(48 * var(--u)); padding: 0 calc(88 * var(--u)) calc(44 * var(--u)); }
+#ui .controls { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(32 * var(--u)); max-width: calc(1360 * var(--u)); }
+#ui table { border-collapse: collapse; width: 100%; }
+#ui .controls thead th { font-size: calc(16 * var(--u)); font-weight: 500; color: var(--soft); text-align: left; padding-bottom: calc(5 * var(--u)); border-bottom: 1px solid var(--rule); }
+#ui .controls tbody th { font-weight: 500; text-align: left; font-size: calc(18 * var(--u)); white-space: nowrap; }
+#ui .controls td, #ui .controls tbody th { padding: calc(5 * var(--u)) 0; height: calc(38 * var(--u)); }
+#ui .controls th:nth-child(2), #ui .controls td:nth-child(2) { width: calc(108 * var(--u)); }
+#ui .controls th:nth-child(3), #ui .controls td:nth-child(3) { width: calc(96 * var(--u)); white-space: nowrap; }
+#ui kbd, #ui .pad { display: inline-block; min-width: calc(28 * var(--u)); padding: 0 calc(7 * var(--u)); margin-right: calc(5 * var(--u)); text-align: center; font: inherit; font-weight: 600; font-size: calc(16 * var(--u)); line-height: calc(25 * var(--u)); }
+#ui kbd { background: var(--warm); color: #12181c; border-radius: calc(4 * var(--u)); border-bottom: calc(3 * var(--u)) solid #8d8472; }
+#ui .pad { border: calc(1.5 * var(--u)) solid rgba(255, 246, 228, .7); border-radius: calc(14 * var(--u)); }
+
+#ui figure { flex: none; width: calc(250 * var(--u)); }
+#ui figcaption { font-size: calc(17 * var(--u)); color: var(--soft); text-align: center; margin-top: calc(6 * var(--u)); }
+#ui .map { display: block; width: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#ui .map .bed { stroke: rgba(255, 246, 228, .3); stroke-width: 3; }
+#ui .map .run { stroke: var(--warm); stroke-width: 3; }
+#ui .map .g { stroke: var(--amber); stroke-width: 5; }
+#ui .map .strip { stroke: var(--warm); stroke-width: 9; stroke-linecap: butt; }
+
+/* Loading: the circuit draws itself as the island is made. */
+#ui .loading { background: #0c1216; }
+#ui .loading .map { position: absolute; right: calc(88 * var(--u)); top: 50%; width: calc(720 * var(--u)); max-width: 52vw; transform: translateY(-56%); }
+#ui .loading .map .run { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 0)); }
+#ui .load { position: absolute; left: calc(88 * var(--u)); right: calc(88 * var(--u)); bottom: calc(76 * var(--u)); }
+#ui .load p { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(40 * var(--u)); font-size: calc(22 * var(--u)); margin-bottom: calc(12 * var(--u)); }
+#ui [role=progressbar] { height: calc(8 * var(--u)); background: rgba(255, 246, 228, .2); }
+#ui [role=progressbar] i { display: block; height: 100%; background: var(--amber); transform-origin: 0 0; transform: scaleX(var(--p, 0)); }
+
+/* Settings: a sheet on the left, so each change shows in the scene on the right. */
+#ui .settings { right: auto; width: min(calc(900 * var(--u)), 100vw); display: flex; flex-direction: column; background: rgba(var(--ink), .92); }
+#ui .settings header { padding: calc(44 * var(--u)) calc(56 * var(--u)) 0; border-bottom: 1px solid var(--rule); }
+#ui .settings h1 { font-size: calc(52 * var(--u)); }
+#ui .tabs { display: flex; gap: calc(6 * var(--u)); margin: calc(20 * var(--u)) 0 0 calc(-16 * var(--u)); }
+#ui [role=tab] { background: none; border: 0; border-bottom: calc(4 * var(--u)) solid transparent; padding: calc(9 * var(--u)) calc(16 * var(--u)) calc(8 * var(--u)); font-size: calc(21 * var(--u)); color: var(--soft); cursor: pointer; }
+#ui [role=tab]:hover { color: var(--warm); }
+#ui [role=tab][aria-selected=true] { color: var(--warm); font-weight: 600; border-color: var(--amber); }
+#ui .body { flex: 1; min-height: 0; overflow-y: auto; padding: calc(8 * var(--u)) calc(56 * var(--u)); scrollbar-color: rgba(255, 246, 228, .5) transparent; scrollbar-width: thin; }
+#ui .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: calc(30 * var(--u)); padding: calc(12 * var(--u)) 0; scroll-margin: calc(12 * var(--u)); }
+#ui .row + .row { border-top: 1px solid rgba(255, 246, 228, .12); }
+#ui .what b { font-weight: 600; font-size: calc(20 * var(--u)); }
+#ui .what p { font-size: calc(17 * var(--u)); line-height: 1.35; color: var(--soft); }
+#ui .ctl { display: flex; align-items: center; justify-content: flex-end; width: calc(330 * var(--u)); }
+#ui .pick { display: flex; width: 100%; border: calc(1.5 * var(--u)) solid rgba(255, 246, 228, .5); border-radius: calc(3 * var(--u)); }
+#ui [role=radio] { flex: 1; background: none; border: 0; min-height: calc(38 * var(--u)); padding: 0 calc(6 * var(--u)); font-size: calc(18 * var(--u)); cursor: pointer; }
+#ui [role=radio]:hover { background: rgba(255, 246, 228, .14); }
+#ui [role=radio][aria-checked=true] { background: var(--warm); color: #12181c; font-weight: 600; }
+#ui .switch { display: inline-flex; align-items: center; gap: calc(12 * var(--u)); background: none; border: 0; padding: calc(4 * var(--u)); cursor: pointer; }
+#ui .switch b { order: -1; font-weight: 600; min-width: 1.9em; text-align: right; }
+#ui .switch i { width: calc(58 * var(--u)); height: calc(30 * var(--u)); border: calc(1.8 * var(--u)) solid var(--warm); border-radius: calc(3 * var(--u)); position: relative; }
+#ui .switch i::after { content: ""; position: absolute; top: calc(3.5 * var(--u)); bottom: calc(3.5 * var(--u)); left: calc(4 * var(--u)); width: calc(21 * var(--u)); background: var(--warm); border-radius: calc(1.5 * var(--u)); transition: transform .14s; }
+#ui .switch[aria-checked=true] i { background: var(--amber); border-color: var(--amber); }
+#ui .switch[aria-checked=true] i::after { transform: translateX(calc(25 * var(--u))); background: #14110a; }
+#ui select { appearance: none; min-width: calc(150 * var(--u)); min-height: calc(42 * var(--u)); padding: 0 calc(42 * var(--u)) 0 calc(14 * var(--u)); background: #1a2227; border: calc(1.5 * var(--u)) solid rgba(255, 246, 228, .5); border-radius: calc(3 * var(--u)); cursor: pointer; }
+#ui .sel { position: relative; }
+#ui .sel::after { content: ""; position: absolute; right: calc(17 * var(--u)); top: 50%; width: calc(9 * var(--u)); height: calc(9 * var(--u)); border: solid var(--warm); border-width: 0 calc(2 * var(--u)) calc(2 * var(--u)) 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+#ui input[type=range] { appearance: none; flex: 1; min-width: 0; height: calc(34 * var(--u)); background: none; cursor: pointer; }
+#ui input::-webkit-slider-runnable-track { height: calc(6 * var(--u)); background: linear-gradient(90deg, var(--amber) calc(var(--p) * 100%), rgba(255, 246, 228, .36) 0); }
+#ui input::-moz-range-track { height: calc(6 * var(--u)); background: linear-gradient(90deg, var(--amber) calc(var(--p) * 100%), rgba(255, 246, 228, .36) 0); }
+#ui input::-webkit-slider-thumb { appearance: none; width: calc(14 * var(--u)); height: calc(28 * var(--u)); margin-top: calc(-11 * var(--u)); background: var(--warm); border-radius: calc(3 * var(--u)); }
+#ui input::-moz-range-thumb { width: calc(14 * var(--u)); height: calc(28 * var(--u)); border: 0; background: var(--warm); border-radius: calc(3 * var(--u)); }
+#ui output { width: calc(66 * var(--u)); text-align: right; font-weight: 600; }
+#ui .settings footer { display: flex; gap: calc(14 * var(--u)); padding: calc(20 * var(--u)) calc(56 * var(--u)) calc(30 * var(--u)); border-top: 1px solid var(--rule); }
+
+/* The end of a flight: what you got on the left, how it went beside it. */
+#ui .end { background: linear-gradient(90deg, rgba(var(--ink), .92), rgba(var(--ink), .88) calc(1100 * var(--u)), rgba(var(--ink), 0) calc(1420 * var(--u))); overflow-y: auto; }
+#ui .sheet { display: flex; align-items: flex-end; gap: calc(72 * var(--u)); min-height: 100%; padding: calc(48 * var(--u)) calc(88 * var(--u)) calc(60 * var(--u)); }
+#ui .sheet .lead { padding: 0; width: calc(490 * var(--u)); flex: none; }
+#ui .medal { display: block; height: calc(250 * var(--u)); margin: 0 0 calc(20 * var(--u)) calc(-10 * var(--u)); }
+#ui .medal.none { height: calc(170 * var(--u)); fill: none; stroke: var(--soft); stroke-width: 2.5; }
+#ui .end .say { margin-top: calc(12 * var(--u)); font-size: calc(21 * var(--u)); }
+#ui .sum { margin-top: calc(22 * var(--u)) !important; }
+#ui .sum > div { display: flex; justify-content: space-between; align-items: baseline; padding: calc(6 * var(--u)) 0; border-top: 1px solid var(--rule); font-size: calc(21 * var(--u)); }
+#ui .sum dd { font-weight: 600; }
+#ui .sum .total { font-size: calc(24 * var(--u)); }
+#ui .sum .total dd { font-size: calc(44 * var(--u)); line-height: 1.1; color: var(--amber); }
+#ui .side { width: calc(390 * var(--u)); flex: none; }
+#ui .splits th, #ui .splits td { text-align: right; font-size: calc(19 * var(--u)); padding: calc(5 * var(--u)) 0; border-top: 1px solid rgba(255, 246, 228, .14); font-weight: 500; white-space: nowrap; }
+#ui .splits th:first-child { text-align: left; }
+#ui .splits thead th { border: 0; font-size: calc(17 * var(--u)); color: var(--soft); }
+#ui .splits thead th:first-child { font-size: calc(24 * var(--u)); font-weight: 600; color: var(--warm); }
+#ui .splits .no { color: #b9b0a0; }
+#ui .land { margin-top: calc(26 * var(--u)); }
+#ui .land h2 { font-size: calc(24 * var(--u)); font-weight: 600; line-height: 1.2; }
+#ui .land dl { display: flex; justify-content: space-between; margin-top: calc(10 * var(--u)); }
+#ui .land dd { font-size: calc(23 * var(--u)); font-weight: 600; }
+#ui .land dt { font-size: calc(17 * var(--u)); color: var(--soft); }
+
+/* Narrow or squarer windows: the map and wide gaps go first. */
+@media (max-aspect-ratio: 3/2) { #ui .title figure { display: none; } #ui .band, #ui .lead { padding-left: calc(56 * var(--u)); padding-right: calc(56 * var(--u)); } #ui .controls { gap: calc(28 * var(--u)); } #ui .sheet { padding-left: calc(56 * var(--u)); } }
+/* Small windows: the names of the controls need the room more than the map does. */
+@media (max-height: 640px), (max-width: 1180px) { #ui .title figure { display: none; } }
