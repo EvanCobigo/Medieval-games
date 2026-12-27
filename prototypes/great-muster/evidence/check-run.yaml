@@ -1,0 +1,137 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-27 02:25:26"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Look: like Manor Lords, with medium-poly textured models. *(details guessed)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/look.png"
+    item: "Mood: grounded and earthy, soft low sun, light haze, small figures in a large landscape. *(guessed)*"
+  - id: L3
+    result: pass
+    evidence: "evidence/battle.png"
+    item: "World: rolling fields, woods, a river, and timber and thatch villages with chimney smoke. *(guessed)*"
+  - id: L4
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Surfaces: real texture on stone, thatch, mud, mail and cloth. *(guessed)*"
+  - id: L5
+    result: pass
+    evidence: "evidence/battle.png"
+    item: "Colors: muted greens and browns; your side wears madder red, the enemy slate blue, and magic is the only bright light. *(guessed)*"
+  - id: L6
+    result: pass
+    evidence: "evidence/battle.png"
+    item: "Signature: the field keeps its scars, with trampled grass, scorched earth, stuck arrows and the fallen. *(guessed)*"
+  - id: L7
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "References: Manor Lords (camera, light and mood). Every figure drawn, no emoji, no plain circles."
+  - id: L8
+    result: pass
+    evidence: "evidence/look.png"
+    item: "View: 3D · Camera: angled, from high over the valley down to ground level *(guessed)*"
+  - id: F1
+    result: pass
+    evidence: "evidence/battle.png"
+    item: "Battles of over 1,000 soldiers on screen, each one simulated"
+  - id: F2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "4 kinds of regiment: knights, archers and mages, plus cheap spearmen to fill the lines *(spearmen guessed)*"
+  - id: F3
+    result: not_run
+    mark: not assessed
+    why: "the rules are in the code and config.js, but the match-ups were not each watched side by side"
+    item: "Clear counters: knights ride down archers and mages, spearmen stop knights, archers shred spearmen, and mages blast packed ranks *(guessed)*"
+  - id: F4
+    result: pass
+    evidence: "sim.js:241"
+    item: "Morale, tiredness, flanking, charges and high ground, with regiments that break and rally *(guessed)*"
+  - id: F5
+    result: pass
+    evidence: "index.html:274"
+    item: "Orders that answer at once, with formation lines drawn on the ground *(guessed)*"
+  - id: F6
+    result: pass
+    evidence: "index.html:182"
+    item: "Villages to capture for income, and regiments to raise at the castle *(provisional)*"
+  - id: F7
+    result: pass
+    evidence: "evidence/battle.png"
+    item: "A rival that defends villages and sends growing armies on a plan, with warnings and a small map *(provisional)*"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "*(guessed)* You see your castle and three regiments drawn up below it, with brigands holding the nearest village."
+  - id: M2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "You select the archers and send them to the ridge, and their first volley arcs over the field."
+  - id: M3
+    result: pass
+    evidence: "index.html:213"
+    item: "The knights charge, the brigands break and run, and your banner goes up."
+  - id: M4
+    result: pass
+    evidence: "index.html:58"
+    item: "The village starts paying, and you raise your next regiment."
+  - id: C1
+    result: pass
+    evidence: "config.js:18"
+    item: "The first real battle comes around minute 5, when several hundred enemies march on you after a horn and a map warning."
+  - id: C2
+    result: pass
+    evidence: "index.html:257"
+    item: "Losing restarts the match."
+  - id: C3
+    result: pass
+    evidence: "sim.js:436"
+    item: "Small fights over villages fill the time before it."
+  - id: C4
+    result: pass
+    evidence: "config.js:20"
+    item: "*(guessed)* After that, attacks come faster and larger, with mixed regiments and mages."
+  - id: C5
+    result: not_run
+    mark: not assessed
+    why: "an empty line in the brief: only the word (guessed), nothing to check"
+    item: "*(guessed)*"
+measures:
+  - id: step-time
+    value: 8.500
+    unit: ms
+    by: browser
+    detail: "mean 0.427 ms, slowest 8.500 ms, 304 steps"

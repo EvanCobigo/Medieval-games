@@ -1,0 +1,12 @@
+simulation game	every soldier is simulated: marches, fights, tires, loses heart and runs (sim.js soldierTick, regTick)	evidence/battle.png
+rts game	live orders, income from villages, regiments raised at a castle, a rival base to destroy	evidence/play.png
+medieval	timber and thatch villages, stone castles, heater shields, great helms, longbows	evidence/figures.png
+medium poly textures	rounded multi-hundred-triangle figures and buildings with painted mail, plate, cloth, thatch, timber and stone (models.js, textures.js)	evidence/figures.png
+military simulation	regiments, ranks, facing, flanks, morale, tiredness, charges, braced spears, high ground	evidence/battle.png
+knights, mages, archers	three of the four regiments you raise, each its own model and way of fighting	evidence/figures.png
+high scale	1,376 soldiers on the field at the start of the great battle; up to 14 regiments yours, 24 the rival's	evidence/battle.png
+very high amount of battle	raids from 1:25, a first host at 5:00, then hosts every 165 seconds falling to 95	evidence/battle.png
+similar to manor lords	angled camera from the valley down to the ranks, soft low sun, haze, earthy fields, fenced plots, woods and villages at true size	evidence/look.png
+like 5 minutes	the first host marches at 5:00 after a horn and a map warning (config.js first_host)	evidence/play.png
+it to be	not a look word: part of "I'd like it to be more of a military simulation game", built as regiments, ranks, morale, flanks and tiredness	evidence/battle.png
+the look to	not a look word on its own: part of "i'd like the look to be similar to manor lords", see that line	evidence/look.png

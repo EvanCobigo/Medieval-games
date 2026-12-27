@@ -1,0 +1,371 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is commanding a thousand soldiers by regiment clear and exciting for a whole match? -->
+<!-- Date: 2026-12-27 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Great Muster</title>
+<style>
+  :root { --ink: #ece3cb; --dim: #b9ae92; --gold: #e2b95c; --red: #b4413a; --blue: #6f96c4; --panel: rgba(27, 24, 19, .86); --edge: rgba(190, 165, 112, .34); --deep: rgba(12, 10, 8, .55); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #14120e; overflow: hidden; }
+  body { font: 16px/1.3 "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  #world, #game { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #game { cursor: default; } #game.attack { cursor: crosshair; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; box-shadow: 0 6px 22px rgba(0, 0, 0, .35); }
+  #hud[hidden], .screen[hidden] { display: none; }
+  #top, #clock, #keeps, #guide, #news { pointer-events: none; } /* a click on these reaches the field below */
+  #top { top: 12px; left: 12px; display: flex; align-items: center; gap: 20px; padding: 7px 15px; height: 46px; }
+  .fig { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .fig canvas { width: 25px; height: 25px; } .fig b { font-size: 21px; font-weight: 600; } .fig span { color: var(--dim); font-size: 15px; }
+  #clock { top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 18px; text-align: center; min-width: 250px; }
+  #clock b { display: block; font-size: 17px; font-weight: 600; } #clock .bar { height: 5px; margin-top: 5px; background: var(--deep); } #clock .bar i { display: block; height: 100%; background: var(--dim); }
+  #clock.warn { border-color: #c9584d; background: rgba(82, 24, 20, .92); } #clock.warn .bar i { background: #ee9384; }
+  #keeps { top: 12px; right: 12px; padding: 7px 14px; width: 252px; } .keep { display: grid; grid-template-columns: 24px 1fr; gap: 9px; align-items: center; font-size: 15px; } .keep + .keep { margin-top: 5px; } .keep canvas { width: 22px; height: 22px; } .hp { height: 9px; background: var(--deep); border: 1px solid rgba(0, 0, 0, .5); } .hp i { display: block; height: 100%; }
+  #map { left: 12px; bottom: 12px; padding: 6px; } #map canvas { width: 224px; height: 161px; }
+  #cards { position: fixed; left: 262px; right: 306px; bottom: 12px; display: flex; flex-wrap: wrap-reverse; justify-content: center; gap: 6px; pointer-events: none; }
+  .card { pointer-events: auto; position: relative; width: 96px; height: 69px; background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; padding: 6px 5px 6px 6px; } .card canvas { width: 27px; height: 27px; float: left; } .card b { display: block; margin-left: 32px; font-size: 19px; line-height: 19px; } .card em { display: block; margin-left: 32px; font-style: normal; font-size: 14px; line-height: 15px; color: var(--dim); }
+  .card.on { border-color: var(--gold); background: rgba(74, 56, 24, .94); box-shadow: 0 0 0 1px var(--gold); } .card.fight { border-color: #cf5b4c; } .card.rout { background: rgba(92, 28, 24, .92); } .card.rout em { color: #ffd0c4; }
+  .bars { position: absolute; left: 7px; right: 7px; bottom: 6px; } .bars i { display: block; height: 4px; margin-top: 2px; background: var(--deep); } .bars u { display: block; height: 100%; }
+  #raise { right: 12px; bottom: 12px; width: 282px; padding: 9px; } #raise h2 { margin: 0 2px 7px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; } #raise h2 span { color: var(--dim); font-weight: 400; font-size: 15px; } #kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .kind { position: relative; display: grid; grid-template-columns: 34px 1fr; gap: 0 8px; align-items: center; background: #2b2720; border: 1px solid var(--edge); border-radius: 2px; padding: 6px 8px; height: 53px; overflow: hidden; } .kind canvas { width: 32px; height: 32px; grid-row: 1 / 3; } .kind b { font-size: 16px; font-weight: 600; line-height: 19px; } .kind em { font-style: normal; font-size: 15px; line-height: 17px; color: var(--gold); } .kind:hover { background: #3d372c; } .kind.poor { opacity: .55; } .kind.poor em { color: #f0a497; } .kind i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--gold); } .kind u { position: absolute; left: 3px; top: 3px; text-decoration: none; font-size: 15px; line-height: 17px; min-width: 17px; text-align: center; color: #1b1813; background: #e0b65c; border-radius: 2px; } .kind u:empty { display: none; }
+  #news { position: fixed; right: 12px; top: 92px; width: 282px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; pointer-events: none; } .news { background: var(--panel); border-right: 3px solid var(--dim); padding: 5px 11px; font-size: 15px; pointer-events: auto; cursor: pointer; transition: opacity .5s; } .news.bad { border-color: #d6604f; } .news.good { border-color: var(--gold); }
+  #guide { left: 12px; top: 70px; width: 312px; padding: 11px 15px; } #guide b { display: block; font-size: 17px; font-weight: 600; margin-bottom: 3px; } #guide p { margin: 0; color: var(--ink); font-size: 16px; }
+  #tip { padding: 8px 12px; width: 262px; pointer-events: none; font-size: 15px; z-index: 5; } #tip b { font-size: 17px; font-weight: 600; } #tip p { margin: 3px 0 0; color: var(--dim); }
+  #tools { position: fixed; right: 12px; bottom: 176px; display: flex; gap: 6px; } #tools button { background: var(--panel); border: 1px solid var(--edge); border-radius: 2px; padding: 5px 11px; font-size: 15px; } #tools button:hover, #tools .on { border-color: var(--gold); color: #fff3d2; }
+  #halt { position: fixed; left: 50%; top: 88px; transform: translateX(-50%); padding: 6px 20px; font-size: 18px; background: rgba(27, 24, 19, .9); border: 1px solid var(--gold); border-radius: 2px; }
+  .screen { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(14, 12, 9, .88), rgba(14, 12, 9, .60) 44%, rgba(14, 12, 9, .06) 76%); display: flex; flex-direction: column; justify-content: center; padding: 0 0 0 7vw; z-index: 6; }
+  .screen h1 { font-size: clamp(52px, 7vw, 96px); line-height: .95; margin: 0 0 12px; font-weight: 600; letter-spacing: -.015em; } .screen > p { font-size: 20px; max-width: 34em; margin: 0 0 24px; color: #ddd2b6; } .go { display: flex; gap: 12px; margin-bottom: 26px; } .go button { border: 1px solid var(--edge); background: rgba(255, 240, 205, .08); padding: 12px 22px; font-size: 19px; border-radius: 2px; } .go button:hover { background: rgba(255, 240, 205, .18); } .go .first { background: #8f2f28; border-color: #c96f5c; } .go .first:hover { background: #a63a31; } .go small { display: block; font-size: 15px; color: #e6d9bb; }
+  .keys { display: grid; grid-template-columns: max-content max-content; gap: 5px 22px; font-size: 16px; } .keys dt { color: var(--gold); } .keys dd { margin: 0; color: #ded4ba; } .tally { display: grid; grid-template-columns: max-content max-content; gap: 4px 26px; font-size: 18px; margin-bottom: 26px; } .tally dt { color: var(--dim); } .tally dd { margin: 0; }
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div id="top" class="panel"><div class="fig"><canvas data-icon="coin"></canvas><b id="coin"></b><span id="income"></span></div><div class="fig"><canvas data-icon="men"></canvas><b id="you"></b><span id="foe"></span></div></div>
+  <div id="clock" class="panel"><b></b><div class="bar"><i></i></div></div>
+  <div id="keeps" class="panel"><div class="keep"><canvas data-icon="keep" data-col="#cf5d50"></canvas><div>Your castle<div class="hp"><i id="hpYou" style="background:#c4564a"></i></div></div></div><div class="keep"><canvas data-icon="keep" data-col="#7fa3cc"></canvas><div>Rival castle<div class="hp"><i id="hpFoe" style="background:#6f96c4"></i></div></div></div></div>
+  <div id="guide" class="panel"><b></b><p></p></div>
+  <div id="news"></div>
+  <div id="map" class="panel"><canvas width="448" height="322"></canvas></div>
+  <div id="cards"></div>
+  <div id="tools"><button id="ranks">Open ranks (V)</button><button id="speed">Speed 1x</button></div>
+  <div id="raise" class="panel"><h2>Raise a regiment <span id="field"></span></h2><div id="kinds"></div></div>
+  <div id="halt" hidden>Paused: you can still give orders</div>
+  <div id="tip" class="panel" hidden></div>
+</div>
+<div id="title" class="screen"><h1>Great Muster</h1><p>Take the villages, raise your regiments, and break the rival's hosts before they reach your walls. Storm the castle across the river to win.</p>
+  <div class="go"><button class="first" id="begin">Begin the muster<small>Enter</small></button><button id="grand">Straight to the great battle<small>B: over 1,000 soldiers at once</small></button></div><dl class="keys"></dl></div>
+<div id="pause" class="screen" hidden><h1>Paused</h1><div class="go"><button class="first" id="resume">Back to the field<small>Esc or P</small></button><button id="restart">Start again<small>R</small></button><button id="mute">Sound: on<small>M</small></button></div><dl class="keys"></dl></div>
+<div id="end" class="screen" hidden><h1></h1><p></p><dl class="tally"></dl><div class="go"><button class="first" id="again">Muster again<small>Enter</small></button><button id="againGrand">The great battle<small>B</small></button></div></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="world.js"></script>
+<script src="sim.js"></script>
+<script src="icons.js"></script>
+<script src="textures.js"></script>
+<script src="models.js"></script>
+<script src="view.js"></script>
+<script src="sound.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // input and camera step in seconds; the battle ticks every second one
+const TITLE = 'Great Muster';
+const CONTROLS = [ // shown on the title and pause screens
+  ['Left click, drag', 'choose regiments (Shift adds; double click takes all of a kind)'], ['1 to 9, F', 'choose a regiment, or the whole army'],
+  ['Right click', 'march, or attack what you point at'], ['Right drag', 'draw the line they form, and which way it faces'],
+  ['V', 'open or close ranks: open ranks lose fewer to fire and arrows'], ['H', 'halt and hold'], ['WASD, wheel, Q and E', 'move, zoom and turn the view'], ['Space', 'pause, and still give orders'], ['G', 'go to the last alarm'], ['Z X C T', 'raise spearmen, archers, knights, mages'],
+];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = []; // window.game.events: anything the game wants a run to see
+const $ = id => document.getElementById(id), { clamp, lerp } = World;
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = $('game'), ctx = canvas.getContext('2d');
+const view = createView($('world'), CHEAP, tune), cam = view.cam;
+function fit() { const r = Math.min(devicePixelRatio || 1, 2); canvas.width = innerWidth * r; canvas.height = innerHeight * r; ctx.setTransform(r, 0, 0, r, 0, 0); }
+addEventListener('resize', fit); fit();
+document.querySelectorAll('[data-icon]').forEach(c => { c.width = c.height = 64; Icons.draw(c.getContext('2d'), c.dataset.icon, 32, 32, 60, c.dataset.col || '#e2cf9c', '#1d1a15'); });
+document.querySelectorAll('.keys').forEach(d => { d.innerHTML = CONTROLS.map(c => `<dt>${c[0]}</dt><dd>${c[1]}</dd>`).join(''); });
+const FONT = getComputedStyle(document.body).fontFamily;
+
+// ---- Input ------------------------------------------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code); // true for one step after the key goes down
+const mouse = { x: innerWidth / 2, y: innerHeight / 2, moved: false, inside: false, box: null, line: null, turn: false, shift: false };
+addEventListener('keydown', e => { startAudio(); if (e.ctrlKey || e.metaKey) return; if (!e.repeat) { down.add(e.code); hit.add(e.code); } if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Enter' || e.code === 'Space') document.activeElement.blur(); });
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('pointerdown', () => startAudio());
+addEventListener('blur', () => { down.clear(); mouse.inside = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('pointermove', e => { const dx = e.clientX - mouse.x; mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = mouse.inside = true; mouse.over = e.target === canvas; mouse.shift = e.shiftKey; if (mouse.turn) cam.tyaw -= dx * 0.006; });
+document.addEventListener('pointerleave', () => { mouse.inside = false; });
+canvas.addEventListener('pointerdown', e => {
+  if (scene !== 'play') return; canvas.setPointerCapture(e.pointerId); mouse.x = e.clientX; mouse.y = e.clientY; mouse.over = true;
+  if (e.button === 0) mouse.box = { x: e.clientX, y: e.clientY }; else if (e.button === 1) { mouse.turn = true; e.preventDefault(); } else if (e.button === 2) mouse.line = { x: e.clientX, y: e.clientY, g: view.pick(e.clientX, e.clientY) };
+});
+canvas.addEventListener('pointerup', e => {
+  if (e.button === 1) mouse.turn = false; if (scene !== 'play') { mouse.box = mouse.line = null; return; }
+  if (e.button === 0 && mouse.box) { const b = mouse.box; mouse.box = null; if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > 7) boxSelect(b.x, b.y, e.clientX, e.clientY, e.shiftKey); else clickSelect(e.clientX, e.clientY, e.shiftKey); }
+  if (e.button === 2 && mouse.line) { const l = mouse.line; mouse.line = null; rightOrder(l, e.clientX, e.clientY); }
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), e.clientX, e.clientY); }, { passive: false });
+function zoom(f, x, y) { const d = clamp(cam.tdist * f, 11, 330); if (f < 1 && x !== undefined) { const p = view.pick(x, y); if (p) { const k = 1 - d / cam.tdist; cam.tx += (p.x - cam.tx) * k; cam.tz += (p.z - cam.tz) * k; } } cam.tdist = d; }
+
+// ---- Audio: started on first input, mute on M --------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // a check may inject one
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out }; try { Sound.begin(audio); } catch (e) { events.push({ t: 'nosound' }); }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; $('mute').firstChild.data = m ? 'Sound: off' : 'Sound: on'; }
+addEventListener('tune', () => setMuted(muted));
+const loudAt = (x, z) => clamp(1.25 - Math.hypot(x - cam.x, z - cam.z) / 150, 0, 1) * clamp(1.3 - cam.dist / 300, 0.25, 1);
+
+// ---- The match -----------------------------------------------------------------------------
+let scene, state, sim, speed = 1, halted = false, half = 0, guideStep = 0, guideT = 0, alarm = null, hover = null, plans = [], pings = [], uiT = 0, mapT = 0, viewEvents = [], lastCard = [0, 0];
+const mineRegs = () => sim.regs.filter(r => r.side === 0).sort((a, b) => a.no - b.no);
+const chosen = () => sim.regs.filter(r => r.sel && r.side === 0 && !r.gone);
+function reset(grand) {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  sim = createSim(tune, rng, { grand: !!grand }); state = sim.st; state.grand = !!grand; state.chosen = 0; state.view = [0, 0, 0, 0]; state.halted = false; speed = 1; halted = false; half = 0; guideStep = grand ? 9 : 0; guideT = 0; alarm = null; hover = null; plans = []; pings = []; viewEvents = []; view.reset();
+  $('news').innerHTML = ''; $('cards').innerHTML = ''; mouse.box = mouse.line = null;
+  Object.assign(cam, grand ? { tx: -36, tz: 6, tyaw: Math.PI / 2, tdist: 120 } : { tx: -214, tz: 64, tyaw: Math.PI / 2, tdist: 74 }); cam.x = cam.tx; cam.z = cam.tz; cam.yaw = cam.tyaw; cam.dist = cam.tdist;
+}
+function start(grand) { reset(grand); scene = 'play'; show(); if (grand) { select(mineRegs()); news('The great battle: the rival host marches on you', 'bad'); } }
+function show() { $('title').hidden = scene !== 'title'; $('pause').hidden = scene !== 'pause'; $('end').hidden = scene !== 'over' && scene !== 'results'; $('hud').hidden = scene !== 'play'; }
+
+// ---- Choosing ---------------------------------------------------------------------------------
+function select(list, add) { if (!add) for (const r of sim.regs) r.sel = false; for (const r of list) if (r.side === 0) r.sel = true; state.chosen = chosen().length; if (list.length) Sound.reply(list[0].kind); uiT = 0; }
+function badgeOf(r) { const S = sim.S, y = World.ground(clamp(r.cx, -319, 319), clamp(r.cz, -229, 229)) + 5.4; const p = view.project(r.cx, y, r.cz); if (!p) return null; p.s = clamp(34 - cam.dist * 0.035, 24, 32); p.y -= 20; return p; }
+function regAt(x, y, side) { // by its badge, then by its soldiers
+  let best = null, bd = 1e9; for (const r of sim.regs) { if (!r.men.length || (side !== undefined && (r.side === 0) !== (side === 0))) continue; const b = badgeOf(r); if (b) { const d = Math.max(Math.abs(b.x - x), Math.abs(b.y - y)); if (d < b.s * 0.75 && d < bd) { bd = d; best = r; } } } if (best) return best;
+  const g = view.pick(x, y); if (!g) return null; bd = Math.max(2.4, cam.dist * 0.02); const S = sim.S; for (const r of sim.regs) { if (side !== undefined && (r.side === 0) !== (side === 0)) continue; if (Math.hypot(r.cx - g.x, r.cz - g.z) > 60) continue; for (const i of r.men) { const d = Math.hypot(S.x[i] - g.x, S.z[i] - g.z); if (d < bd) { bd = d; best = r; } } } return best;
+}
+let lastClick = { t: -9, r: null };
+function clickSelect(x, y, add) { const r = regAt(x, y, 0), t = clock.now(); if (r && lastClick.r === r && t - lastClick.t < 0.35) { select(mineRegs().filter(o => { const p = badgeOf(o); return o.kind === r.kind && p && p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight; }), add); lastClick.r = null; return; } lastClick = { t, r }; if (r && add && r.sel) { r.sel = false; state.chosen = chosen().length; uiT = 0; } else select(r ? [r] : [], add); }
+function boxSelect(x0, y0, x1, y1, add) { const a = Math.min(x0, x1), b = Math.max(x0, x1), c = Math.min(y0, y1), d = Math.max(y0, y1), S = sim.S; select(mineRegs().filter(r => { const p = badgeOf(r); if (p && p.x > a && p.x < b && p.y > c && p.y < d) return true; for (let k = 0; k < r.men.length; k += 3) { const i = r.men[k], q = view.project(S.x[i], S.y[i] + 1, S.z[i]); if (q && q.x > a && q.x < b && q.y > c && q.y < d) return true; } return false; }), add); }
+
+// ---- Orders -----------------------------------------------------------------------------------
+function planLine(l, x, y) { // where the chosen would stand for this right click or drag
+  const list = chosen().filter(r => !r.rout); if (!list.length || !l.g) return null; const g2 = view.pick(x, y); if (!g2) return null; const drag = Math.hypot(x - l.x, y - l.y) > 12, w = Math.hypot(g2.x - l.g.x, g2.z - l.g.z);
+  if (drag && w > 4) { const f = Math.atan2(g2.z - l.g.z, -(g2.x - l.g.x)); return sim.layout(list, (l.g.x + g2.x) / 2, (l.g.z + g2.z) / 2, f, w); }
+  let cx = 0, cz = 0; for (const r of list) { cx += r.cx; cz += r.cz; } cx /= list.length; cz /= list.length; const d = Math.hypot(l.g.x - cx, l.g.z - cz), f = d > 14 ? Math.atan2(l.g.x - cx, l.g.z - cz) : list[0].face; return sim.layout(list, l.g.x, l.g.z, f, 0);
+}
+function rightOrder(l, x, y) {
+  const list = chosen().filter(r => !r.rout); if (!list.length) return; const drag = Math.hypot(x - l.x, y - l.y) > 12;
+  if (!drag) { const e = regAt(x, y, 1); if (e) { attack(list, e); return; } const c = sim.castles[1]; if (l.g && Math.hypot(l.g.x - c.x, l.g.z - c.z) < c.r + 5) { for (const r of list) sim.order(r, { t: 'castle', side: 1 }); pings.push({ x: c.x, z: c.z, t: 1, bad: true }); Sound.reply(list[0].kind); return; } }
+  const plan = planLine(l, x, y); if (plan) march(plan);
+}
+function march(plan) { for (const e of plan) { sim.order(e.r, { t: 'move', x: e.x, z: e.z, face: e.face, files: e.files }); } plans.push({ list: plan.map(e => ({ ...e, pts: sim.slotsOf(e) })), t: 1.6, a: 1 }); state.firstOrder++; Sound.reply(plan[0].r.kind); }
+function attack(list, e) { for (const r of list) sim.order(r, { t: 'attack', target: e }); e.aimed = 1.6; state.firstOrder++; Sound.reply(list[0].kind); if (e.side === 2) state.struck = 1; }
+function raiseKind(k) { const why = sim.recruit(k); if (why) { news(why, ''); Sound.no(); } else Sound.click(); uiT = 0; }
+function openRanks() { const l = chosen(); if (!l.length) return; const to = !l.every(r => r.open); for (const r of l) { r.open = to; r.redress = 0.01; } Sound.reply(l[0].kind); uiT = 0; }
+function news(text, tone, at) { const d = document.createElement('div'); d.className = 'news ' + (tone || ''); d.textContent = text; if (at) d.onclick = () => { cam.tx = at.x; cam.tz = at.z; }; const n = $('news'); n.prepend(d); while (n.children.length > 5) n.lastChild.remove(); d.dataset.t = '7'; }
+
+// ---- What the battle reports ---------------------------------------------------------------------
+const SING = KIND_NAMES.map(n => n.toLowerCase());
+function hear() {
+  for (const e of sim.fx) {
+    const loud = e.x !== undefined ? loudAt(e.x, e.z) : 1; Sound.event(e, loud); const p = e.x !== undefined ? { x: e.x, z: e.z } : null;
+    const off = p && Math.hypot(p.x - cam.x, p.z - cam.z) > cam.dist * 0.9 + 30;
+    if (e.t === 'horn') { news(`A horn in the east: ${e.n} regiments muster against you`, 'bad', p); alarm = p; pings.push({ ...p, t: 6, bad: true }); }
+    else if (e.t === 'march') { news('The host is on the march', 'bad', p); pings.push({ ...p, t: 5, bad: true }); }
+    else if (e.t === 'raid') { news(`Raiders are riding for ${e.name}`, 'bad', p); alarm = p; pings.push({ ...p, t: 4, bad: true }); }
+    else if (e.t === 'village') { news(e.side === 0 ? `${e.name} is yours: +${tune.village_income} coin a second` : `The rival has taken ${e.name}`, e.side === 0 ? 'good' : 'bad', p); pings.push({ ...p, t: 3, bad: e.side !== 0 }); }
+    else if (e.t === 'raised') news(`Your ${SING[e.kind]} have mustered at the castle`, 'good', p);
+    else if (e.t === 'rout') { if (e.side === 0) { news(`Your ${SING[e.kind]} break and run`, 'bad', p); alarm = p; pings.push({ ...p, t: 3, bad: true }); } else if (!off || e.side === 2) news(`${e.side === 2 ? 'The' : 'Rival'} ${SING[e.kind]} break and run`, 'good', p); }
+    else if (e.t === 'rally' && e.side === 0) news(`Your ${SING[e.kind]} have rallied`, 'good', p);
+    else if (e.t === 'destroyed' && e.side === 0) news(`Your ${SING[e.kind]} are lost`, 'bad', p);
+    else if (e.t === 'hostbroken') news('The rival host is broken: push on now', 'good');
+    else if (e.t === 'clash' && off) { alarm = p; pings.push({ ...p, t: 3, bad: true }); Sound.bell(); news(`Your ${SING[e.kind]} are fighting: G to go there`, 'bad', p); }
+    else if (e.t === 'siege' && e.side === 0) { news('Your castle is under attack', 'bad', p); alarm = p; pings.push({ ...p, t: 5, bad: true }); Sound.bell(); }
+    if (['fall', 'stick', 'burst', 'blow', 'brace', 'castlefall'].includes(e.t)) { if (viewEvents.length < 1400) viewEvents.push(e); } else if (events.length < 400) events.push({ t: e.t, at: +state.t.toFixed(1) });
+  }
+  sim.fx.length = 0;
+}
+
+// ---- The first minute, taught by doing --------------------------------------------------------------
+const RIDGE = { x: -186, z: 62 };
+const GUIDE = [
+  ['Your archers first', 'Drag a box over the archers, or press 1.', () => chosen().some(r => r.kind === ARCHER), () => { const a = sim.regs.find(r => r.side === 0 && r.kind === ARCHER); return a && { x: a.cx, z: a.cz }; }],
+  ['Take the high ground', 'Right-click the ridge ahead. From there their arrows reach Aldermoor.', () => sim.regs.some(r => r.side === 0 && r.kind === ARCHER && Math.hypot(r.cx - RIDGE.x, r.cz - RIDGE.z) < 20) || sim.villages[0].owner === 0, () => RIDGE],
+  ['Now the charge', 'Press 2 for the knights, then right-click the brigands.', () => sim.regs.some(r => r.side === 0 && r.kind === KNIGHT && (r.order.t === 'attack' || r.melee < 1)) || !sim.regs.some(r => r.side === 2 && Math.hypot(r.cx + 137, r.cz - 88) < 70 && !r.rout), () => { const b = sim.regs.find(r => r.side === 2 && r.men.length && Math.hypot(r.cx + 137, r.cz - 88) < 80); return b && { x: b.cx, z: b.cz }; }],
+  ['Raise your banner', 'March a regiment into Aldermoor and hold it. A village pays coin.', () => sim.villages[0].owner === 0, () => sim.villages[0]],
+  ['Raise a regiment', 'Choose one at the lower right. It musters at your castle.', () => sim.castles[0].queue.length > 0 || state.raised > 0, () => null],
+  ['Before the first host', 'Take Millbridge and Thornwick for more coin, and choose your ground. Spearmen stop knights, knights ride down archers and mages, archers shred spearmen.', () => guideT > 24, () => null],
+];
+function guideTick(dt) { if (guideStep >= GUIDE.length) return; guideT += dt; if (GUIDE[guideStep][2]()) { guideStep++; guideT = 0; uiT = 0; if (guideStep < GUIDE.length) Sound.click(); } }
+
+// ---- Scenes -----------------------------------------------------------------------------------------
+function control(dt) { // the camera and the keys, on the field
+  const k = cam.tdist * 0.85 * dt, s = Math.sin(cam.tyaw), c = Math.cos(cam.tyaw); let f = 0, r = 0;
+  if (down.has('KeyW') || down.has('ArrowUp')) f++; if (down.has('KeyS') || down.has('ArrowDown')) f--; if (down.has('KeyD') || down.has('ArrowRight')) r++; if (down.has('KeyA') || down.has('ArrowLeft')) r--;
+  if (mouse.moved && mouse.inside && document.hasFocus() && !mouse.box && !mouse.turn) { if (mouse.x < 5) r--; if (mouse.x > innerWidth - 6) r++; if (mouse.y < 5) f++; if (mouse.y > innerHeight - 6) f--; }
+  cam.tx = clamp(cam.tx + (s * f - c * r) * k, -312, 312); cam.tz = clamp(cam.tz + (c * f + s * r) * k, -222, 222);
+  if (down.has('KeyQ')) cam.tyaw += 1.5 * dt; if (down.has('KeyE')) cam.tyaw -= 1.5 * dt; if (down.has('PageUp') || down.has('Equal')) zoom(1 - 1.4 * dt); if (down.has('PageDown') || down.has('Minus')) zoom(1 + 1.4 * dt);
+  for (let n = 0; n < 10; n++) if (pressed('Digit' + (n + 1) % 10)) { const l = mineRegs()[n]; if (l) { const again = lastCard[0] === n && state.t + clock.now() - lastCard[1] < 0.5; lastCard = [n, state.t + clock.now()]; if (again) { cam.tx = l.cx; cam.tz = l.cz; } select([l], down.has('ShiftLeft') || down.has('ShiftRight')); } }
+  if (pressed('KeyF')) select(mineRegs()); if (pressed('KeyH')) { for (const q of chosen()) sim.order(q, { t: 'hold', face: q.face }); Sound.click(); } if (pressed('KeyV')) openRanks(); if (pressed('KeyG') && alarm) { cam.tx = alarm.x; cam.tz = alarm.z; }
+  [['KeyZ', 0], ['KeyX', 1], ['KeyC', 2], ['KeyT', 3]].forEach(([code, q]) => { if (pressed(code)) raiseKind(q); });
+}
+const scenes = {
+  figures: { update(dt) { state.shown = (state.shown || 0) + dt; }, draw: drawFigures },
+  title: {
+    update(dt) { cam.tyaw += dt * 0.012; if (pressed('Enter') || pressed('Space')) start(false); else if (pressed('KeyB')) start(true); },
+    draw(dt) { ctx.clearRect(0, 0, innerWidth, innerHeight); view.draw(sim, 1, dt, dt, null); },
+  },
+  play: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; show(); return; }
+      if (pressed('Space')) { halted = !halted; state.halted = halted; } control(dt);
+      if (!halted) { half += speed; while (half >= 2) { half -= 2; sim.tick(); hear(); if (state.result) break; } guideTick(dt); Sound.battle(near, nearLoud, dt); }
+      for (const p of plans) { p.t -= dt; p.a = Math.min(1, p.t); } plans = plans.filter(p => p.t > 0); for (const p of pings) p.t -= dt; pings = pings.filter(p => p.t > 0); for (const r of sim.regs) if (r.aimed > 0) r.aimed -= dt;
+      for (const d of [...$('news').children]) { const t = d.dataset.t = d.dataset.t - dt; if (t < 0.5) d.style.opacity = 0; if (t < 0) d.remove(); }
+      state.view = [cam.tx, cam.tz, cam.tdist, cam.tyaw];
+      if (state.result && !endT) endT = 4; if (endT) { endT -= dt; if (endT <= 0.02) { endT = 0; finish(); } }
+    },
+    draw(dt) {
+      const al = halted ? 1 : clamp((half + ALPHA * speed) / 2, 0, 1); const list = plans.slice(); if (mouse.line && mouse.over) { const p = planLine(mouse.line, mouse.x, mouse.y); if (p && Math.hypot(mouse.x - mouse.line.x, mouse.y - mouse.line.y) > 12) list.push({ list: p.map(e => ({ ...e, pts: sim.slotsOf(e) })), a: 0.9, live: true }); }
+      const ui = { hover, plans: list, events: viewEvents }; view.draw(sim, al, dt, halted ? 0 : dt * speed, ui); viewEvents = []; drawOver(list); uiT -= dt; if (uiT <= 0) { uiT = 0.15; panels(); } mapT -= dt; if (mapT <= 0) { mapT = 0.12; drawMap(); }
+    },
+  },
+  pause: { update() { if (pressed('KeyP') || pressed('Escape')) { scene = 'play'; show(); } if (pressed('KeyR')) start(state.grand); }, draw() { ctx.clearRect(0, 0, innerWidth, innerHeight); view.draw(sim, 1, 0, 0, null); } },
+  over: { update: endKeys, draw: endDraw },
+  results: { update: endKeys, draw: endDraw },
+};
+let endT = 0, near = 0, nearLoud = 0;
+function endKeys() { if (pressed('Enter') || pressed('KeyR')) start(false); else if (pressed('KeyB')) start(true); }
+function endDraw(dt) { cam.tyaw += dt * 0.02; ctx.clearRect(0, 0, innerWidth, innerHeight); view.draw(sim, 1, dt, dt, null); }
+function finish() {
+  const won = state.result === 'won', m = Math.floor(state.endAt / 60), s = String(Math.floor(state.endAt % 60)).padStart(2, '0'), c = sim.castles[won ? 1 : 0]; scene = won ? 'results' : 'over'; cam.tx = c.x; cam.tz = c.z; cam.tdist = 105;
+  $('end').querySelector('h1').textContent = won ? 'The valley is yours' : 'Your castle has fallen'; $('end').querySelector('p').textContent = state.gained + '.';
+  $('end').querySelector('.tally').innerHTML = [['The match', `${m}:${s}`], ['Enemies slain', state.slain], ['Your fallen', state.fallen], ['Regiments raised', state.raised], ['Hosts broken', `${state.hostsBroken} of ${state.hostsSent}`], ['Most soldiers on the field', state.peak]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join(''); show();
+}
+
+// ---- Over the field: badges, village rings, the drag box --------------------------------------------------
+function drawOver(list) {
+  ctx.clearRect(0, 0, innerWidth, innerHeight); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const v of sim.villages) { const p = view.project(v.x, World.height(v.x, v.z) + 13, v.z); if (!p || p.x < -80 || p.x > innerWidth + 80 || cam.dist > 300) continue; ctx.font = `600 17px ${FONT}`; const w = ctx.measureText(v.name).width + 40; ctx.fillStyle = 'rgba(27,24,19,.78)'; ctx.fillRect(p.x - w / 2, p.y - 13, w, 26); ctx.fillStyle = '#efe6cd'; ctx.fillText(v.name, p.x + 9, p.y + 1); const a = v.hold * 6.283, col = v.by < 0 ? '#8d8674' : SIDE_UI[v.by]; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.arc(p.x - w / 2 + 15, p.y, 7, 0, 7); ctx.stroke(); ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(p.x - w / 2 + 15, p.y, 7, -1.57, -1.57 + a); ctx.stroke(); if (v.owner >= 0) { ctx.fillStyle = col; ctx.fillRect(p.x - w / 2 + 12, p.y - 3, 6, 6); } if (v.busy === 2) { ctx.strokeStyle = '#e8836f'; ctx.lineWidth = 2; ctx.strokeRect(p.x - w / 2, p.y - 13, w, 26); } }
+  near = 0; nearLoud = 0; const blink = Math.sin(clock.now() * 9) > 0;
+  const l = sim.regs.filter(r => r.men.length).map(r => [r, badgeOf(r)]).filter(q => q[1] && q[1].x > -40 && q[1].x < innerWidth + 40 && q[1].y > -40 && q[1].y < innerHeight + 40).sort((a, b) => a[1].y - b[1].y);
+  for (const r of sim.regs) if (r.melee < 1 && r.men.length) { const q = loudAt(r.cx, r.cz); if (q > 0) { near += Math.min(40, r.men.length) * q; nearLoud = Math.max(nearLoud, q); } }
+  for (const [r, p] of l) { const s = p.s, sel = r.sel, fill = r.rout ? (blink ? '#d8d0bc' : '#6d6656') : SIDE_BADGE[r.side]; ctx.globalAlpha = 0.95; Icons.shield(ctx, p.x, p.y, s, fill, sel ? '#ffd673' : hover === r ? '#fff' : 'rgba(18,14,10,.9)', sel ? 3 : 2); Icons.draw(ctx, r.kind, p.x, p.y - s * 0.03, s * 0.68, r.rout ? '#4a2a22' : '#f6edd6', fill); const w = s * 1.15, y = p.y + s * 0.74; ctx.fillStyle = 'rgba(12,10,8,.82)'; ctx.fillRect(p.x - w / 2 - 1, y, w + 2, 9); ctx.fillStyle = '#e9dfc4'; ctx.fillRect(p.x - w / 2, y + 1, w * r.men.length / r.max, 3); ctx.fillStyle = r.morale > 55 ? '#8fae5a' : r.morale > 28 ? '#d9a441' : '#d9584a'; ctx.fillRect(p.x - w / 2, y + 5, w * clamp(r.morale, 0, 100) / 100, 3); if (r.melee < 1.2) { ctx.strokeStyle = '#ff9a78'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x - s * 0.72, p.y - s * 0.72); ctx.lineTo(p.x - s * 0.42, p.y - s * 0.42); ctx.moveTo(p.x - s * 0.42, p.y - s * 0.72); ctx.lineTo(p.x - s * 0.72, p.y - s * 0.42); ctx.stroke(); } }
+  ctx.globalAlpha = 1;
+  for (const q of list) for (const e of q.list) { // the front of each planned line, and the way it faces
+    const s = Math.sin(e.face), c = Math.cos(e.face), w = e.w / 2 + 1, d = e.dep / 2 + 1.2, pt = (a, b) => { const x = e.x + a * c + b * s, z = e.z - a * s + b * c; return view.project(x, World.ground(clamp(x, -319, 319), clamp(z, -229, 229)) + 0.3, z); }, a = pt(-w, d), b = pt(w, d), m = pt(0, d + 4), n1 = pt(-1.8, d + 1.6), n2 = pt(1.8, d + 1.6); if (!a || !b || !m || !n1 || !n2) continue; ctx.globalAlpha = q.a; ctx.strokeStyle = ctx.fillStyle = '#ffe2a0'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(n1.x, n1.y); ctx.lineTo(n2.x, n2.y); ctx.fill(); ctx.globalAlpha = 1; }
+  if (guideStep < GUIDE.length) { const g = GUIDE[guideStep][3](); if (g) { const p = view.project(g.x, World.height(g.x, g.z) + 10, g.z); if (p) { const y = clamp(p.y - 34, 130, innerHeight - 220) + Math.sin(clock.now() * 4) * 5, x = clamp(p.x, 40, innerWidth - 40); ctx.fillStyle = '#ffd673'; ctx.strokeStyle = 'rgba(20,14,8,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 13); ctx.lineTo(x - 13, y - 7); ctx.lineTo(x, y - 1); ctx.lineTo(x + 13, y - 7); ctx.closePath(); ctx.fill(); ctx.stroke(); } } }
+  if (mouse.box && Math.hypot(mouse.x - mouse.box.x, mouse.y - mouse.box.y) > 7) { ctx.fillStyle = 'rgba(255,214,115,.12)'; ctx.strokeStyle = '#ffd673'; ctx.lineWidth = 1.5; ctx.fillRect(mouse.box.x, mouse.box.y, mouse.x - mouse.box.x, mouse.y - mouse.box.y); ctx.strokeRect(mouse.box.x, mouse.box.y, mouse.x - mouse.box.x, mouse.y - mouse.box.y); }
+}
+const SIDE_UI = ['#d2574a', '#6c98cc', '#a08a63'], SIDE_BADGE = ['#a83a30', '#3f6796', '#6f5f45'];
+
+// ---- Panels ---------------------------------------------------------------------------------------------
+const COUNTER = ['Stops knights in close ranks. Weak to arrows.', 'Shreds spearmen from afar. Ridden down by knights.', 'Rides down archers and mages. Stopped by spears.', 'Burns packed ranks. Helpless hand to hand.', 'Brigands: fierce, but quick to run.'];
+KIND_NAMES.slice(0, 4).forEach((n, k) => { const b = document.createElement('button'); b.className = 'kind'; b.append(Icons.image(k, 32, '#efe3c2', '#26211a')); b.insertAdjacentHTML('beforeend', `<b>${n}</b><em></em><i></i><u></u>`); b.onclick = () => raiseKind(k); b.oncontextmenu = () => { sim.cancelRecruit(); uiT = 0; }; b.onpointerenter = () => { tipFor = { kind: k }; }; b.onpointerleave = () => { tipFor = null; }; $('kinds').append(b); });
+let tipFor = null; const cardEls = [];
+function stateOf(r) { return r.rout ? 'Running' : r.melee < 1.5 ? 'Fighting' : r.refitting ? 'Refitting' : r.charge ? 'Charging' : r.moving ? 'Marching' : r.fireAt ? (r.kind === MAGE ? 'Casting' : 'Shooting') : r.tired > 60 ? 'Weary' : r.open ? 'Open' : 'Ready'; }
+function panels() {
+  $('coin').textContent = Math.floor(state.coin); $('income').textContent = `+${state.income.toFixed(1)} a second`; $('you').textContent = state.menYou; $('foe').textContent = `against ${state.menRival}`;
+  $('hpYou').style.width = state.castleYou * 100 + '%'; $('hpFoe').style.width = state.castleRival * 100 + '%';
+  const n = Math.max(0, state.nextHost), warn = sim.warned(), full = state.hostsSent ? tune.host_gap : tune.first_host; $('clock').className = 'panel' + (warn ? ' warn' : ''); $('clock').querySelector('b').textContent = warn ? `${state.hostSize} regiments march in ${Math.ceil(n)}` : `${state.hostsSent ? 'Next' : 'First'} rival host in ${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`; $('clock').querySelector('i').style.width = clamp(warn ? n / tune.host_warning : 1 - n / full, 0, 1) * 100 + '%';
+  const mine = mineRegs(), box = $('cards'); while (box.children.length > mine.length) box.lastChild.remove();
+  mine.forEach((r, i) => { let c = box.children[i]; if (!c) { c = document.createElement('button'); c.innerHTML = '<canvas width="64" height="64"></canvas><b></b><em></em><div class="bars"><i><u style="background:#e9dfc4"></u></i><i><u></u></i></div>'; box.append(c); c.kind = -1; } if (c.kind !== r.kind) { c.kind = r.kind; const g = c.firstChild.getContext('2d'); g.clearRect(0, 0, 64, 64); Icons.shield(g, 32, 29, 50, '#a83a30', '#1a140f', 3); Icons.draw(g, r.kind, 32, 28, 36, '#f6edd6', '#a83a30'); } c.className = 'card' + (r.sel ? ' on' : '') + (r.rout ? ' rout' : r.melee < 1.5 ? ' fight' : ''); c.onclick = e => { select([r], e.shiftKey); }; c.ondblclick = () => { cam.tx = r.cx; cam.tz = r.cz; }; c.onpointerenter = () => { tipFor = { reg: r }; }; c.onpointerleave = () => { tipFor = null; }; c.children[1].textContent = r.men.length; c.children[2].textContent = stateOf(r); const u = c.querySelectorAll('u'); u[0].style.width = r.men.length / r.max * 100 + '%'; u[1].style.width = clamp(r.morale, 0, 100) + '%'; u[1].style.background = r.morale > 55 ? '#8fae5a' : r.morale > 28 ? '#d9a441' : '#d9584a'; });
+  $('field').textContent = `${mine.length + sim.castles[0].queue.length} of ${tune.player_regiments}`; const q = sim.castles[0].queue;
+  [...$('kinds').children].forEach((b, k) => { const cost = sim.K[k].cost, w = q.filter(e => e.kind === k); b.classList.toggle('poor', state.coin < cost); b.children[2].textContent = `${cost} coin`; b.children[3].style.width = q[0] && q[0].kind === k ? (1 - q[0].t / q[0].of) * 100 + '%' : 0; b.children[4].textContent = w.length || ''; });
+  $('halt').hidden = !halted; $('speed').textContent = `Speed ${speed}x`; const l = chosen(); $('ranks').textContent = l.length && l.every(r => r.open) ? 'Close ranks (V)' : 'Open ranks (V)';
+  const g = GUIDE[guideStep]; $('guide').hidden = !g; $('guide').style.display = g ? '' : 'none'; if (g) { $('guide').children[0].textContent = g[0]; $('guide').children[1].textContent = g[1]; }
+  // what the pointer is on
+  hover = mouse.moved && mouse.over && !mouse.box && !mouse.line ? regAt(mouse.x, mouse.y) : null; canvas.classList.toggle('attack', !!(hover && hover.side !== 0 && l.length)); const t = tipFor || (hover && { reg: hover }), tip = $('tip'); tip.hidden = !t; tip.style.display = t ? '' : 'none';
+  if (t) { if (t.reg) { const r = t.reg; if (r.gone) { tipFor = null; return; } tip.innerHTML = `<b>${r.side === 0 ? 'Your ' : r.side === 1 ? 'Rival ' : ''}${r.side === 2 ? 'Brigands' : SING[r.kind]}</b>, ${r.men.length} of ${r.max}<p>Morale ${Math.round(clamp(r.morale, 0, 100))}, tiredness ${Math.round(r.tired)}. ${stateOf(r)}.</p><p>${COUNTER[r.kind]}</p>`; } else { const k = t.kind; tip.innerHTML = `<b>${KIND_NAMES[k]}</b>, ${sim.maxMen(k)} soldiers<p>${COUNTER[k]}</p><p>${sim.K[k].train} seconds to raise. Right-click takes back the last one ordered.</p>`; } const b = tip.getBoundingClientRect(); tip.style.left = clamp(mouse.x + 18, 8, innerWidth - 272) + 'px'; tip.style.top = clamp(mouse.y - b.height - 14, 8, innerHeight - b.height - 8) + 'px'; }
+}
+
+// ---- The small map ------------------------------------------------------------------------------------------
+const mapC = $('map').firstElementChild, mg = mapC.getContext('2d'), MW = 448, MH = 322, mx = x => (x / 640 + 0.5) * MW, mz = z => (z / 460 + 0.5) * MH;
+const mapBase = (() => { const c = document.createElement('canvas'); c.width = MW; c.height = MH; const g = c.getContext('2d'), im = g.createImageData(MW, MH), d = im.data; for (let j = 0, k = 0; j < MH; j++) for (let i = 0; i < MW; i++, k += 4) { const x = (i / MW - 0.5) * 640, z = (j / MH - 0.5) * 460, h = World.height(x, z), sh = (h - World.height(x + 3, z - 3)) * 13; let r = 112 + h * 3 + sh, q = 110 + h * 2.4 + sh, b = 66 + h * 1.6 + sh; if (World.terrain(x, z) & 1) { r *= 0.62; q *= 0.72; b *= 0.66; } if (h < -0.7) { r = 74; q = 94; b = 104; } d[k] = r; d[k + 1] = q; d[k + 2] = b; d[k + 3] = 255; } g.putImageData(im, 0, 0); g.strokeStyle = 'rgba(214,190,140,.75)'; g.lineWidth = 3; g.lineJoin = 'round'; for (const r of World.roads) { g.beginPath(); r.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](mx(p[0]), mz(p[1]))); g.stroke(); } return c; })();
+function drawMap() {
+  mg.drawImage(mapBase, 0, 0); for (const v of sim.villages) { mg.fillStyle = v.owner < 0 ? '#cfc6ac' : SIDE_UI[v.owner]; mg.strokeStyle = '#1a150f'; mg.lineWidth = 2.5; const x = mx(v.x), y = mz(v.z); mg.beginPath(); mg.moveTo(x - 9, y + 8); mg.lineTo(x - 9, y - 2); mg.lineTo(x, y - 11); mg.lineTo(x + 9, y - 2); mg.lineTo(x + 9, y + 8); mg.closePath(); mg.fill(); mg.stroke(); }
+  for (const c of sim.castles) { mg.save(); Icons.draw(mg, 'keep', mx(c.x), mz(c.z), 34, '#1a150f', '#1a150f'); Icons.draw(mg, 'keep', mx(c.x), mz(c.z), 28, SIDE_UI[c.side], '#1a150f'); mg.restore(); }
+  for (const r of sim.regs) { if (!r.men.length) continue; const s = 5 + Math.sqrt(r.men.length) * 0.5; mg.save(); mg.translate(mx(r.cx), mz(r.cz)); mg.rotate(-r.face); mg.fillStyle = r.rout ? '#e9e2ce' : SIDE_UI[r.side]; mg.strokeStyle = r.sel ? '#ffe39a' : '#17120d'; mg.lineWidth = r.sel ? 3 : 2; mg.fillRect(-s, -3.5, s * 2, 7); mg.strokeRect(-s, -3.5, s * 2, 7); mg.restore(); }
+  for (const p of pings) { const a = (clock.now() * 1.4) % 1; mg.strokeStyle = p.bad ? `rgba(255,96,72,${1 - a})` : `rgba(255,221,130,${1 - a})`; mg.lineWidth = 4; mg.beginPath(); mg.arc(mx(p.x), mz(p.z), 6 + a * 34, 0, 7); mg.stroke(); }
+  if (sim.warned() && Math.sin(clock.now() * 5) > -0.3) { mg.strokeStyle = '#ff6a4e'; mg.fillStyle = '#ff6a4e'; mg.lineWidth = 5; const x = mx(210), y = mz(-14); mg.beginPath(); mg.moveTo(x, y); mg.lineTo(x - 54, y); mg.stroke(); mg.beginPath(); mg.moveTo(x - 74, y); mg.lineTo(x - 50, y - 12); mg.lineTo(x - 50, y + 12); mg.fill(); }
+  mg.strokeStyle = 'rgba(255,248,226,.9)'; mg.lineWidth = 2; mg.beginPath(); [[0, 0.12], [1, 0.12], [1, 1], [0, 1]].forEach(([a, b], i) => { const p = view.pick(a * innerWidth, b * innerHeight) || { x: cam.x + Math.sin(cam.yaw + (a ? -0.6 : 0.6)) * 500, z: cam.z + Math.cos(cam.yaw + (a ? -0.6 : 0.6)) * 500 }; mg[i ? 'lineTo' : 'moveTo'](mx(clamp(p.x, -330, 330)), mz(clamp(p.z, -240, 240))); }); mg.closePath(); mg.stroke();
+}
+function mapPoint(e) { const b = mapC.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width - 0.5) * 640, z: ((e.clientY - b.top) / b.height - 0.5) * 460 }; }
+mapC.addEventListener('pointerdown', e => { const p = mapPoint(e); if (e.button === 2) { const l = chosen().filter(r => !r.rout); if (!l.length) return; let cx = 0, cz = 0; for (const r of l) { cx += r.cx / l.length; cz += r.cz / l.length; } march(sim.layout(l, p.x, p.z, Math.atan2(p.x - cx, p.z - cz), 0)); } else { mapC.setPointerCapture(e.pointerId); cam.tx = p.x; cam.tz = p.z; } });
+mapC.addEventListener('pointermove', e => { if (e.buttons & 1) { const p = mapPoint(e); cam.tx = clamp(p.x, -312, 312); cam.tz = clamp(p.z, -222, 222); } });
+$('begin').onclick = () => start(false); $('grand').onclick = () => start(true); $('resume').onclick = () => { scene = 'play'; show(); }; $('restart').onclick = () => start(state.grand); $('mute').onclick = () => setMuted(!muted); $('again').onclick = () => start(false); $('againGrand').onclick = () => start(true); $('ranks').onclick = openRanks; $('speed').onclick = () => { speed = speed % 3 + 1; uiT = 0; };
+
+// ---- The figures scene: every soldier side by side, at rest and fighting ------------------------------------------
+function drawFigures(dt) {
+  const spot = { x: -150, z: 30 }, H = World.height(spot.x, spot.z); Object.assign(cam, { x: spot.x, z: spot.z, tx: spot.x, tz: spot.z, yaw: 0, tyaw: 0, dist: 15.5, tdist: 15.5 }); const save = sim.regs.splice(0), al = sim.S.alive.slice(); sim.S.alive.fill(0);
+  const names = []; for (let k = 0; k < 5; k++) { const x = spot.x + (2 - k) * 3.5 * -1; names.push([x, spot.z, k]); } const extra = names.map(([x, z, k]) => [x, z, k]);
+  view.figures = extra.flatMap(([x, z, k]) => [[k, x, World.height(x, z), z, Math.PI - 0.5, 0.6, 0, 0, k === 0 || k === 2 ? 0 : 0, k === 4 ? 2 : 0], [k, x + 0.5, World.height(x + 0.5, z + 5), z + 5, Math.PI + 0.35, 1.9, k === 2 ? 0.9 : 0.35, k === 4 ? 0.3 : 0.5, 1, k === 4 ? 2 : 1]]);
+  view.draw(sim, 1, dt, dt, null); sim.S.alive.set(al); sim.regs.push(...save); view.figures = null; ctx.clearRect(0, 0, innerWidth, innerHeight); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [x, z, k] of names) { const p = view.project(x, World.height(x, z) - 0.1, z - 1.2); if (!p) continue; ctx.font = `600 22px ${FONT}`; const w = ctx.measureText(KIND_NAMES[k]).width + 24; ctx.fillStyle = 'rgba(27,24,19,.88)'; ctx.fillRect(p.x - w / 2, p.y + 8, w, 34); ctx.fillStyle = '#efe6cd'; ctx.fillText(KIND_NAMES[k], p.x, p.y + 26); }
+}
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1, slowT = 0, slowN = 0; // ALPHA: how far the frame is between the last two steps
+function tick() {
+  const now = clock.now(), d = Math.min(now - last, 0.25);
+  acc += d; last = now; // a stall never fast-forwards the game
+  if (!CHEAP && !params.has('full') && document.hasFocus() && scene === 'play') { slowT += d; if (++slowN >= 100) { if (slowT / slowN > 0.030) view.drop(); slowT = slowN = 0; } } // a slow machine draws less
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP; // draw between steps, so the view never judders
+  drawFrame(Math.min(d, 0.1));
+}
+function drawFrame(dt = STEP) { scenes[scene].draw(dt); }
+function frame() { tick(); requestAnimationFrame(frame); }
+// A headless browser on a time budget runs timers but almost no animation frames: a timer
+// ticks when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; }, // the loop steps; a check empties it
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+reset(params.has('grand'));
+scene = params.get('scene') || 'title'; show();
+if (scene === 'title') Object.assign(cam, { x: -128, z: 58, tx: -128, tz: 58, dist: 88, tdist: 88, yaw: 0.95, tyaw: 0.95 });
+// For a shot of a later moment: ?scene=play&skip=60 runs the battle 60 seconds on, and
+// &look=x,z,distance,turn places the view.
+if (params.has('skip')) { const t0 = performance.now(); let n = 0; for (let i = Number(params.get('skip')) * 30; i > 0 && !state.result; i--, n++) { sim.tick(); hear(); } console.info('skip', n, 'ticks', ((performance.now() - t0) / n).toFixed(2), 'ms each', JSON.stringify(state)); }
+if (params.has('look')) { const l = params.get('look').split(',').map(Number); Object.assign(cam, { x: l[0], z: l[1], dist: l[2], yaw: l[3], tx: l[0], tz: l[1], tdist: l[2], tyaw: l[3] }); }
+last = clock.now();
+if (params.get('manual') === '1') { drawFrame(); addEventListener('resize', () => drawFrame()); }
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

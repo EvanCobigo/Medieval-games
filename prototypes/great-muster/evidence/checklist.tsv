@@ -1,0 +1,24 @@
+L1	pass	evidence/figures.png	rounded, painted figures and timber-and-thatch houses under a low sun; the likeness is the person's call
+L2	pass	evidence/look.png	earthy colours, long shadows, haze in the distance, small figures in a wide valley
+L3	pass	evidence/battle.png	fields, woods, river, bridge and villages; chimney smoke is in models.js and view.js
+L4	pass	evidence/figures.png	painted stone, thatch, timber, mail and cloth
+L5	pass	evidence/battle.png	red against slate blue on muted ground, fire the only bright light
+L6	pass	evidence/battle.png	stuck arrows, scorched and trodden ground and the fallen stay
+L7	pass	evidence/figures.png	every figure is a drawn model; badges are drawn shields
+L8	pass	evidence/look.png	angled 3D camera; zoom runs from 330 m down to 11 m (index.html:129)
+F1	pass	evidence/battle.png	1,219 alive in the shot, 1,376 at the start, each stepped by sim.js:330
+F2	pass	evidence/figures.png	spearmen, archers, knights, mages; all four were raised in a run
+F3	not_assessed	-	the rules are in the code and config.js, but the match-ups were not each watched side by side
+F4	pass	sim.js:241	also flank, rear and height bonuses; regiments were seen breaking, and a rally came up in a run
+F5	pass	index.html:274	real mouse clicks: select, move, attack and a drawn line all answered at once
+F6	pass	index.html:182	took Aldermoor by mouse orders, income rose from 2.0 to 2.8; four regiments raised
+F7	pass	evidence/battle.png	garrisons, raids, hosts, warnings and the map; hosts of 7 then larger
+M1	pass	evidence/play.png	three regiments below the castle, brigands in Aldermoor
+M2	pass	evidence/play.png	archers sent to the ridge by right-click, arrived and shot the brigands
+M3	pass	index.html:213	knights sent in by right-click; 36 brigands fell, none of yours, and the village changed hands
+M4	pass	index.html:58	income rose when the village fell; raised regiments mustered at the castle
+C1	pass	config.js:18	horn, warning and a march at 5:00 were seen in the run log
+C2	pass	index.html:257	the defeat screen came up and Enter began a new match
+C3	pass	sim.js:436	raids ride for the villages from 1:25
+C4	pass	config.js:20	each later host is 3 regiments larger and comes 20 s sooner, down to 95 s
+C5	not_assessed	-	an empty line in the brief: only the word (guessed), nothing to check

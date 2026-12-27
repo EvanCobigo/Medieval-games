@@ -1,0 +1,72 @@
+time	2026-12-27 02:25:26
+keep	lines	0	pinned	0
+briefword	it to be	shown	evidence/battle.png
+briefword	the look to	shown	evidence/look.png
+checklist	L1	unlisted	-	Look: like Manor Lords, with medium-poly textured models. *(details guessed)*	
+checklist	L2	unlisted	-	Mood: grounded and earthy, soft low sun, light haze, small figures in a large landscape. *(guessed)*	
+checklist	L3	unlisted	-	World: rolling fields, woods, a river, and timber and thatch villages with chimney smoke. *(guessed)*	
+checklist	L4	unlisted	-	Surfaces: real texture on stone, thatch, mud, mail and cloth. *(guessed)*	
+checklist	L5	unlisted	-	Colors: muted greens and browns; your side wears madder red, the enemy slate blue, and magic is the only bright light. *(guessed)*	
+checklist	L6	unlisted	-	Signature: the field keeps its scars, with trampled grass, scorched earth, stuck arrows and the fallen. *(guessed)*	
+checklist	L7	unlisted	-	References: Manor Lords (camera, light and mood). Every figure drawn, no emoji, no plain circles.	
+checklist	L8	unlisted	-	View: 3D · Camera: angled, from high over the valley down to ground level *(guessed)*	
+checklist	F1	unlisted	-	Battles of over 1,000 soldiers on screen, each one simulated	
+checklist	F2	unlisted	-	4 kinds of regiment: knights, archers and mages, plus cheap spearmen to fill the lines *(spearmen guessed)*	
+checklist	F3	unlisted	-	Clear counters: knights ride down archers and mages, spearmen stop knights, archers shred spearmen, and mages blast packed ranks *(guessed)*	
+checklist	F4	unlisted	-	Morale, tiredness, flanking, charges and high ground, with regiments that break and rally *(guessed)*	
+checklist	F5	unlisted	-	Orders that answer at once, with formation lines drawn on the ground *(guessed)*	
+checklist	F6	unlisted	-	Villages to capture for income, and regiments to raise at the castle *(provisional)*	
+checklist	F7	unlisted	-	A rival that defends villages and sends growing armies on a plan, with warnings and a small map *(provisional)*	
+checklist	M1	unlisted	-	*(guessed)* You see your castle and three regiments drawn up below it, with brigands holding the nearest village.	
+checklist	M2	unlisted	-	You select the archers and send them to the ridge, and their first volley arcs over the field.	
+checklist	M3	unlisted	-	The knights charge, the brigands break and run, and your banner goes up.	
+checklist	M4	unlisted	-	The village starts paying, and you raise your next regiment.	
+checklist	C1	unlisted	-	The first real battle comes around minute 5, when several hundred enemies march on you after a horn and a map warning.	
+checklist	C2	unlisted	-	Losing restarts the match.	
+checklist	C3	unlisted	-	Small fights over villages fill the time before it.	
+checklist	C4	unlisted	-	*(guessed)* After that, attacks come faster and larger, with mixed regiments and mages.	
+checklist	C5	unlisted	-	*(guessed)*	
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/159.0.0.0
+console	play	1106	[.WebGL-0x1d4c00365c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+measure	step-time	play	0.427	8.500	304
+lane	play	stop	5.1	5608
+console	play	0	[.WebGL-0x1d4c00365c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	0	[.WebGL-0x1d4c00365c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	canvas	685,136,765,149	24.0	14.40	inside	Aldermoor
+text	play	canvas	337,-46,429,-33	24.0	-	outside	Harrow End
+text	play	canvas	103,-54,168,-41	24.0	-	outside	Coldwell
+text	play	html	61,22,93,46	15.0	13.83	inside	161
+text	play	html	101,26,184,42	15.0	8.03	inside	+2.0 a second
+text	play	html	237,22,268,46	15.0	13.83	inside	180
+text	play	html	276,26,345,42	15.0	8.03	inside	against 340
+text	play	html	559,20,721,39	15.0	13.83	inside	First rival host in 4:58
+text	play	html	1064,21,1131,37	15.0	13.83	inside	Your castle
+text	play	html	1064,55,1134,71	15.0	13.83	inside	Rival castle
+text	play	html	28,83,183,102	15.0	13.83	inside	Take the high ground
+text	play	html	28,108,280,146	15.0	13.83	inside	Right-click the ridge ahead. From there their arrows reach A
+text	play	html	507,656,526,677	15.0	8.78	inside	60
+text	play	html	507,676,543,691	15.0	5.10	inside	Ready
+text	play	html	609,656,628,677	15.0	13.83	inside	40
+text	play	html	609,676,645,691	15.0	8.03	inside	Ready
+text	play	html	711,656,730,677	15.0	13.83	inside	80
+text	play	html	711,676,747,691	15.0	8.03	inside	Ready
+text	play	html	1077,520,1171,536	15.0	13.83	inside	Open ranks (V)
+text	play	html	1201,520,1256,536	15.0	13.83	inside	Speed 1x
+text	play	html	998,559,1112,576	15.0	13.83	inside	Raise a regiment
+text	play	html	1214,559,1256,575	15.0	8.03	inside	4 of 14
+text	play	html	1047,595,1116,612	15.0	11.61	inside	Spearmen
+text	play	html	1047,614,1092,630	15.0	8.01	inside	80 coin
+text	play	html	1005,590,1012,606	15.0	9.28	inside	1
+text	play	html	1181,595,1236,612	15.0	11.61	inside	Archers
+text	play	html	1181,614,1233,630	15.0	8.01	inside	110 coin
+text	play	html	1047,654,1101,671	15.0	11.61	inside	Knights
+text	play	html	1047,673,1099,689	15.0	7.40	inside	170 coin
+text	play	html	1181,654,1225,671	15.0	11.61	inside	Mages
+text	play	html	1181,673,1233,689	15.0	7.40	inside	200 coin
+screen	play	drawn
+shot	play	prototypes/great-muster/evidence/play.png
+responds	changed	34
