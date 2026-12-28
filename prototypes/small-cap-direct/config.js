@@ -17,7 +17,7 @@ window.CONFIG = {
   // What stays on screen, in seconds
   note_seconds: { value: 6, min: 1, max: 20, step: 0.5 },       // a line about what you just did
   count_seconds: { value: 2.2, min: 0, max: 10, step: 0.2 },    // this month's number counting up
-  turn_guard: { value: 0.3, min: 0, max: 1.5, step: 0.05 },    // the same for a page just opened, and for Next month right after a month turns
+  turn_guard: { value: 0.4, min: 0, max: 1.5, step: 0.05 },    // the same for a page just opened, and for Next month right after a month turns
   fold_guard: { value: 0.3, min: 0, max: 1.5, step: 0.05 },    // the same when a row opens or a term is explained, because what is under it moves
   guard_most: { value: 1, min: 0.2, max: 3, step: 0.1 },         // hurried taps cannot make a pop-up wait longer than this
   tap_guard: { value: 0.45, min: 0, max: 1.5, step: 0.05 },     // something new ignores taps this long, so nothing is pressed by accident

@@ -346,6 +346,8 @@
   // ---- Orders. One price all month.
   const feeRate = i => i === BOND ? 0 : tune.trade_fee;
   /** Spend up to `dollars`, fee included. Shares can be parts of a share. */
+  /** Your own money still in each thing. Dividends that bought more of it are not in here, so worth less this is what you really made. Older saves start from what the shares cost. */
+  const putIn = S => S.h.own || S.lots.map(l => l.reduce((a, q) => a + q[0] * q[1], 0));
   function quoteBuy(S, i, dollars) {
     const cost = Math.max(0, Math.min(dollars, S.cash)), p = S.p[i], f = feeRate(i);
     if (!(p > 0) || !(cost > 0)) return { shares: 0, fee: 0, cost: 0 };
@@ -354,6 +356,7 @@
   function buy(S, i, dollars) {
     const q = quoteBuy(S, i, dollars), y = S.h.y;
     if (S.phase !== 'month' || q.cost < 1) return null;
+    S.h.own = putIn(S); S.h.own[i] = (S.lots[i].length ? S.h.own[i] : 0) + q.cost;
     S.cash = Math.max(0, S.cash - q.cost); S.trades++;
     S.lots[i].push([q.shares, q.cost / q.shares, S.month]);
     y.put[i] += q.cost; y.trading += q.fee;
@@ -374,7 +377,7 @@
   }
   /** Oldest shares first. What a gain cannot use of old losses stays for later. */
   function take(S, i, part) {
-    const q = quoteSell(S, i, part), y = S.h.y, rest = [];
+    const q = quoteSell(S, i, part), y = S.h.y, rest = [], all = shares(S, i), own = putIn(S), out = own[i] * (all > 0 ? q.shares / all : 1); S.h.own = own; own[i] -= out;
     let left = part >= 1 ? Infinity : q.shares;
     for (const l of S.lots[i]) {
       const k = Math.min(left, l[0]); left -= k;
@@ -382,7 +385,7 @@
     }
     S.lots[i] = rest; S.h.loss = q.lossLeft; S.cash += q.get; S.trades++;
     y.got[i] += q.gross - q.fee; y.trading += q.fee; y.tax += q.tax;
-    return q;
+    return { ...q, made: q.get - out };
   }
   function sell(S, i, part) {
     if (S.phase !== 'month' || !S.lots[i].length || !(part > 0)) return null;
@@ -647,14 +650,14 @@
     return { ...info(S, i), p, month: S.prev[i] > 0 ? p / S.prev[i] - 1 : 0, year: H.length > 12 && H[H.length - 13] > 0 ? p / H[H.length - 13] - 1 : null, hist: H,
       bars: c ? c.bars.map(b => ({ year: b.year, eps: b.eps * c.k, corrected: b.corrected })) : [], owes: c && c.owed.length ? owesText(c.owed[0]) : null, deep: !!(c && c.owed.length && c.owed[0] > tune.deep_debt), profit: c && c.bars.length > 1 ? c.bars[c.bars.length - 1].eps / c.bars[c.bars.length - 2].eps - 1 : null,
       pays: p > 0 ? rough(paid * (i === BOND ? 12 : 4) / p) : 0, lastPaid: paid, story: c && c.story ? { ...c.story } : null, hunch: c ? h.hun[i] || null : null,
-      shares: n, value: n * p, cost, gain: n * p - cost, held: n ? S.month - S.lots[i][0][2] : 0 };
+      shares: n, value: n * p, cost, gain: n * p - cost, put: n ? putIn(S)[i] : 0, made: n ? n * p - putIn(S)[i] : 0, held: n ? S.month - S.lots[i][0][2] : 0 };
   }
 
   /** Figures worked out from what view() already shows. Reads only: no rule, no random roll. Debt keeps the coarse steps its own words have. */
   function facts(S, i) {
     const v = view(S, i), y = v.hist.slice(-13).filter(p => p > 0), e = v.bars[v.bars.length - 1], c = i < FUND && !S.co[i].gone ? S.h.cs[S.h.at[i]] : null, w = worth(S), mo = c && c.owed.length ? Math.round(c.owed[0] * 12) : null;
     return { high: y.length ? Math.max(...y) : 0, low: y.length ? Math.min(...y) : 0, whole: v.hist.length > 12, eps: e ? e.eps : null, years: e && e.eps > 0 && v.p > 0 ? v.p / e.eps : null,
-      owedMonths: mo === null ? null : mo < 18 ? mo : Math.round(c.owed[0] * 2) * 6, paid: v.shares ? v.cost / v.shares : null, part: w > 0 ? v.value / w : 0 };
+      owedMonths: mo === null ? null : mo < 18 ? mo : Math.round(c.owed[0] * 2) * 6, paid: v.shares ? v.put / v.shares : null, part: w > 0 ? v.value / w : 0 };
   }
 
   /** The last finished year, or the year so far when there is none or when the run just ended early. */

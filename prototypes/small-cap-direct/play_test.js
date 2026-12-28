@@ -3,7 +3,7 @@
 // Date: 2026-12-28
 // Plays the page by touch at four phone sizes, from the title to the ending, measures every screen it stops on, and checks the loop's own
 // promises: one or two taps a trade, one pop-up a month at most, four lines that add up, time that waits. Then sound, saving and big text.
-//   node play_test.js [size|rules|sound|large|side]     pictures go to $SHOTS
+//   node play_test.js [size|rules|sound|large|tiny|side]     pictures go to $SHOTS
 'use strict';
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const OUT = process.env.SHOTS || path.join(require('os').tmpdir(), 'small-cap-direct-shots'), HERE = 'file://' + path.join(__dirname, 'index.html');
@@ -69,7 +69,7 @@ async function figures(f) {
   const { get, ok, tap, step } = f; for (const i of await get('game.ui.order.filter(i => document.querySelector(`#page [data-id="info${i}"]`))')) { await tap('info' + i); await step(30); await f.look('open row ' + i); ok(await get('document.querySelectorAll(".trow.open").length === 1'), 'one row is open at a time'); if (i > 14) continue;
     ok(await p1(f, i), `the figures of row ${i} match the state`); } await tap('info' + await get('game.ui.open')); await step(30); ok(await get('game.ui.open === null'), 'a second tap closes a row');
 }
-const p1 = (f, i) => f.p.evaluate(i => { const S = game.state, q = Sim.facts(S, i), h = S.hist[i].slice(-13), n = S.lots[i].reduce((a, l) => a + l[0], 0), c = S.lots[i].reduce((a, l) => a + l[0] * l[1], 0); const s = JSON.stringify(S); Sim.facts(S, i); return s === JSON.stringify(S) && q.high === Math.max(...h) && q.low === Math.min(...h.filter(p => p > 0)) && (n ? Math.abs(q.paid - c / n) < 1e-9 && Math.abs(q.part - n * S.p[i] / Sim.worth(S)) < 1e-9 : q.paid === null && q.part === 0); }, i);
+const p1 = (f, i) => f.p.evaluate(i => { const S = game.state, q = Sim.facts(S, i), h = S.hist[i].slice(-13), n = S.lots[i].reduce((a, l) => a + l[0], 0), c = n ? S.h.own[i] : 0; const s = JSON.stringify(S); Sim.facts(S, i); return s === JSON.stringify(S) && q.high === Math.max(...h) && q.low === Math.min(...h.filter(p => p > 0)) && (n ? Math.abs(q.paid - c / n) < 1e-9 && Math.abs(q.part - n * S.p[i] / Sim.worth(S)) < 1e-9 : q.paid === null && q.part === 0); }, i);
 /** The whole game at one size. */
 async function run(browser, name) {
   const f = await phone(browser, name), { p, get, step, ok, ui, month, look, tap, at, shot } = f, seen = {}, count = { taps: 0, trades: 0, tradeTaps: 0, pops: 0, most: 0, waits: 0 }, hit = async id => { count.taps++; return tap(id); };
@@ -113,6 +113,7 @@ async function rules(browser) {
   await motion(browser, ok);
   const old = await browser.newPage(); await old.goto('file://' + path.join(__dirname, '../small-cap-3d/index.html') + '?manual=1'); ok(same === await old.evaluate(() => { const S = Sim.newRun(77); let t = ''; for (let i = 0; i < 24; i++) { Sim.nextMonth(S); t += S.p[0].toFixed(6); } return t; }), 'a seed is the same market as in Small Cap 3D'); await old.close();
   for (const save of ['{"S":{"v":2}}', 'broken', '{"S":{"v":3,"cash":1,"month":0,"co":[]}}']) { const g = await phone(browser, '390x844', HERE + '?manual=1&save=1', { before: s => localStorage.setItem('small-cap-direct-1', s), arg: save }); ok(await g.get('document.querySelector("[data-id=primary]").textContent === "Open your firm"') && !g.errors.length, 'a broken save gives a new firm'); await g.close(); }
+  const honest = await get(`(() => { let bad = ''; for (let s = 1; s < 5; s++) { const S = Sim.newRun(s), put = {}; for (const i of [0, 12, 13]) put[i] = Sim.buy(S, i, 1500).cost; for (let m = 0; m < 24; m++) { Sim.nextMonth(S); if (m === 9) { const r = Sim.sell(S, 0, 0.5); if (r && Math.abs(r.made - (r.get - put[0] / 2)) > 0.01) bad += ' sale'; put[0] /= 2; } } for (const i of [0, 12, 13]) { const v = Sim.view(S, i); if (v.shares && Math.abs(v.made - (v.value - put[i])) > 0.01) bad += ' ' + s + '/' + i; } } return bad; })()`); ok(!honest, 'profit or loss is worth less your own money, dividends or not:' + honest);
   { // the private cloud copy, against a stand-in: one phone writes, a second phone goes on
     const stub = json => { window.PUT = null; window.claude = { use: async n => n === 'user' ? { id: async () => 'me' } : { doc: p => ({ get: async () => ({ exists: !!json, data: () => ({ json }) }), set: async d => { window.PUT = { path: p, json: d.json }; } }) } }; };
     const a = await phone(browser, '390x844', HERE + '?manual=1&save=1&seed=9', { before: stub }); await a.step(5); await a.tap('primary'); await a.tap('buy12'); await a.tap('next'); await a.step(5); const put = await a.get('window.PUT'); ok(put && put.path === 'data/users/me/small-cap-direct', 'the cloud copy goes to its own place'); await a.close();
@@ -144,12 +145,12 @@ async function sound(browser) {
 }
 /** Text at twice the size, and the phone on its side: every kind of screen once. */
 async function shapes(browser, kind) {
-  const f = await phone(browser, kind === 'side' ? 'side' : '390x844', HERE + Q + SEED, kind === 'side' ? {} : { before: () => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }); } }), { p, get, step, ok, ui, look, tap } = f; await p.evaluate(() => dispatchEvent(new Event('resize')));
+  const f = await phone(browser, kind === 'side' ? 'side' : kind === 'tiny' ? '320x568' : '390x844', HERE + Q + SEED, kind === 'side' ? {} : { before: () => { document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '32px'; }); } }), { p, get, step, ok, ui, look, tap } = f; await p.evaluate(() => dispatchEvent(new Event('resize')));
   await look(kind + ' title', kind + '-title'); await tap('primary'); await look(kind + ' first', kind + '-first'); await tap('buy12'); await look(kind + ' bought'); await tap('trade'); await look(kind + ' list', kind + '-list'); await opened(f, 3, kind + ' '); await tap('full3'); await look(kind + ' details', kind + '-details'); await tap('back'); await tap('back'); await tap('grow'); await look(kind + ' grow', kind + '-grow'); await tap('primary'); await tap('next'); await tap('made'); await look(kind + ' month'); await tap('primary');
   for (let k = 0; k < 14 && await ui('sheet') !== 'year'; k++) { if (await ui('sheet')) await tap('primary'); else await tap('next'); } await look(kind + ' year', kind + '-year'); await tap('primary'); await look(kind + ' office', kind + '-office'); ok(!f.errors.length, 'no errors: ' + f.errors.join('; ')); await f.close();
 }
 (async () => {
-  fs.mkdirSync(OUT, { recursive: true }); const t0 = Date.now(), what = process.argv[2], browser = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] }), jobs = { rules: () => rules(browser), sound: () => sound(browser), large: () => shapes(browser, 'large'), side: () => shapes(browser, 'side') };
+  fs.mkdirSync(OUT, { recursive: true }); const t0 = Date.now(), what = process.argv[2], browser = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] }), jobs = { rules: () => rules(browser), sound: () => sound(browser), large: () => shapes(browser, 'large'), tiny: () => shapes(browser, 'tiny'), side: () => shapes(browser, 'side') };
   for (const n of ['320x568', '390x844', '393x852', '440x956']) jobs[n] = () => run(browser, n); const list = what ? [what] : Object.keys(jobs); await Promise.all(list.map(async n => { try { await jobs[n](); } catch (e) { need(false, `${n} stopped: ${e.message.split('\n')[0]}`); } }));
   await browser.close(); console.log(`${bad ? bad + ' problems' : 'No problems'} in ${list.join(', ')}, ${((Date.now() - t0) / 1e3).toFixed(0)} s`); process.exit(bad ? 1 : 0);
 })();

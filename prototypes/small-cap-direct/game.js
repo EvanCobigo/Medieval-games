@@ -106,7 +106,7 @@ const goOn = () => { A.hold = false; A.paused = false; dirty = true; };
 let answers = 0; // counts trades, so the row and the cash answer each one afresh
 function trade(i, sell) {
   if (A.t < (A.rowGuard[i] || 0)) return; const was = copy(S), name = nameOf(i); let r, text;
-  if (sell) { const q = Sim.sellPart(S, i, A.size); r = q && Sim.sell(S, i, q); if (!r) return sfx('no'); const up = r.gain >= 0; sfx(up ? 'gain' : 'loss'); text = `Sold ${name}. You got ${usd(r.get)}${i === BOND ? '' : `, ${up ? 'a gain' : 'a loss'} of ${usd(Math.abs(up ? r.gain - r.tax : r.gain))}${up && r.tax >= 1 ? ' after tax' : ''}`}.`; World.react(up ? 'gain' : 'loss', `Sold ${name} at a ${up ? 'gain' : 'loss'}.`); }
+  if (sell) { const q = Sim.sellPart(S, i, A.size); r = q && Sim.sell(S, i, q); if (!r) return sfx('no'); const up = r.made >= 0; sfx(up ? 'gain' : 'loss'); text = `Sold ${name}. You got ${usd(r.get)}${Math.abs(r.made) < 1 ? '' : `, ${up ? 'a gain' : 'a loss'} of ${usd(Math.abs(r.made))}${r.tax >= 1 ? ' after tax' : ''}`}.`; World.react(up ? 'gain' : 'loss', `Sold ${name} at a ${up ? 'gain' : 'loss'}.`); }
   else { const d = Sim.buyAmount(S, i, A.size); r = d >= 1 && (i >= SHOT ? Sim.venture(S, i - SHOT, d) : Sim.buy(S, i, d)); if (!r) return sfx('no'); sfx('buy'); text = `Bought ${name} for ${usd(i >= SHOT ? d : r.cost)}.`; World.react('buy', text); }
   A.hit = { i, by: S.cash - was.cash, k: ++answers }; events.push(sell ? 'sell' : i >= SHOT ? 'venture' : 'buy'); A.rowGuard[i] = A.t + tune.tap_guard; A.undo = { S: was, text, hold: A.hold, order: A.order.slice() }; A.note = null; $('say').textContent = text;
   if (i >= SHOT && A.order.length) { const k = A.order.indexOf(i); A.order.splice(k + 1, 0, LOCKED + S.ventures.length - 1); } goOn(); save(true);
@@ -165,8 +165,12 @@ let sliding = [];
 /** change() opens or closes something. The thing with this data-key keeps its place, and is scrolled up only as far as it needs to be seen whole. */
 function fold(change, key) {
   const all = () => [...$('page').querySelectorAll('.sect,.trow,.tile,.fold > .btn,.now,.paper,[data-key=chart]')], own = () => $('page').querySelector(`[data-key="${key}"]`), was = new Map(all().map(e => [e, e.getBoundingClientRect().top])), o = own(), top = o && o.getBoundingClientRect().top;
-  change(); paint(); guard(tune.fold_guard); const l = scroller(), now = own(); if (!l) return; for (const a of sliding) a.cancel(); sliding = [];
+  const shut = o && !restful() && o.querySelector(':scope > .fold'), ghost = shut && shut.cloneNode(true); change(); paint(); guard(tune.fold_guard); const l = scroller(), now = own(); if (!l) return; for (const a of sliding) a.cancel(); sliding = [];
   if (o && now && l.contains(now)) { l.scrollTop += now.getBoundingClientRect().top - top; const last = key.startsWith('t-') ? now.parentElement.querySelector('.explain') || now : now, a = l.getBoundingClientRect(), more = last.getBoundingClientRect().bottom + 8 - a.bottom, room = now.getBoundingClientRect().top - a.top - 8; if (more > 0 && room > 0) l.scrollTop += Math.min(more, room); }
+  if (ghost && now && !now.querySelector(':scope > .fold')) { // what closes fades where it stood; it is only a picture, so no tap can reach it
+    for (const e of [ghost, ...ghost.querySelectorAll('*')]) for (const a of ['id', 'data-id', 'data-key']) e.removeAttribute(a); ghost.inert = true; ghost.setAttribute('aria-hidden', 'true'); ghost.className = 'fold ghost'; ghost.style.cssText = `top:${now.offsetTop + now.offsetHeight}px;left:${now.offsetLeft}px;width:${now.offsetWidth}px`; now.parentElement.append(ghost);
+    const gone = () => ghost.remove(); ghost.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-10px)' }], { duration: look.fold_time * 600, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' }).finished.then(gone, gone);
+  }
   if (restful()) return; const went = new Map(), H = innerHeight;
   for (const e of all()) {
     if (!was.has(e)) continue; const t = e.getBoundingClientRect().top, d = was.get(e) - t; went.set(e, d); let p = e.parentElement; while (p && !went.has(p)) p = p.parentElement; const by = d - (p ? went.get(p) : 0);

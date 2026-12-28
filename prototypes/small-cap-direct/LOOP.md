@@ -31,7 +31,7 @@ The card: logo, headline in plain news words, this month's price move, and one f
 - The list order is fixed while the list is open, so no button moves under your thumb: what you own first by value, then fund, bonds, gold, companies, long shots. A 0.45 s guard on each row after a trade stops double taps.
 - Undo: a copy of the state from before the last trade, kept until the next trade or month. Prices do not move inside a month, so it gives nothing away.
 - Long shots are two rows in the same list: 3 to 7 years locked, most lose everything. At most 10% of net worth in one and 30% in all, as now. Once bought they show "Locked", with no Sell.
-- A tap on the name opens the details: chart, profit by year, debt, dividend, what it does, and the same buttons.
+- A tap on the row opens it in place: chart, figures, and a plain explanation of any term you tap. "All about" leads to the full page.
 - At 320 points wide: logo 32, text 124, two buttons 58 by 48, rows at least 64 high.
 
 ## This month

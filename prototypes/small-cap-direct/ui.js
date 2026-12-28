@@ -23,7 +23,7 @@ const rate = v => String(+(v * 100).toFixed(1)) + '%';
 const paysText = v => v.pays >= 0.005 ? `Pays about ${rate(v.pays)} a year` : v.lastPaid > 0 ? 'Pays very little' : 'Pays nothing';
 const pct = v => (v < 0 ? '-' : '+') + size(v);
 const pieces = n => n >= 1e5 ? usd(n).slice(1) : n >= 100 ? count(n) : n < 0.1 ? 'less than 0.1' : cut(n, 1).replace('.0', '');
-const part = n => n < 0.1 ? 'a sliver' : pieces(n) + (pieces(n) === '1' ? ' share' : ' shares');
+const part = (n, i) => n < 0.1 ? 'a sliver' : pieces(n) + (i === BOND ? ' bond' : ' share') + (pieces(n) === '1' ? '' : 's');
 const months = n => n + (n === 1 ? ' month' : ' months');
 const short = (S, i) => i < FUND ? Sim.COMPANIES[S.co[i].key].short : { [FUND]: 'Index Fund', [GOLD]: 'Gold', [BOND]: 'City Bonds' }[i];
 const shut = i => i < FUND && S.co[i].gone !== false;
@@ -77,7 +77,7 @@ const RANGES = [['1 year', 12], ['5 years', 60], ['All', 1e4]];
 /** One price over time: the line, its high and low, what you paid, and where you came in. */
 function priceChart(w, h, i, v, range = A.range) {
   const [name, n] = RANGES[range]; let d = v.hist; if (shut(i)) d = d.slice(0, d.length - Math.max(0, d.length - d.findIndex(p => !(p > 0)) - 1)); d = d.slice(-n - 1); if (d.length < 2) d = [d[0] || 0, d[0] || 0];
-  let lo = Math.min(...d), hi = Math.max(...d); const avg = v.shares ? v.cost / v.shares : 0, span = Math.max(hi - lo, hi * 0.02), near = avg && i !== BOND && avg > lo - span * 0.6 && avg < hi + span * 0.6, top = hi, low = lo; if (near) { lo = Math.min(lo, avg); hi = Math.max(hi, avg); }
+  let lo = Math.min(...d), hi = Math.max(...d); const avg = v.shares ? v.put / v.shares : 0, span = Math.max(hi - lo, hi * 0.02), near = avg && i !== BOND && avg > lo - span * 0.6 && avg < hi + span * 0.6, top = hi, low = lo; if (near) { lo = Math.min(lo, avg); hi = Math.max(hi, avg); }
   const pad = Math.max((hi - lo) * 0.06, hi * 0.01, 1e-6); lo -= pad; hi += pad; const X = k => 12 + k / (d.length - 1) * (w - 26), Y = p => h - 26 - (p - lo) / (hi - lo) * (h - 54), up = d[d.length - 1] >= d[0], c = up ? 'mint' : 'coral'; let s = '';
   s += line(d, X, Y, c, h - 8); const s0 = d.length - 1 - S.month; if (s0 > 2 && s0 < d.length - 1 && !shut(i)) { const x = X(s0).toFixed(1); s += `<path d="M${x} 26V${h - 24}" stroke="${LOOK.C.mist}" stroke-width="1.5" stroke-dasharray="1 5" stroke-linecap="round"/>` + T('You came in', Math.max(i === BOND ? 46 : UI.wide('Low ' + price(low), 13) + 64, Math.min(w - 46, x)), h - 8, 'mist', 'middle'); }
   if (near) { const y = Y(avg); s += `<path d="M12 ${y.toFixed(1)}H${w - 14}" stroke="${LOOK.C.gold}" stroke-width="2" stroke-dasharray="0.1 6" stroke-linecap="round"/>` + T('Paid', w - 12, y > 48 ? y - 7 : y + 17, 'gold', 'end', 600); }
@@ -152,7 +152,7 @@ function headHTML() {
   const h = S.head, i = headRow(); if (!h || S.phase !== 'month') return ''; const v = i !== null && i < SHOT ? Sim.view(S, i) : null, key = h.type === 'offer' || h.type === 'venture' ? 'SHOT' : h.key || (v ? v.key : 'FUND');
   const line = h.type === 'venture' ? `You put in ${usd(h.put)}. ${gain(h.amount - h.put)}` : h.type === 'bust' ? (h.amount ? `You lost ${usd(-h.amount)}` : 'You owned none') : h.type === 'offer' ? 'Locked 3 to 7 years. Most fail' : h.type === 'forced' ? 'Keep a little cash for the rent' : h.type === 'list' ? 'New on the market'
     : h.move === null ? '' : `${h.i === FUND ? 'Index fund' : 'Price'} ${move(h.move, ' this month')}`, more = h.type === 'offer' || !v || h.type === 'forced' || h.type === 'crash' ? '' : i === FUND ? 'The index fund is a small slice of 500 companies' : fact(i), tip = v ? hunch(v) : '';
-  const small = v && v.shares ? `You own ${usd(v.value)} ${Math.round(v.gain) && i !== BOND ? gain(v.gain) : ''}` : '';
+  const small = v && v.shares ? `You own ${usd(v.value)} ${Math.round(v.made) ? gain(v.made) : ''}` : '';
   return `<section class="head1 ${A.hold ? 'hold' : ''} ${i === null ? '' : hit(i)}" data-key="head" aria-label="This month's headline"><button type="button" class="story" data-id="story">${logo(key, 44)}<span class="says says${S.month % 2}"><b>${h.type === 'news' ? 'Rumor: ' : ''}${esc(h.text)}</b>${line ? `<i>${line}</i>` : ''}${more ? `<i>${more}</i>` : ''}${tip ? `<i>${tip}</i>` : ''}${small ? `<i>${small}</i>` : ''}</span>${i !== null && i < SHOT ? `<span class="more">${sign('right', 18)}</span>` : ''}</button>${i !== null ? `<div class="btns wake${S.month % 2}" style="animation-duration:${tune.tap_guard}s">${orderKeys(i, true)}</div>` : ''}</section>`;
 }
 /** One line above the headline: what you just did, or who has just arrived. */
@@ -193,15 +193,15 @@ const TERMS = {
   worth: () => ['Everything the firm owns: its cash and what its investments are worth now.', `${usd(S.cash)} in cash and ${usd(Sim.invested(S))} invested.`],
   invested: () => ['The part of the firm that is in shares, funds, bonds, gold and startups instead of cash.', [...mix().filter(q => q.f > 0), { n: 'Cash', f: S.cash / Math.max(1, Sim.worth(S)), c: 'off' }].map(q => `<span class="key ${q.c}">${q.n} ${partText(q.f)}</span>`).join(' ')],
   range: (i, v, f) => [`The highest and lowest price ${f.whole ? 'of the last twelve months' : 'since it came to the market'}.`, f.high > f.low ? `At ${share$(v.p)} it is ${size(1 - v.p / f.high)} under its high and ${size(v.p / f.low - 1)} over its low.` : 'There is only one price so far.'],
-  pe: (i, v, f) => ["How many years of today's profit you pay for.", f.years === null ? 'It has not reported a full year yet.' : `${share$(v.p)} a share, against ${share$(f.eps)} of profit a share in its last yearly report.`],
+  pe: (i, v, f) => ['How many years of its last reported profit you pay for. Investors call this P/E.', f.years === null ? 'It has not reported a full year yet.' : `${share$(v.p)} a share, against ${share$(f.eps)} of profit a share in its last yearly report.`],
   profit: () => ['How much more or less it earned in its last reported year than in the year before.', `Reports come out ${months(tune.report_late)} late, and some are corrected a year on.`],
   dividend: (i, v) => [i === FUND ? 'Cash the companies in the fund pay their owners every three months.' : 'Cash a company pays its owners every three months.', v.lastPaid > 0 ? `After ${pct0(tune.tax_dividend)} tax, yours buys more of the same by itself.` : i === GOLD ? 'Gold is a metal, so it has no profit to share.' : 'It paid nothing the last time.'],
-  interest: () => ['What a borrower pays you for lending it money.', `The city pays every month. After ${pct0(tune.tax_dividend)} tax, it buys you more bonds.`],
+  interest: () => ['What a borrower pays you for lending it money.', `Real bond prices move a little. Here they stay put. The city pays every month. After ${pct0(tune.tax_dividend)} tax, it buys you more bonds.`],
   debt: () => ['What the company has borrowed, counted in its own profit.', 'This figure is half a year old.'],
-  avg: (i, v) => ['What one share cost you on average, with fees and reinvested dividends counted.', `You hold ${part(v.shares)}. One costs ${share$(v.p)} now.`],
-  gain: (i, v) => ['What it is worth now, less what you paid for it.', `Selling all of it now would bring you ${usd(Sim.quoteSell(S, i, 1).get)}${i === BOND ? '' : ', after the fee and tax'}.`],
+  avg: (i, v) => ['Your own money in it, with fees, divided by how many you hold. Dividends that bought you more bring it down.', `You hold ${part(v.shares, i)}. One costs ${share$(v.p)} now.`],
+  gain: (i, v) => ['What it is worth now, less your own money in it. Dividends that bought you more count as profit.', `Selling all of it now would bring you ${usd(Sim.quoteSell(S, i, 1).get)}${i === BOND ? '' : ', after the fee and tax'}.`],
   part: (i, v) => ['How much of the whole firm is in this one thing.', `${usd(v ? v.value : S.ventures[i - LOCKED].put)} of ${usd(Sim.worth(S))}.`],
-  next: i => { const q = nextBuy(i); return ['What leaves your cash when you tap Buy, with the trading fee in it.', q ? `${usd(q.cost - q.fee)} buys ${part(q.shares)}. ${q.fee ? `The fee is ${fee(q.fee)}, ${rate(tune.trade_fee)} of the order.` : 'Bonds have no fee.'}` : 'There is no cash to buy with.']; },
+  next: i => { const q = nextBuy(i); return ['What leaves your cash when you tap Buy, with the trading fee in it.', q ? `${usd(q.cost - q.fee)} buys ${part(q.shares, i)}. ${q.fee ? `The fee is ${fee(q.fee)}, ${rate(tune.trade_fee)} of the order.` : 'Bonds have no fee.'}` : 'There is no cash to buy with.']; },
   locked: () => ['Money you cannot take back until the startup succeeds or fails.', 'It takes 3 to 7 years. Most fail and pay nothing.'],
   most: () => ['The most the firm may put into one startup.', `${pct0(tune.shot_cap)} of the firm in one, and ${pct0(tune.shot_all)} in all of them.`],
 };
@@ -223,7 +223,7 @@ function figures(i, v) {
   if (firm) L.push(['pe', 'Price against profit', b(f.years === null ? 'No report yet' : yearsText(f.years))], ['profit', 'Yearly profit', b(v.profit === null ? 'Too new to compare' : move(v.profit))]);
   L.push(i === BOND ? ['interest', 'Interest', b(`${rate(v.pays)} a year`)] : ['dividend', 'Dividend', b(v.pays >= 0.005 ? `${rate(v.pays)} a year` : v.lastPaid > 0 ? 'Very little' : 'Pays nothing')]);
   if (firm) L.push(['debt', 'Debt', b(v.deep ? `<span class="dn">Deep in debt</span>` : f.owedMonths === null ? 'Not reported yet' : owedText(f.owedMonths), v.deep ? owedText(f.owedMonths) : '')]);
-  if (v.shares) L.push(['avg', 'You paid on average', b(share$(f.paid) + ' a share')], ['gain', 'Your profit or loss', b(gain(v.gain), i === BOND || !Math.round(v.gain) ? '' : move(v.gain / v.cost))], ['part', 'Part of your firm', b(partText(f.part))]);
+  if (v.shares) L.push(['avg', 'You paid on average', b(share$(f.paid) + (i === BOND ? ' a bond' : ' a share'))], ['gain', 'Your profit or loss', b(gain(v.made), !Math.round(v.made) || !(v.put > 0) ? '' : move(v.made / v.put))], ['part', 'Part of your firm', b(partText(f.part))]);
   L.push(['next', 'Your next Buy', b(q ? usd(q.cost) : 'No cash', q ? q.fee ? `with ${fee(q.fee)} fee` : 'no fee' : ''), true]); return L;
 }
 
@@ -241,7 +241,7 @@ const after = () => `<div class="btns">${btn('back', 'Back')}${S.phase === 'mont
 function foldHTML(i) {
   const kind = row_(i), w = pageW() - 16, s = kind === 'locked' && S.ventures[i - LOCKED], o = kind === 'shot' && S.offers[i - SHOT], b = t => `<b class="n">${t}</b>`;
   if (kind !== 'open') return `<div class="fold" data-key="f${i}">${tiles(s ? [['locked', 'Locked', b(S.month - s.month < 1 ? 'Since this month' : `For ${months(S.month - s.month)} so far`)], ['part', 'Part of your firm', b(partText(s.put / Math.max(1, Sim.worth(S))))]] : [['locked', 'Locked', b('3 to 7 years')], ['most', 'Most you can put in', b(usd(Sim.maxVenture(S)))]], i, w)}</div>`;
-  const v = Sim.view(S, i); return `<div class="fold" data-key="f${i}"><p>${esc(v.about)}</p>${i === BOND ? '' : priceChart(w, 124, i, v, 0)}${tiles(figures(i, v), i, w)}${btn('full' + i, `All about ${esc(short(S, i))}${sign('right', 18)}`, 'sand')}</div>`;
+  const v = Sim.view(S, i); return `<div class="fold" data-key="f${i}"><p><b class="n each">${share$(v.p)}</b> a ${i === BOND ? 'bond' : 'share'}${i === BOND ? '' : `, ${move(v.month, ' this month')}`}</p><p>${esc(v.about)}</p>${i === BOND ? '' : priceChart(w, 124, i, v, 0)}${tiles(figures(i, v), i, w)}${btn('full' + i, `All about ${esc(short(S, i))}${sign('right', 18)}`, 'sand')}</div>`;
 }
 function rowHTML(i, k) {
   const kind = row_(i), open = A.open === i && kind !== 'closed', v = kind === 'open' || kind === 'closed' ? Sim.view(S, i) : null, own = !!(v && v.shares) || kind === 'locked';
@@ -250,7 +250,7 @@ function rowHTML(i, k) {
   if (kind === 'locked') { const s = S.ventures[i - LOCKED]; return s ? show('SHOT', s.name, [`${usd(s.put)} put in`, when(s.month)], '<span class="order none">Locked</span>') : ''; }
   if (kind === 'shot') { const o = S.offers[i - SHOT]; if (!o && S.ventures.length) return ''; return show('SHOT', o ? o.name : 'Startup', o ? [esc(o.text), 'Most fail'] : ['Someone else will ask later'], orderKeys(i)); }
   if (kind === 'closed') return show('', v.name, [esc(v.industry)], '<span class="order none">Closed</span>');
-  return show(v.key, v.name, [`${spark(v)}${i === BOND ? `Pays ${rate(v.pays)}` : v.year === null ? 'New' : move(v.year)}`, v.shares ? `<strong class="n">${usd(v.value)}</strong>${i !== BOND && Math.round(v.gain) ? ' ' + gain(v.gain) : ''}` : i >= FUND ? { [FUND]: '500 companies', [GOLD]: 'Pays nothing', [BOND]: 'Price stays put' }[i] : v.deep ? '<span class="dn">Deep in debt</span>' : v.profit === null ? 'No profit to compare' : `Profit ${move(v.profit)}`, v.hunch ? `Odette: looks ${v.hunch === 'up' ? 'stronger' : 'weaker'}` : ''], orderKeys(i));
+  return show(v.key, v.name, [`${spark(v)}${i === BOND ? `Pays ${rate(v.pays)}` : v.year === null ? 'New' : move(v.year)}`, v.shares ? `<strong class="n">${usd(v.value)}</strong>${Math.round(v.made) ? ' ' + gain(v.made) : ''}` : i >= FUND ? { [FUND]: '500 companies', [GOLD]: 'Pays nothing', [BOND]: 'Price stays put' }[i] : v.deep ? '<span class="dn">Deep in debt</span>' : v.profit === null ? 'No profit to compare' : `Profit ${move(v.profit)}`, v.hunch ? `Odette: looks ${v.hunch === 'up' ? 'stronger' : 'weaker'}` : ''], orderKeys(i));
 }
 function tradeHTML() {
   let first = true; return page('trade', sizeRow(), `<div class="rows1">${A.order.map((i, k) => { const t = A.heads[i], side = t === 'Startups' || t === 'Closed' ? '' : first ? 'Price over a year' : ''; if (t) first = false; return (t ? `<div class="sect" data-key="h${i}" style="--k:${Math.min(k, look.row_most)}"><h2>${t}</h2><span>${side}</span></div>` : '') + rowHTML(i, k); }).join('')}</div>`, undoHTML() + after());
