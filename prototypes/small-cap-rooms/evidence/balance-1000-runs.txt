@@ -1,0 +1,170 @@
+
+Investing only, 1000 runs per habit
+                                    research wins   bad / middle / good run          a year   lasts   $25k   $100k   beats fund (tricks: an eighth of the seeds)
+researched spread                   -               $33.8k / $61.6k / $113.6k          9.5%   100%    99%    20%   71%
+one random stock                    75%             $0.0k / $20.5k / $175.0k           3.7%   100%    74%    31%   34%
+constant trading                    99%             $0.0k / $0.9k / $14.3k           -11.4%   100%    30%     3%   3%
+constant, spread                    100%            $2.0k / $5.8k / $14.6k            -2.7%   100%     9%     0%   1%
+cash only                           100%            $14.9k / $14.9k / $14.9k           2.0%   100%     0%     0%   4%
+fund only                           71%             $19.7k / $45.5k / $104.4k          7.9%   100%    90%    15%   0%
+spread, no research                 58%             $23.5k / $60.0k / $153.8k          9.4%   100%    96%    36%   62%
+same mix, no research               67%             $27.4k / $55.7k / $115.5k          9.0%   100%    97%    24%   60%
+long shots only                     95%             $7.1k / $15.2k / $38.3k            2.1%   100%    28%     1%   13%
+last year's winners                 76%             $7.7k / $33.6k / $128.8k           6.2%   100%    80%    25%   38%
+last year's losers                  73%             $4.7k / $28.7k / $143.9k           5.4%   100%    77%    24%   37%
+trick: buy the crash                87%             $20.9k / $34.9k / $59.8k           6.4%   100%    86%     3%   33%
+trick: fund by payout               76%             $23.5k / $41.3k / $78.0k           7.3%   100%    91%     6%   37%
+trick: top payout                   48%             $30.1k / $60.2k / $184.0k          9.4%   100%    94%    38%   62%
+trick: rich payout                  53%             $21.9k / $58.9k / $203.9k          9.3%   100%    94%    38%   63%
+patient headlines, 5%               68%             $22.2k / $51.3k / $123.1k          8.5%   100%    95%    27%   57%
+patient headlines, 10%              65%             $17.3k / $48.6k / $137.0k          8.2%   100%    91%    31%   50%
+obey the headline                   84%             $12.0k / $32.9k / $91.2k           6.1%   100%    83%    13%   32%
+do the opposite                     76%             $16.5k / $41.5k / $93.6k           7.4%   100%    89%    12%   43%
+every rumor                         64%             $17.3k / $49.5k / $139.4k          8.3%   100%    90%    26%   53%
+ok    Investing only: one random stock usually loses to research (75%)
+ok    Investing only: constant trading usually loses to research (99%)
+ok    Investing only: constant, spread usually loses to research (100%)
+ok    Investing only: cash only usually loses to research (100%)
+ok    Investing only: one random stock does not beat research (research wins 75%)
+ok    Investing only: constant trading does not beat research (research wins 99%)
+ok    Investing only: constant, spread does not beat research (research wins 100%)
+ok    Investing only: cash only does not beat research (research wins 100%)
+ok    Investing only: fund only does not beat research (research wins 71%)
+ok    Investing only: long shots only does not beat research (research wins 95%)
+ok    Investing only: last year's winners does not beat research (research wins 76%)
+ok    Investing only: last year's losers does not beat research (research wins 73%)
+ok    Investing only: trick: buy the crash does not beat research (research wins 87%)
+ok    Investing only: trick: fund by payout does not beat research (research wins 76%)
+ok    Investing only: trick: top payout does not beat research (research wins 48%)
+ok    Investing only: trick: rich payout does not beat research (research wins 53%)
+ok    Investing only: patient headlines, 5% does not beat research (research wins 68%)
+ok    Investing only: patient headlines, 10% does not beat research (research wins 65%)
+ok    Investing only: obey the headline does not beat research (research wins 84%)
+ok    Investing only: do the opposite does not beat research (research wins 76%)
+ok    Investing only: every rumor does not beat research (research wins 64%)
+ok    Investing only: researched spread usually beats the fund (71%)
+ok    Investing only: spread, no research usually beats the fund (62%)
+ok    Investing only: same mix, no research usually beats the fund (60%)
+note  Investing only: reading beats not reading at the same mix on 67% of seeds, and owning all twelve evenly on 58%
+ok    Investing only: obey the headline usually loses to research (84%)
+ok    Investing only: do the opposite usually loses to research (76%)
+ok    Investing only: every rumor usually loses to research (64%)
+ok    Investing only: one headline a month, patiently and in small slices, usually beats the fund (57%)
+ok    Investing only: researched spread ends near today's game (middle $61.6k, today $64.9k, -5.1%)
+ok    Investing only: spread, no research ends near today's game (middle $60.0k, today $63.4k, -5.4%)
+ok    Investing only: same mix, no research ends near today's game (middle $55.7k, today $58.2k, -4.4%)
+
+Whole firm, 1000 runs per habit
+                                    research wins   bad / middle / good run          a year   lasts   $25k   $100k   beats fund (tricks: an eighth of the seeds)
+researched spread                   -               $123.9k / $325.4k / $633.4k        9.7%   100%   100%    95%   67%
+one random stock                    82%             $-0.1k / $13.5k / $654.3k         -0.5%    53%    66%    47%   27%
+constant trading                    99%             $-0.1k / $1.8k / $11.3k           -4.7%    12%    29%     8%   3%
+constant, spread                    99%             $1.2k / $2.5k / $19.2k            -2.3%    20%    22%     3%   0%
+cash only                           100%            $3.1k / $3.1k / $3.1k              1.0%     0%     0%     0%   0%
+fund only                           67%             $82.0k / $205.5k / $461.0k         7.7%   100%   100%    88%   0%
+spread, no research                 36%             $95.1k / $404.6k / $924.4k        10.9%    99%    98%    90%   72%
+same mix, no research               48%             $112.5k / $341.6k / $668.5k        9.8%   100%   100%    95%   69%
+long shots only                     100%            $3.0k / $15.1k / $47.6k            2.3%    76%    35%     1%   1%
+last year's winners                 77%             $1.9k / $118.9k / $662.1k          6.0%    77%    79%    59%   36%
+last year's losers                  80%             $1.1k / $66.9k / $643.5k           4.0%    64%    72%    51%   31%
+trick: buy the crash                77%             $30.3k / $117.7k / $337.4k         6.4%    97%    93%    58%   30%
+trick: fund by payout               79%             $51.1k / $125.6k / $309.9k         7.3%   100%    98%    71%   27%
+trick: top payout                   55%             $70.9k / $263.4k / $834.4k         9.4%    96%    95%    89%   54%
+trick: rich payout                  58%             $3.3k / $280.9k / $991.0k          9.1%    87%    90%    77%   58%
+patient headlines, 5%               67%             $74.0k / $239.1k / $595.6k         8.8%   100%    99%    86%   57%
+patient headlines, 10%              67%             $37.1k / $230.6k / $689.3k         8.8%    96%    95%    81%   53%
+obey the headline                   88%             $2.8k / $87.9k / $369.6k           6.2%    86%    85%    53%   26%
+do the opposite                     78%             $24.4k / $150.5k / $446.8k         7.3%    94%    93%    68%   39%
+every rumor                         66%             $15.8k / $214.4k / $691.3k         8.4%    92%    92%    76%   50%
+researched spread, inviting         6%              $139.1k / $358.2k / $676.7k        9.7%   100%   100%    96%   68%
+spread, no research, inviting       29%             $114.4k / $440.3k / $977.3k       10.9%    99%    99%    93%   73%
+same mix, no research, inviting     40%             $135.2k / $379.4k / $701.4k        9.8%   100%   100%    96%   70%
+fund only, inviting                 63%             $91.1k / $229.6k / $510.0k         7.7%   100%   100%    91%   0%
+researched spread, inviting big     16%             $124.6k / $359.1k / $689.5k        9.7%    99%    99%    94%   67%
+researched spread, trading only     94%             $86.8k / $155.8k / $257.9k         9.7%   100%   100%    89%   33%
+spread, no research, trading only   89%             $64.2k / $161.7k / $345.3k        10.2%   100%   100%    85%   39%
+same mix, no research, trading only 91%             $79.9k / $146.5k / $269.1k         9.5%   100%   100%    88%   31%
+ok    Whole firm: one random stock usually loses to research (82%)
+ok    Whole firm: constant trading usually loses to research (99%)
+ok    Whole firm: constant, spread usually loses to research (99%)
+ok    Whole firm: cash only usually loses to research (100%)
+ok    Whole firm: one random stock does not beat research (research wins 82%)
+ok    Whole firm: constant trading does not beat research (research wins 99%)
+ok    Whole firm: constant, spread does not beat research (research wins 99%)
+ok    Whole firm: cash only does not beat research (research wins 100%)
+ok    Whole firm: fund only does not beat research (research wins 67%)
+ok    Whole firm: long shots only does not beat research (research wins 100%)
+ok    Whole firm: last year's winners does not beat research (research wins 77%)
+ok    Whole firm: last year's losers does not beat research (research wins 80%)
+ok    Whole firm: trick: buy the crash does not beat research (research wins 77%)
+ok    Whole firm: trick: fund by payout does not beat research (research wins 79%)
+ok    Whole firm: trick: top payout does not beat research (research wins 55%)
+ok    Whole firm: trick: rich payout does not beat research (research wins 58%)
+ok    Whole firm: patient headlines, 5% does not beat research (research wins 67%)
+ok    Whole firm: patient headlines, 10% does not beat research (research wins 67%)
+ok    Whole firm: obey the headline does not beat research (research wins 88%)
+ok    Whole firm: do the opposite does not beat research (research wins 78%)
+ok    Whole firm: every rumor does not beat research (research wins 66%)
+ok    Whole firm: researched spread usually beats the fund (67%)
+ok    Whole firm: spread, no research usually beats the fund (72%)
+ok    Whole firm: same mix, no research usually beats the fund (69%)
+ok    Whole firm: researched spread, inviting usually beats the fund (68%)
+ok    Whole firm: spread, no research, inviting usually beats the fund (73%)
+ok    Whole firm: same mix, no research, inviting usually beats the fund (70%)
+note  Whole firm: reading beats not reading at the same mix on 48% of seeds, and owning all twelve evenly on 36%
+ok    Whole firm: obey the headline usually loses to research (88%)
+ok    Whole firm: do the opposite usually loses to research (78%)
+ok    Whole firm: every rumor usually loses to research (66%)
+ok    Whole firm: one headline a month, patiently and in small slices, usually beats the fund (57%)
+ok    Whole firm: researched spread ends near today's game (middle $325.4k, today $368.3k, -11.6%)
+ok    Whole firm: researched spread, inviting ends near today's game (middle $358.2k, today $368.3k, -2.7%)
+ok    Whole firm: spread, no research ends near today's game (middle $404.6k, today $436.5k, -7.3%)
+ok    Whole firm: spread, no research, inviting ends near today's game (middle $440.3k, today $436.5k, 0.9%)
+ok    Whole firm: same mix, no research ends near today's game (middle $341.6k, today $377.6k, -9.5%)
+ok    Whole firm: same mix, no research, inviting ends near today's game (middle $379.4k, today $377.6k, 0.5%)
+ok    researched spread: inviting every quarter ends 0% to 15% ahead of never (10.1%, ahead on 94% of seeds)
+ok    spread, no research: inviting every quarter ends 0% to 15% ahead of never (8.8%, ahead on 91% of seeds)
+ok    same mix, no research: inviting every quarter ends 0% to 15% ahead of never (11.1%, ahead on 97% of seeds)
+note  asking demanding people first: 10.3% against never
+ok    researched spread: trading alone lasts 20 years (100%, middle $155.8k)
+ok    spread, no research: trading alone lasts 20 years (100%, middle $161.7k)
+ok    same mix, no research: trading alone lasts 20 years (100%, middle $146.5k)
+
+A year of play
+  office: bills 12.00, div 4.00, year 1.00, fall 0.17, goal 0.10, done 0.05, forced 0.04, warn 0.00, over 0.00
+  stories 29.55, pauses for a fall 0.17, pop-ups 1.09, invited 0.50, invited clients lost 0.26
+ok    the clock stops about 1.26 times a year by itself, 5 at most
+
+Clues against a company's next month (correlation): checked, true -0.006, fresh talk 0.003, jump -0.007, wave 0.000, crash 0.011, month change -0.001, year change -0.007, payout 0.015, payout vs its usual 0.018, price to earnings -0.018, last bar 0.001, corrected bar -0.003, debt -0.014, fund payout 0.034, checked, nothing 0.001
+ok    all clues together explain 0.1% of a company's next month
+ok    all clues together call the better half right 51% of the time, next month
+ok    rumors checked, true say nothing about the next month (-0.006)
+ok    rumors checked, nothing say nothing about the next month (0.001)
+Clues against the fund's next month: payout 0.086, year change -0.057
+ok    all clues together explain 0.9% of the fund's next month
+ok    all clues together call the fund's better half right 52% of the time, next month
+
+Clues against a company's next year (correlation): checked, true -0.005, fresh talk 0.020, jump -0.011, wave -0.006, crash 0.031, month change -0.003, year change -0.028, payout 0.034, payout vs its usual 0.049, price to earnings -0.058, last bar 0.014, corrected bar 0.002, debt -0.038, fund payout 0.104, checked, nothing -0.004
+ok    all clues together explain 1.6% of a company's next year
+ok    all clues together call the better half right 54% of the time, next year
+ok    rumors checked, true say nothing about the next year (-0.005)
+ok    rumors checked, nothing say nothing about the next year (-0.004)
+Clues against the fund's next year: payout 0.237, year change -0.180
+ok    all clues together explain 6.9% of the fund's next year
+ok    all clues together call the fund's better half right 57% of the time, next year
+
+Books: 120 runs of anything at all, 1826 forced sales, 225 owned firms closed
+ok    every number is a number
+ok    cash is never negative
+ok    open firms have a price above zero
+ok    one seed is one market
+ok    a reloaded run goes on the same
+ok    cash adds up each month
+ok    net worth is what you own
+ok    the four lines add up to this month
+ok    the four lines on screen add up
+ok    the client book adds up
+ok    every month has a headline
+ok    a sale pays what was quoted
+
+All checks passed in 2 s
