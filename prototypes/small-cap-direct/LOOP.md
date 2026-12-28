@@ -7,7 +7,7 @@ The game-designer agent could not start (a script its setup runs needs approval)
 **The loop:** read one headline, make one decision, watch what happens, grow the office.
 
 ## Measured in the checkpoint
-Five full 240-month runs through the real screens, one sell and two buys each January: 5 taps a trade, 662 to 673 taps a run (240 of them Next month), 44 to 60 full pop-ups, 568 to 606 banners, up to 6 interruptions in one month.
+Five full 240-month runs through the real screens, one sell and two buys each January: 5 taps a trade by the menus (a tester who used the shortcuts averaged 3.4), 662 to 673 taps a run (240 of them Next month), 44 to 60 full pop-ups, 568 to 606 banners, up to 6 interruptions in one month.
 
 ## The month
 1. The month turns. `Sim.nextMonth` runs once. The headline card appears, and "This month" counts up over the month.

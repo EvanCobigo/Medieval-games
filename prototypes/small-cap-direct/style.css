@@ -99,3 +99,5 @@ h1, h2, h3, b { font-weight: 700; } i { font-style: normal; } [hidden] { display
 
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 html.still *, html.still *::after { animation: none !important; transition: none !important; } /* a check that steps the clock by hand gets no half-finished slides */
+/* New headline: its keys come up while they are still resting. */
+@keyframes wake0 { from { opacity: 0.35; } } @keyframes wake1 { from { opacity: 0.35; } } .wake0 { animation: wake0 ease-in; } .wake1 { animation: wake1 ease-in; } .story .more { margin-left: auto; align-self: center; color: var(--walnut); flex: none; }

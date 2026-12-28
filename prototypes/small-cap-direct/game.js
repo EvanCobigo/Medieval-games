@@ -149,7 +149,7 @@ const DO = {
   made() { tapped(); if (A.card) closeCard(); A.sheet = 'month'; }, lastyear() { tapped(); A.also = []; A.sheet = 'year'; }, pause() { if (S.phase !== 'month') return; tapped(); if (waits()) goOn(); else { A.paused = true; save(true); } },
   mute() { setMuted(!Sound.muted); tapped(); save(); }, home() { tapped(); if (A.card) closeCard(true); Cam.home(); }, zoomin() { zoomBy(1); }, zoomout() { zoomBy(-1); }, turnleft() { turnBy(-1); }, turnright() { turnBy(1); },
   trade() { tapped(); go('trade'); }, grow() { tapped(); if (A.card) closeCard(); A.sheet = 'grow'; }, next() { tapped(); if (Cam.auto) Cam.leave(); turn(); }, story() { const i = headRow(); tapped(); if (i === null || i >= SHOT) go('trade'); else go('details', { sel: i }); },
-  about() { DO.story(); }, arrive() { const a = A.arrive; A.arrive = null; A.visit = null; if (!a) return; tapped(); if (target(a.id)) return target(a.id).desk === 0 ? showCard(target(a.id)) : focusOn(a.id); Cam.focus(new THREE.Vector3(a.pos.x, 0, a.pos.z), look.focus_desk, { h: a.kind === 'plaque' ? 1.2 : 0 }); },
+  arrive() { const a = A.arrive; A.arrive = null; A.visit = null; if (!a) return; tapped(); if (target(a.id)) return target(a.id).desk === 0 ? showCard(target(a.id)) : focusOn(a.id); Cam.focus(new THREE.Vector3(a.pos.x, 0, a.pos.z), look.focus_desk, { h: a.kind === 'plaque' ? 1.2 : 0 }); },
   close() { tapped(); closeCard(); }, cardprev() { stepCard(-1); }, cardnext() { stepCard(1); }, back() { tapped(); back(); }, undo() { undo(); },
   buy_(i) { trade(i, false); }, sell_(i) { trade(i, true); }, size_(k) { A.size = k; tapped(); save(); }, info_(i) { tapped(); go('details', { sel: i }); }, prev() { stepCo(-1); }, nextco() { stepCo(1); }, range_(k) { A.range = k; tapped(); },
   letgo() { if (!A.ask) { A.ask = true; return tapped(); } A.ask = false; A.undo = null; Sim.letGo(S); World.sync(S); closeCard(); sfx('loss'); note('Odette has left. Her client room goes with her.'); save(true); },
@@ -197,11 +197,11 @@ function guard(seconds) { A.guard = Math.max(A.guard, A.t + seconds); A.guardMos
 /** True for a tap too soon after something changed under it. A hurried tap on something new waits a little more, up to a limit. */
 function early(id) {
   if (scene !== 'play') return false; if (A.t < A.guard) { A.guard = Math.max(A.guard, Math.min(A.t + tune.tap_guard, A.guardMost)); return true; }
-  if (A.sheet || A.screen !== 'office') return false; const since = A.t - A.turned, i = headRow();
-  return id === 'next' ? since < tune.turn_guard : /^(buy|sell)\d|^(story|about)$/.test(id || '') && (since < tune.tap_guard || id === 'about' && A.t < (A.rowGuard[i] || 0));
+  if (A.sheet || A.screen !== 'office') return false; const since = A.t - A.turned;
+  return id === 'next' ? since < tune.turn_guard : /^(buy|sell)\d|^story$/.test(id || '') && since < tune.tap_guard;
 }
 function update(dt) {
-  A.t += dt; if (scene === 'play') helpAndHints(dt);
+  A.t += dt; if (scene === 'play') helpAndHints(dt); if (scene === 'play' && A.screen === 'office' && Cam.atHome() !== A.home) dirty = true; // the Home button comes and goes
   const now = A.sheet ? A.sheet + S.month : A.screen; if (now !== A.face0) { guard(/^(stop|year|end)/.test(now) || /^(stop|year|end)/.test(A.face0 || '') ? tune.tap_guard : tune.turn_guard); A.face0 = now; }
   if (A.dive && A.t >= A.dive) { go('trade'); guard(tune.tap_guard); }
   if (press && press.hold && !press.held && A.t - press.t >= look.hold_after) { if (press.hold === 'skip') { if (scene === 'play' && S.phase === 'month') { press.held = true; A.skip = true; A.acc = 1; goOn(); } } else { press.held = true; A.seen.look = true; Cam.hold(press.hold); } }
