@@ -79,3 +79,74 @@ LOOK.steps = {
 };
 
 // ==== CAMERA AND TOUCH NUMBERS: ui-programmer adds below this line, as LOOK.name = { value, min, max, step } ====
+Object.assign(LOOK, {
+  // The camera. "Across" is how many floor tiles fit the shorter side of the clear part of the screen
+  cam_fov: { value: 35, min: 20, max: 60, step: 1 },
+  cam_start: { value: 12, min: 6, max: 24, step: 0.5 },
+  cam_start_x: { value: 4.5, min: 0, max: 12, step: 0.5 },
+  cam_start_z: { value: 4.5, min: 0, max: 12, step: 0.5 },
+  cam_near: { value: 2.6, min: 1.5, max: 6, step: 0.1 },
+  cam_far: { value: 24, min: 14, max: 40, step: 1 },
+  cam_tilt_near: { value: 36, min: 20, max: 70, step: 1 },     // degrees down, at the closest, at the start and at the farthest
+  cam_tilt_start: { value: 48, min: 20, max: 70, step: 1 },
+  cam_tilt_far: { value: 54, min: 20, max: 80, step: 1 },
+  cam_far_room: { value: 2, min: 0, max: 12, step: 0.5 },      // how wide the middle may wander when farthest out, tiles
+  cam_give: { value: 1, min: 0, max: 3, step: 0.1 },           // tiles past the edge a finger can pull
+  cam_give_zoom: { value: 0.1, min: 0, max: 0.5, step: 0.01 },
+  cam_back: { value: 0.2, min: 0.05, max: 1, step: 0.05 },     // seconds to ease back in, and to settle a turn
+  cam_glide: { value: 0.4, min: 0, max: 2, step: 0.05 },
+  cam_settle: { value: 8, min: 0, max: 22, step: 1 },          // degrees from a 45 degree step that settle onto it
+  cam_drift: { value: 9, min: 0, max: 45, step: 1 },           // degrees the title swings each way
+  cam_drift_seconds: { value: 40, min: 5, max: 200, step: 5 },
+
+  // Fingers, in screen points and seconds
+  tap_move: { value: 10, min: 4, max: 30, step: 1 },
+  tap_move_mouse: { value: 4, min: 1, max: 20, step: 1 },
+  tap_long: { value: 0.7, min: 0.2, max: 2, step: 0.05 },
+  drag_catch: { value: 60, min: 0, max: 200, step: 5 },        // travel over which the floor makes up those first 10 points
+  fling_from: { value: 100, min: 0, max: 1000, step: 10 },
+  fling_max: { value: 1500, min: 100, max: 5000, step: 100 },
+  fling_fade: { value: 0.25, min: 0.05, max: 1, step: 0.05 },
+  fling_stop: { value: 10, min: 1, max: 100, step: 1 },
+  pinch_move: { value: 10, min: 2, max: 40, step: 1 },
+  pinch_share: { value: 0.06, min: 0, max: 0.3, step: 0.01 },
+  turn_start: { value: 10, min: 0, max: 45, step: 1 },
+  turn_start_pinch: { value: 18, min: 0, max: 45, step: 1 },
+  turn_gap: { value: 40, min: 0, max: 120, step: 5 },
+  finger_rest: { value: 0.08, min: 0, max: 0.5, step: 0.01 },
+  near_miss: { value: 22, min: 10, max: 40, step: 1 },         // half a fingertip: how far off a tap still counts
+  near_miss_far: { value: 18, min: 10, max: 40, step: 1 },     // farther out than this, near misses go to the area
+  button_slip: { value: 20, min: 0, max: 60, step: 1 },
+  key_slide: { value: 70, min: 10, max: 300, step: 10 },       // points an arrow key moves the view
+  wheel_rate: { value: 0.0015, min: 0.0002, max: 0.01, step: 0.0001 },
+  mouse_turn: { value: 0.4, min: 0.05, max: 2, step: 0.05 },   // degrees a point
+
+  // The round buttons
+  zoom_step: { value: 1.5, min: 1.1, max: 3, step: 0.1 },
+  turn_step: { value: 45, min: 15, max: 90, step: 15 },
+  hold_after: { value: 0.35, min: 0.1, max: 1, step: 0.05 },
+  hold_zoom: { value: 2.2, min: 1.1, max: 6, step: 0.1 },      // times closer or farther a second
+  hold_turn: { value: 90, min: 10, max: 360, step: 10 },       // degrees a second
+
+  // Going closer
+  focus_person: { value: 4, min: 2.6, max: 12, step: 0.1 },
+  focus_desk: { value: 4.5, min: 2.6, max: 12, step: 0.1 },
+  focus_area: { value: 8, min: 2.6, max: 16, step: 0.5 },
+  focus_place: { value: 9, min: 4, max: 16, step: 0.5 },
+  desk_dip: { value: 0.25, min: 0, max: 1, step: 0.05 },       // seconds from tapping your desk to the market
+  stay_person: { value: 2, min: 0, max: 10, step: 0.5 },
+  stay_area: { value: 2.5, min: 0, max: 10, step: 0.5 },
+  glide_quiet: { value: 3, min: 0, max: 10, step: 0.5 },       // no glide this soon after a touch
+  arrive_seconds: { value: 7, min: 2, max: 20, step: 0.5 },    // how long the news of someone new stays
+
+  // First-minute hints, and what the office feels
+  hint_wait: { value: 1, min: 0, max: 10, step: 0.5 },
+  hint_next: { value: 3, min: 0, max: 20, step: 0.5 },
+  hint_stay: { value: 8, min: 2, max: 30, step: 0.5 },
+  feel_good: { value: 0.06, min: 0.01, max: 0.5, step: 0.01 }, // a month's gain, as a share of what you own, that makes people cheer
+  feel_bad: { value: 0.06, min: 0.01, max: 0.5, step: 0.01 },
+
+  // Pictures a second
+  rate_run: { value: 30, min: 10, max: 60, step: 5 },
+  rate_sheet: { value: 15, min: 5, max: 60, step: 5 },
+});
