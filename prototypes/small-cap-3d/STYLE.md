@@ -54,8 +54,8 @@ One tile is 1 unit, about 1 metre.
 | Thing | Size (wide × deep × high) |
 |---|---|
 | Desk | 1.8 × 0.8 × 0.75, across two tiles |
-| Chair | 0.55 × 0.55, seat 0.45, back 0.95 |
-| Person | 1.7 high as standard, 1.45 to 1.95 by character |
+| Chair | 0.9 × 0.6, seat 0.35, back 0.75, wide enough for a 1-wide person |
+| Person | 1.5 high, 1.0 wide, 0.6 deep, everyone |
 | Outer wall | 3.0 high, 0.2 thick |
 | Inner screen | 2.1 high: solid to 0.9, then glass |
 | Big window | 1.7 wide × 1.9 high, sill at 0.7 |
@@ -66,7 +66,7 @@ One tile is 1 unit, about 1 metre.
 
 | Budget | Triangles |
 |---|---|
-| Person | 700 (up to 8 in view: 5,600) |
+| Person | 300 (up to 8 in view: 2,400) |
 | Desk with everything on it | 900 |
 | Chair | 200 |
 | Other furniture | 150 to 600 each |
@@ -97,18 +97,22 @@ One cycle a year, blended slowly:
 - Both start only once the month's result is on screen. The sky never carries a hint.
 
 ## 5. People
-About four and a half heads tall: big head, mitten hands, sturdy legs, no neck. Faces are two Ink dots and a small nose, with no mouth. Mood shows in the body. Brows appear only for startled and slump.
+**Set by the player: everyone is 1.5 units tall and 1 unit wide, with very little detail to their features.** This replaces the earlier builds and faces.
 
-| Who | Job | Build | Look |
-|---|---|---|---|
-| You | Runs the firm | 1.7, medium | Skin 2, brown side-swept hair, Paper shirt, Brick tie, Brick chair |
-| Odette Finch | Analyst, goes by feeling | 1.65, slim | Skin 1, big Orange bob, Teal jumper |
-| Bram Tulley | Front desk, answers every call as if it were the mayor | 1.95, a beanpole | Skin 4, tall flat-top hair, Blue suit |
-| Posy Lindqvist | Errands and kitchen, never walks slowly | 1.55, small | Skin 1, two black hair buns, Gold dungarees |
-| Mabel Okoro | Bookkeeper, refuses to sit | 1.45, round | Skin 5, grey top bun, long Plum skirt |
-| Idris Vane | Looks after the servers and talks to them | 1.75, broad | Skin 3, dark beard, Slate hoodie, large Gold headphones |
+- Same size for all: 1.5 high with hair, 1.0 wide with arms, about 0.6 deep. Chunky toy figures: one big head block, one body block, two stubby arms, two short legs. No neck, hands, fingers, feet, ears, nose, mouth or brows.
+- The face is two small Ink dots and nothing else. Clothes are flat colour, with at most one plain shape on top (a tie, a skirt, a pair of headphones).
+- They are told apart by hair shape and big blocks of colour, not by size.
 
-Test: as black shapes 40 pixels high, all six can be told apart. Post and courier visitors share one body with a Blue cap.
+| Who | Job | Look |
+|---|---|---|
+| You | Runs the firm | Skin 2, brown side-swept hair, Paper shirt, Brick tie, Brick chair |
+| Odette Finch | Analyst, goes by feeling | Skin 1, big Orange bob, Teal jumper |
+| Bram Tulley | Front desk, answers every call as if it were the mayor | Skin 4, black flat-top, Blue suit |
+| Posy Lindqvist | Errands and kitchen, never walks slowly | Skin 1, two black buns, Gold dungarees |
+| Mabel Okoro | Bookkeeper, refuses to sit | Skin 5, grey top bun, Plum skirt |
+| Idris Vane | Looks after the servers and talks to them | Skin 3, dark cap of hair and beard block, Slate hoodie, Gold headphones |
+
+Test: at 40 pixels high, all six can be told apart. Post and courier visitors share one body with a Blue cap.
 
 | Pose | Reads as |
 |---|---|
@@ -120,6 +124,8 @@ Test: as black shapes 40 pixels high, all six can be told apart. Post and courie
 | Cheer | Both arms up, one hop, chair rolls back |
 | Slump | Head and shoulders drop, arms hang |
 | Startled | Jump back, arms out, "!" bubble |
+
+Mood never uses the face.
 
 ## 6. The office
 A ground-floor corner building. The left wall (x = 0) and back wall (y = 0) stand. The front and right sides are cut away to a 0.15 edge. If the player turns the view, any outer wall between camera and room drops to that edge too.

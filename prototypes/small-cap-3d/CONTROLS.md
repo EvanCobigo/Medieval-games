@@ -68,7 +68,7 @@ When milestones add wings or floors, the limits grow to fit. Floors above the on
 
 | Need | Answer |
 |---|---|
-| Zoom and turn with one finger | A 44 pt **View** button, bottom right, opens a column: Zoom in, Zoom out, Turn left, Turn right, Start view. Tap for a step (a third closer or farther, or 45 degrees); hold to keep going. The column stays open until you close it. |
+| Zoom and turn with one finger | Four floating 44 pt buttons down the right edge, always there: Zoom in, Zoom out, Turn left, Turn right. A fifth, Start view, floats under them once you have moved. Tap for a step (a third closer or farther, or 45 degrees); hold to keep going. |
 | Mouse | Drag moves; wheel or trackpad pinch zooms at the pointer; right-drag or Shift-drag turns |
 | Keyboard, office | Arrows move, + and - zoom, Q and E turn, 0 is Start view. Tab steps through people, desks and areas; Enter focuses. |
 | Keys kept | Space, N, F, G, T, M, B, S, Enter, Escape. **One change:** left and right arrows no longer open the last company from the office; C does. |
@@ -79,33 +79,32 @@ When milestones add wings or floors, the limits grow to fit. Floors above the on
 | Thumb reach | Everything used monthly is in the bottom 110 pt. Only sound, worth and news sit at the top. |
 
 ## 6. Office screen
+**Set by the player: floating buttons, not a menu.** No solid strip at the top or bar at the bottom. The world fills the whole screen, edge to edge, and every control is its own rounded button or pill floating over it with a soft shadow and a solid fill (never see-through behind text). Nothing in the office pops open a list of buttons.
 
 ```
 390 x 844                                   y       320 x 568
 +------------------------------------+      0
 | safe area (47)                     |              none
-| $19,926                Oct, year 9 |     47       0    strip, 56 (52)
-| Cash $2,214   [=====  ] Goal $25,000|                  month line, 3
-+------------------------------------+    103       52
-| [logo  A supplier says       ] [snd]|   109       58   banner, up to 3 lines
-|                                    |                   sound, 44
-|                                    |
-|            THE WORLD               |                   603 tall (412)
-|                                    |
-|                              [home]|   604       362  only after you move
-| (Paused)                     [view]|   654       412  44 x 44
-+------------------------------------+
-| [LARK +528%][FUND +$1,352][FERN]   |    706      464  chips, 44
-| [Market][Grow][||][Next month][>>] |    754      512  bar, 56 (keys 48)
+| ($19,926      )     ( Oct, year 9 )|     53       6    two floating pills, 48 tall
+| (Cash $2,214  )     ( [===] $25k  )|
+|  ( news pill, up to 3 lines ) (snd)|    109       60   only while there is news
+|                              ( + ) |                   four 44 round buttons,
+|            THE WORLD         ( - ) |                   right edge, gaps 6
+|        fills the screen      (turn)|
+|                              (turn)|
+| (Paused)                    (start)|                   start: only after you move
+| (LARK +528%)(FUND +$1,352)(FERN)   |    696      456  floating chips, 44
+| (Market)(Grow)(||)(Next month)(>>) |    748      508  five separate buttons, 52 (48)
 | safe area (34)                     |    810      none
 +------------------------------------+    844      568
 ```
 
-- The world keeps **71%** of the height (73% on the small phone). It also shows behind the chips and banner.
+- Between and around the buttons the world shows, and a drag that starts there moves the camera.
 - Key widths: Market 78, Grow 62, pause 48, Next month 114, skip 48, gaps 6. On 320: 60, 48, 44, 92, 44, gaps 4.
-- Text: worth 24 pt; cash, date and goal 14; keys 16 (15 on 320).
-- The card is 144 tall and covers the chips. The world still keeps 60% (55% on 320).
-- With nothing owned, the chips become one key: "Pick your first investment".
+- Text: worth 24 pt; cash, date and goal 14; keys 16 (15 on 320). The month's progress is a thin line inside the date pill.
+- The focus card floats too, 12 from the edges, above the five buttons, in place of the chips. Its buttons are floating-style buttons as well.
+- With nothing owned, the chips become one button: "Pick your first investment".
+- "Clear area" for the camera means between the top pills and the chips.
 - In Safari, the layout uses the height left between Safari's own bars.
 
 ## 7. Trading screens
@@ -152,7 +151,7 @@ MARKET                     COMPANY                    BUY SHEET
 2. The 6 x 6 tiles show: green with a tick where the desk can go, red with a cross where it cannot. The desk's own tiles, chair included, are brighter.
 3. Drag the desk, or tap a tile. It moves tile by tile. **One finger never moves the camera here**; two fingers still zoom and turn. If a second finger lands, the desk stays on its last tile.
 4. The chips row gives the reasons, "+ By the window" or "- Next to the loud coffee machine", or "Drag it to a green spot on the floor."
-5. The bar holds **Cancel** and **Place for $1,000**. Place is off on red. Nothing is paid until you press it. Arrow keys, Enter and Escape work too.
+5. Two floating buttons: **Cancel** and **Place for $1,000**. Place is off on red. Nothing is paid until you press it. Arrow keys, Enter and Escape work too.
 
 The clock waits. Afterwards the camera returns to where it was.
 
@@ -180,7 +179,7 @@ One at a time, in the pill above the chips, never over a sheet.
 |---|---|---|
 | "Drag to look around. Pinch to zoom." | 1 s after the office first opens | When you do either |
 | "Tap a person or desk to go closer. Your desk opens the market." | 3 s after the first is gone | At your first such tap |
-| "Turn with two fingers, or use the View button." | After you first return from a page or card | When you turn, or open View |
+| "Turn with two fingers, or use the round buttons." | After you first return from a page or card | When you turn |
 
 Each also leaves after 8 s and may return once, the next time you open the game. On a computer they name the mouse and keys. "Everything waits while you look" moves to the market page's first visit; today's later tips stay.
 
@@ -198,7 +197,7 @@ Run at 390 x 844 and 320 x 568.
 9. Through a full turn, no wall ever stands between the camera and the room.
 10. Tapping your desk opens the market; Back restores the earlier view within 1 pt.
 11. Every target answers a tap 20 pt from its centre, when no other target is nearer.
-12. The View buttons alone reach closest, farthest, a full turn and Start view.
+12. The round buttons alone reach closest, farthest, a full turn and Start view.
 13. A new sheet ignores a tap at 0.40 s and accepts one at 0.50 s. Any touch stops skip-ahead.
 14. While placing, one-finger drags never move the camera; Place on red spends nothing.
 15. With a page open for 5 s, no 3D pictures are drawn and the month does not advance.
