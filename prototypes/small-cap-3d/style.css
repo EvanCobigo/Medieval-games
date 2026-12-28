@@ -89,5 +89,14 @@ h1, h2, h3, b { font-weight: 700; } i { font-style: normal; } [hidden] { display
   .tabs .tab { font-size: .875rem !important; padding: 0 4px; } .tabs { gap: 5px; }
   .card { padding: 10px 12px 12px; gap: 4px; margin: 0; font-size: .9375em; } .tab { font-size: .9375rem; } .cell { padding: 6px 6px 5px; } .cell div { font-size: .8125rem; gap: 2px; } .cell div:first-child { font-size: .9375rem; gap: 5px; } .cell .logo { width: 28px; height: 28px; } #title .call { font-size: .875rem; padding: 8px 12px; } #page .cohead h2 { font-size: 1.1875rem; } .asset { padding: 10px; } .tell { padding: 8px 14px; } .sheet { padding: 14px 12px; gap: 8px; } .sheet .scroll { margin: 0 -12px; padding: 2px 12px 4px; } .duo div { padding: 8px 10px; } .twos { column-gap: 14px; } .btn.tall span { font-size: .8125rem; } .duo b span { font-size: 1rem; } .chip { gap: 5px; padding: 0 6px 0 5px; } .chip b, .chip i { font-size: .8125em; } .chip em { font-size: 1em; margin-left: 2px; }
 }
+/* A short screen, the phone on its side: the round buttons in two columns, the rest to the left of them */
+@media (max-height: 430px) and (orientation: landscape) {
+  #side { display: grid; grid-template-columns: 44px 44px; } #newsrow { right: calc(var(--sr) + 112px); max-width: 480px; } #low { margin-left: 0; max-width: min(480px, 100% - 112px); }
+}
+/* Very large text: a page scrolls as one piece, and nothing has a fixed height */
+.large .pg { overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; } .large .pg > * { flex: none; } .large .pg .scroll { overflow: visible; min-height: auto; } .large .pg button { touch-action: pan-y pinch-zoom; }
+.large .strip .in { padding-top: 8px; padding-bottom: 8px; } .large .part.date { margin-left: auto; padding-bottom: 9px; } .large .now .logo { display: none; } .large .own2 { flex-wrap: wrap; } .large #page .btn { flex-basis: 40%; overflow-wrap: anywhere; } .large .btns { flex-wrap: wrap; }
+.large #office .pill { padding: 6px 14px; border-radius: 28px; } .large #newsrow, .large #side { top: calc(var(--st) + 74px); } .large #office #keys .btn { font-size: min(1em, 3.9vw); }
+
 @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 html.still *, html.still *::after { animation: none !important; transition: none !important; } /* a check that steps the clock by hand gets no half-finished slides */

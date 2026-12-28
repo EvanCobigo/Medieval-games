@@ -158,6 +158,8 @@ window.World = (() => {
 
   // ---- People
   const JOB = { me: ['You', 'Runs the firm'], odette: ['Odette Finch', 'Analyst'], bram: ['Bram Tulley', 'Front desk'], posy: ['Posy Lindqvist', 'Errands and kitchen'], mabel: ['Mabel Okoro', 'Bookkeeper'], idris: ['Idris Vane', 'Servers'], guest: ['Post', 'Visitor'] };
+  /** What someone is up to, or what they are walking off to do. */
+  const upTo = a => a.react && a.reactWhy ? a.reactWhy : a.arrived || !a.why || /^(Prices|Twenty|First|Worn|Bringing|A delivery|Packing|Taking|The )/.test(a.why) ? a.why : 'Next: ' + a.why[0].toLowerCase() + a.why.slice(1);
   const IDS = ['me', 'odette', 'bram', 'posy', 'mabel', 'idris', 'guest'], STREET = [-1.7, 9.5], DOOR = T(0, 9);
   const people = IDS.map((id, i) => ({ id, slot: i, base: i * BONES, name: JOB[id][0], job: JOB[id][1], on: false, x: 0, z: 0, turn: 0, tile: 0, way: [], step: 0, act: null, spot: null, tmp: {}, why: '', icon: '', left: 0, seq: 0, sitting: 0, t: i * 1.7, stride: 0, outside: 0, wait: 0, stuck: 0, through: 0,
     react: null, reactT: 0, reactWhy: '', bubble: 0, say: '', cur: new Float32Array(16), aim: new Float32Array(16), pos: new THREE.Vector3(), arrived: false, going: false, yield: false, pause: 0, slip: -1, slipBy: null, slipChair: 0, goal: '', fresh: 0, leaving: false, key: '', kind: '', sayT: 0, sayIcon: '', reactAge: 0, canStand: false, lost: false, hidden: false, delay: 0, prop: '', carry: '', near: false }));
@@ -388,7 +390,7 @@ window.World = (() => {
   /** Everything that can be focused. pos is live: it follows whoever it belongs to. */
   function targets() {
     if (aims) return aims; aims = []; const S = S0; if (!S) return aims;
-    for (const a of people) if (a.on) aims.push({ id: a.id === 'guest' ? a.kind : a.id, kind: a.id === 'me' ? 'me' : 'person', get name() { return a.name; }, get job() { return a.job; }, get doing() { return a.react && a.reactWhy ? a.reactWhy : a.why; }, get desk() { return a.arrived && a.spot && a.spot.chair >= 0 && a.spot.chair < 3 ? a.spot.chair : null; }, open: true, pos: a.pos, r: 0.5, h: 1.5 });
+    for (const a of people) if (a.on) aims.push({ id: a.id === 'guest' ? a.kind : a.id, kind: a.id === 'me' ? 'me' : 'person', get name() { return a.name; }, get job() { return a.job; }, get doing() { return upTo(a); }, get desk() { return a.arrived && a.spot && a.spot.chair >= 0 && a.spot.chair < 3 ? a.spot.chair : null; }, open: true, pos: a.pos, r: 0.5, h: 1.5 });
     aims.push({ id: 'nickel', kind: 'pet', name: 'Nickel', job: 'Office tortoise', get doing() { return nick.why; }, desk: null, open: true, pos: nick.pos, r: 0.3, h: 0.35 });
     S.desks.forEach((d, k) => { const od = S.analyst && Sim.analystDesk(S) === k; aims.push({ id: 'desk' + k, kind: 'desk', name: k === 0 ? 'Your desk' : od ? "Odette's desk" : 'Spare desk', job: '', get doing() { const t = Sim.comfort(S0, k).map(c => c.text.toLowerCase()).join(', '); return (t ? t[0].toUpperCase() + t.slice(1) : 'A plain, quiet spot') + '.'; }, desk: k, open: true, pos: new THREE.Vector3(d.x + 1, 0, d.y + 0.75), r: 1, h: 1.3 }); });
     for (const A of AREAS) aims.push({ id: A.id, kind: 'area', name: A.name, job: '', get doing() { return areaText(A); }, desk: null, open: !A.step || has(A.step), pos: new THREE.Vector3((A.r[0] + A.r[2]) / 2, 0, (A.r[1] + A.r[3]) / 2), r: Math.max(A.r[2] - A.r[0], A.r[3] - A.r[1]) / 2, h: 0.1 });

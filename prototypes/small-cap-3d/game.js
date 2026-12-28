@@ -44,10 +44,11 @@ const sfx = {
 const KEY = 'small-cap-3d-1';
 let cloud = null, sending = false, again = false;
 const good = s => { const q = s && s.S; return !!q && q.v === 2 && Number.isFinite(q.cash) && Number.isInteger(q.month) && Array.isArray(q.co) && q.co.length === 12 && Array.isArray(q.p) && q.p.length === 15 && Array.isArray(q.lots) && q.lots.length === 15 && !!q.h && sound(q); };
+let whole = null; // a new firm, to know every part a save must have
 /** A save that cannot be shown and played on is no save: better a new firm than a dead title screen. */
 function sound(q) {
   try {
-    const t = JSON.parse(JSON.stringify(q)); if (!t.p.every(Number.isFinite) || t.desks.length < 2) return false;
+    const t = JSON.parse(JSON.stringify(q)); whole = whole || Sim.newRun(1); for (const k in whole) if (!(k in t) || Array.isArray(whole[k]) && !Array.isArray(t[k])) return false; if (t.offers.length !== whole.offers.length || !t.p.every(Number.isFinite) || t.desks.length < 2) return false;
     for (let i = 0; i < 15; i++) if (!Sim.view(t, i).name) return false;
     Sim.yearReport(t); if (!Number.isFinite(Sim.worth(t))) return false; if (t.phase === 'month') { Sim.nextMonth(t); if (!Number.isFinite(Sim.worth(t))) return false; } return true;
   } catch (e) { return false; }
@@ -266,7 +267,7 @@ function clearArea(now) {
   Cam.clear({ top: a.getBoundingClientRect().bottom + 6, right: 0, bottom: H - b.offsetTop - $('low').offsetTop + 6, left: 0 }, now);
 }
 function frame3d(now) { clearArea(now); Cam.place(); }
-function fit() { const w = innerWidth, h = innerHeight; Cam.size(w, h); World.size(w, h, devicePixelRatio || 1); paint(); frame3d(true); dirty = true; }
+function fit() { document.documentElement.classList.toggle('large', parseFloat(getComputedStyle(document.documentElement).fontSize) >= look.large_text); const w = innerWidth, h = innerHeight; Cam.size(w, h); World.size(w, h, devicePixelRatio || 1); paint(); frame3d(true); dirty = true; }
 const pool = {};
 function bubbles() {
   const show = scene === 'play' && A.screen === 'office' && !A.sheet, on = new Set();
