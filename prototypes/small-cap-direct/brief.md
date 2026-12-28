@@ -41,6 +41,14 @@ A headline that starts with "Rumor" may be nothing. The others have happened.
 
 About half of the trades from the list need a scroll first. An ordinary player who grows the office and buys twice a year went under in 2 of 400 runs. One who obeys every headline, and grows, still went under in about 1 of 10.
 
+## The look of trading
+Buttons are colored glass: green buys, red sells, gold goes on, cream or navy is neutral, flat is off. Trade opens a navy glass panel over the resting, blurred office: cash, what the firm is worth, how much is invested, and where it is.
+
+- A tap on a row opens it in place: a year's chart, low and high, price against profit, yearly profit, dividend, debt, what you paid, profit or loss, part of the firm, and the next Buy with its fee. **All about** leads to the full page. Buy and Sell stay on the row.
+- Every underlined term explains itself in one sentence, with the numbers behind it. It tells what is and what was, never what comes next.
+- `Sim.facts` works these out from what was already public. No rule, price or random roll changed.
+- Motion lives in `look.js` (`LOOK.MOTION`), the glass at the top of `style.css`. Less motion and less see-through are followed when the phone asks for them.
+
 ## Controls
 Camera and people are the checkpoint's. Drag, pinch, turn with two fingers, tap a desk or a person. Keyboard: arrows move, N next month, Space pauses, Escape goes back.
 

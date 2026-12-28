@@ -33,7 +33,7 @@ window.Sound = (() => {
   /** Plays one take of a sound, never the same one twice running. more: { after, soft (0..1), side (-1..1) } */
   function play(name, more = {}) {
     const l = takes[name], k = KIND[name]; if (!ac || muted || !k || !l || !l.length || ac.state !== 'running') return false; const now = ac.currentTime + (more.after || 0); if (now - (last[name] ?? -99) < (more.gap ?? k[3])) return false; last[name] = now;
-    if (!bag[name] || !bag[name].length) { bag[name] = l.map((_, i) => i).sort(() => any() - 0.5); if (l.length > 1 && bag[name][0] === bag[name].was) bag[name].push(bag[name].shift()); } const i = bag[name].shift(); bag[name].was = i;
+    if (!bag[name] || !bag[name].length) { const was = bag[name] ? bag[name].was : -1; bag[name] = l.map((_, i) => i).sort(() => any() - 0.5); if (l.length > 1 && bag[name][0] === was) bag[name].push(bag[name].shift()); } const i = bag[name].shift(); bag[name].was = i;
     const t = l[i], s = ac.createBufferSource(), g = ac.createGain(); s.buffer = t.b; s.playbackRate.value = 1 + (any() * 2 - 1) * k[1]; g.gain.value = t.gain * db(k[0] + (any() * 2 - 1) * k[2]) * (more.soft ?? 1); s.connect(g);
     if (more.side && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = more.side; g.connect(p); p.connect(out); } else g.connect(out);
     s.start(now, t.from); if (DUCK[name]) duck(DUCK[name], now, name === 'crash' ? 3 : 1.2); log.push({ name, take: i + 1, at: now }); if (log.length > 500) log.shift(); return true;

@@ -650,6 +650,13 @@
       shares: n, value: n * p, cost, gain: n * p - cost, held: n ? S.month - S.lots[i][0][2] : 0 };
   }
 
+  /** Figures worked out from what view() already shows. Reads only: no rule, no random roll. Debt keeps the coarse steps its own words have. */
+  function facts(S, i) {
+    const v = view(S, i), y = v.hist.slice(-13).filter(p => p > 0), e = v.bars[v.bars.length - 1], c = i < FUND && !S.co[i].gone ? S.h.cs[S.h.at[i]] : null, w = worth(S), mo = c && c.owed.length ? Math.round(c.owed[0] * 12) : null;
+    return { high: y.length ? Math.max(...y) : 0, low: y.length ? Math.min(...y) : 0, whole: v.hist.length > 12, eps: e ? e.eps : null, years: e && e.eps > 0 && v.p > 0 ? v.p / e.eps : null,
+      owedMonths: mo === null ? null : mo < 18 ? mo : Math.round(c.owed[0] * 2) * 6, paid: v.shares ? v.cost / v.shares : null, part: w > 0 ? v.value / w : 0 };
+  }
+
   /** The last finished year, or the year so far when there is none or when the run just ended early. */
   const yearReport = S => S.h.report && S.phase !== 'over' ? S.h.report : buildReport(S);
   function buildReport(S) {
@@ -733,6 +740,6 @@
     return v - n < n / 2 ? 1 : n / v;
   }
 
-    root.Sim = { COMPANIES, INDUSTRIES, FUND, GOLD, BOND, ASSETS, ANALYST, ROOMS, SIZES, GRID, COFFEE, FIXED, DOOR, newRun, nextMonth, info, view, quoteBuy, buy, quoteSell, sell,
+    root.Sim = { COMPANIES, INDUSTRIES, FUND, GOLD, BOND, ASSETS, ANALYST, ROOMS, SIZES, GRID, COFFEE, FIXED, DOOR, newRun, nextMonth, info, view, facts, quoteBuy, buy, quoteSell, sell,
     maxVenture, venture, worth, invested, holdings, goalNext, clientRoom, paying, feeNow, billsNow, yearReport, hire, letGo, buyDesk, steps, buyRoom, slice, buyAmount, sellPart, analystDesk };
 })(typeof window === 'undefined' ? globalThis : window);

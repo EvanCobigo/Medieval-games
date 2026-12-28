@@ -141,3 +141,19 @@ Object.assign(LOOK, {
   early: { value: 0.004, min: 0, max: 0.008, step: 0.001 },    // a refresh this many seconds early still counts
   rate_sheet: { value: 15, min: 5, max: 60, step: 5 },
 });
+
+// ==== PANELS AND BUTTONS: how they move. Each is handed to style.css as --name; the colors of the glass are at the top of style.css ====
+LOOK.MOTION = ['press', 'lift', 'panel_in', 'panel_out', 'row_in', 'row_gap', 'fold_time', 'answer', 'fly', 'thumb']; // seconds
+Object.assign(LOOK, {
+  press: { value: 0.12, min: 0, max: 0.4, step: 0.01 },        // a button going down and coming back
+  lift: { value: 0.16, min: 0, max: 0.4, step: 0.01 },         // the lift and glow under a mouse
+  panel_in: { value: 0.28, min: 0, max: 0.6, step: 0.01 },     // a page or a sheet arriving
+  panel_out: { value: 0.18, min: 0, max: 0.6, step: 0.01 },    // and leaving
+  row_in: { value: 0.26, min: 0, max: 0.6, step: 0.01 },       // each row, when the list opens
+  row_gap: { value: 0.024, min: 0, max: 0.1, step: 0.002 },    // how much later each next row comes
+  row_most: { value: 9, min: 0, max: 20, step: 1 },            // rows after this one all come together
+  fold_time: { value: 0.24, min: 0, max: 0.6, step: 0.01 },    // the rows below making room for an open one
+  answer: { value: 0.32, min: 0, max: 1, step: 0.02 },         // the row and the cash after a trade
+  fly: { value: 0.9, min: 0, max: 2, step: 0.05 },             // the amount that floats off the cash
+  thumb: { value: 0.2, min: 0, max: 0.6, step: 0.01 },         // the slider under Small, Medium, Large, All
+});

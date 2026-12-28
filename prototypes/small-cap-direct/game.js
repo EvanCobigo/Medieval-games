@@ -10,7 +10,7 @@ const events = [], $ = UI.$, calm = !!(window.matchMedia && matchMedia('(prefers
 // ---- State. S is the firm and is saved; A is what is on screen now (of it, only the hints already seen are saved).
 let S, scene = 'title', saved = null;
 const fresh = () => ({ screen: 'office', back: [], order: [], sheet: null, paused: false, hold: true, skip: false, acc: 0, ev: null, also: [], after: null, note: null, undo: null, arrive: null, count: null, soon: null, ask: false, erase: false, rowGuard: {}, turned: -9,
-  card: null, dive: null, visit: null, touched: -99, hint: null, openT: 0, home: true });
+  card: null, dive: null, visit: null, open: null, term: null, hit: null, heads: {}, listAt: 0, touched: -99, hint: null, openT: 0, home: true });
 const A = { sel: FUND, range: 1, size: 0, year: null, t: 0, wt: 0, guard: 0, guardMost: 0, seen: {}, ...fresh() };
 const sfx = (n, more) => Sound.play(n, more), tapped = () => sfx('tap');
 const setMuted = m => Sound.mute(m);
@@ -65,10 +65,10 @@ function begin(anew) {
 }
 /** Open a page; Back returns to where you were. */
 function go(screen, set) {
-  if (A.screen === 'office') { Cam.halt(); Cam.drop(); A.card = null; } A.dive = null; if (screen === 'trade' && A.screen === 'office') A.order = listOrder();
+  if (A.screen === 'office') { Cam.halt(); Cam.drop(); A.card = null; } A.dive = null; if (screen === 'trade' && A.screen === 'office') { A.order = listOrder(); A.heads = listHeads(A.order); A.open = null; A.listAt = 0; } A.term = null; A.hit = null; if (A.screen === 'trade') { const l = scroller(); A.listAt = l ? l.scrollTop : 0; }
   if (A.screen !== screen) A.back.push(A.screen); Object.assign(A, { screen, sheet: null }, set); if (!A.undo) A.note = null; dirty = true;
 }
-function back() { A.screen = A.back.pop() || 'office'; dirty = true; if (A.screen === 'office') { paint(); frame3d(); Cam.leave(); World.sync(S); } }
+function back() { A.term = null; A.hit = null; A.screen = A.back.pop() || 'office'; dirty = true; if (A.screen === 'office') { paint(); frame3d(); Cam.leave(); World.sync(S); } }
 const office = () => { A.back = []; if (A.screen !== 'office') back(); };
 /** A line that goes away by itself. */
 const note = text => { A.note = { text, until: A.t + tune.note_seconds }; $('say').textContent = text; dirty = true; };
@@ -76,7 +76,7 @@ const note = text => { A.note = { text, until: A.t + tune.note_seconds }; $('say
 // ---- A month goes by: one headline, one number, and at most one pop-up
 const POP = ['over', 'done', 'year', 'crash', 'warn', 'goal'];
 function turn() {
-  if (S.phase !== 'month') return; office(); A.sheet = null; if (A.card) closeCard();
+  if (S.phase !== 'month') return; office(); A.hit = null; A.sheet = null; if (A.card) closeCard();
   const before = Sim.invested(S), won = () => S.youLog[S.youLog.length - 1] >= S.fundLog[S.fundLog.length - 1], ev = Sim.nextMonth(S), has = t => ev.find(e => e.type === t);
   Object.assign(A, { acc: 0, note: null, undo: null, hold: S.head.wait, paused: false, turned: A.t, count: { from: 0, at: A.t } }); dirty = true; for (const e of ev) events.push(e.type);
   const pops = ev.filter(e => POP.includes(e.type)).sort((a, b) => POP.indexOf(a.type) - POP.indexOf(b.type)), e = pops[0]; A.ev = e || null; A.also = [];
@@ -103,14 +103,15 @@ function arrivals(list) {
 const goOn = () => { A.hold = false; A.paused = false; dirty = true; };
 
 // ---- Orders: one tap, one trade, and Undo until the next one or the next month
+let answers = 0; // counts trades, so the row and the cash answer each one afresh
 function trade(i, sell) {
   if (A.t < (A.rowGuard[i] || 0)) return; const was = copy(S), name = nameOf(i); let r, text;
   if (sell) { const q = Sim.sellPart(S, i, A.size); r = q && Sim.sell(S, i, q); if (!r) return sfx('no'); const up = r.gain >= 0; sfx(up ? 'gain' : 'loss'); text = `Sold ${name}. You got ${usd(r.get)}${i === BOND ? '' : `, ${up ? 'a gain' : 'a loss'} of ${usd(Math.abs(up ? r.gain - r.tax : r.gain))}${up && r.tax >= 1 ? ' after tax' : ''}`}.`; World.react(up ? 'gain' : 'loss', `Sold ${name} at a ${up ? 'gain' : 'loss'}.`); }
   else { const d = Sim.buyAmount(S, i, A.size); r = d >= 1 && (i >= SHOT ? Sim.venture(S, i - SHOT, d) : Sim.buy(S, i, d)); if (!r) return sfx('no'); sfx('buy'); text = `Bought ${name} for ${usd(i >= SHOT ? d : r.cost)}.`; World.react('buy', text); }
-  events.push(sell ? 'sell' : i >= SHOT ? 'venture' : 'buy'); A.rowGuard[i] = A.t + tune.tap_guard; A.undo = { S: was, text, hold: A.hold, order: A.order.slice() }; A.note = null; $('say').textContent = text;
+  A.hit = { i, by: S.cash - was.cash, k: ++answers }; events.push(sell ? 'sell' : i >= SHOT ? 'venture' : 'buy'); A.rowGuard[i] = A.t + tune.tap_guard; A.undo = { S: was, text, hold: A.hold, order: A.order.slice() }; A.note = null; $('say').textContent = text;
   if (i >= SHOT && A.order.length) { const k = A.order.indexOf(i); A.order.splice(k + 1, 0, LOCKED + S.ventures.length - 1); } goOn(); save(true);
 }
-function undo() { const u = A.undo; if (!u) return; S = u.S; Object.assign(A, { undo: null, hold: u.hold, order: u.order, rowGuard: {} }); World.sync(S); sfx('undo'); note('Undone.'); save(true); }
+function undo() { const u = A.undo; if (!u) return; A.hit = { i: -1, by: u.S.cash - S.cash, k: ++answers }; S = u.S; Object.assign(A, { undo: null, hold: u.hold, order: u.order, rowGuard: {} }); if (A.open >= LOCKED + S.ventures.length) A.open = null; World.sync(S); sfx('undo'); note('Undone.'); save(true); }
 
 // ---- Going closer to people, desks and areas
 const target = id => World.targets().find(t => t.id === id) || null, tall = t => t.kind === 'area' ? 0 : t.h * 0.5;
@@ -151,20 +152,48 @@ const DO = {
   trade() { tapped(); go('trade'); }, grow() { tapped(); if (A.card) closeCard(); A.sheet = 'grow'; }, next() { tapped(); if (Cam.auto) Cam.leave(); turn(); }, story() { const i = headRow(); tapped(); if (i === null || i >= SHOT) go('trade'); else go('details', { sel: i }); },
   arrive() { const a = A.arrive; A.arrive = null; A.visit = null; if (!a) return; tapped(); if (target(a.id)) return target(a.id).desk === 0 ? showCard(target(a.id)) : focusOn(a.id); Cam.focus(new THREE.Vector3(a.pos.x, 0, a.pos.z), look.focus_desk, { h: a.kind === 'plaque' ? 1.2 : 0 }); },
   close() { tapped(); closeCard(); }, cardprev() { stepCard(-1); }, cardnext() { stepCard(1); }, back() { tapped(); back(); }, undo() { undo(); },
-  buy_(i) { trade(i, false); }, sell_(i) { trade(i, true); }, size_(k) { A.size = k; tapped(); save(); }, info_(i) { tapped(); go('details', { sel: i }); }, prev() { stepCo(-1); }, nextco() { stepCo(1); }, range_(k) { A.range = k; tapped(); },
+  buy_(i) { trade(i, false); }, sell_(i) { trade(i, true); }, size_(k) { A.size = k; tapped(); save(); }, info_(i) { tapped(); fold(() => { A.open = A.open === i ? null : i; A.term = null; }, 'r' + i); }, full_(i) { tapped(); go('details', { sel: i }); }, prev() { stepCo(-1); }, nextco() { stepCo(1); }, range_(k) { A.range = k; tapped(); },
   letgo() { if (!A.ask) { A.ask = true; return tapped(); } A.ask = false; A.undo = null; Sim.letGo(S); World.sync(S); closeCard(); sfx('loss'); note('Odette has left. Her client room goes with her.'); save(true); },
 };
 function act(id) {
-  dirty = true; if (id.startsWith('go-')) return focusOn(id.slice(3)); if (id.startsWith('step-')) return grew(id.slice(5)); if (DO[id]) return DO[id](); const m = /^([a-z]+)(\d+)$/.exec(id); if (m && DO[m[1] + '_']) DO[m[1] + '_'](Number(m[2]));
+  dirty = true; if (id.startsWith('go-')) return focusOn(id.slice(3)); if (id.startsWith('step-')) return grew(id.slice(5)); if (id.startsWith('term-')) return ask(id.slice(5)); if (DO[id]) return DO[id](); const m = /^([a-z]+)(\d+)$/.exec(id); if (m && DO[m[1] + '_']) DO[m[1] + '_'](Number(m[2]));
+}
+
+// ---- Opening a row or a term in place. What is under the finger stays there, what is below makes room, and the next tap waits until it has.
+const scroller = () => document.querySelector(big() ? '#page .pg' : '#page .scroll'), restful = () => calm || document.documentElement.classList.contains('still');
+let sliding = [];
+/** change() opens or closes something. The thing with this data-key keeps its place, and is scrolled up only as far as it needs to be seen whole. */
+function fold(change, key) {
+  const all = () => [...$('page').querySelectorAll('.sect,.trow,.tile,.fold > .btn,.now,.paper,[data-key=chart]')], own = () => $('page').querySelector(`[data-key="${key}"]`), was = new Map(all().map(e => [e, e.getBoundingClientRect().top])), o = own(), top = o && o.getBoundingClientRect().top;
+  change(); paint(); guard(tune.fold_guard); const l = scroller(), now = own(); if (!l) return; for (const a of sliding) a.cancel(); sliding = [];
+  if (o && now && l.contains(now)) { l.scrollTop += now.getBoundingClientRect().top - top; const last = key.startsWith('t-') ? now.parentElement.querySelector('.explain') || now : now, a = l.getBoundingClientRect(), more = last.getBoundingClientRect().bottom + 8 - a.bottom, room = now.getBoundingClientRect().top - a.top - 8; if (more > 0 && room > 0) l.scrollTop += Math.min(more, room); }
+  if (restful()) return; const went = new Map(), H = innerHeight;
+  for (const e of all()) {
+    if (!was.has(e)) continue; const t = e.getBoundingClientRect().top, d = was.get(e) - t; went.set(e, d); let p = e.parentElement; while (p && !went.has(p)) p = p.parentElement; const by = d - (p ? went.get(p) : 0);
+    if (Math.abs(by) >= 1 && (t < H || was.get(e) < H)) sliding.push(e.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: look.fold_time * 1000, easing: 'cubic-bezier(.3, 0, .2, 1)' }));
+  }
+}
+const ask = key => { tapped(); fold(() => { A.term = A.term === key ? null : key; }, 't-' + key); };
+/** What has just left the screen eases out where it stood. It is only a picture by then: no tap can reach it. */
+function leaving() {
+  if (restful() || wasSheet === A.sheet && wasScreen === A.screen && (A.card || !document.querySelector('#low > .card'))) return () => {}; const l = [...document.querySelectorAll('#cover > .sheet, #low > .card, #page.open > .pg')].map(el => ({ el, r: el.getBoundingClientRect(), px: getComputedStyle(el).fontSize, at: [...el.querySelectorAll('[data-scroll]')].map(q => q.scrollTop) }));
+  return () => { for (const { el, r, px, at } of l) { if (el.isConnected) continue; const w = document.createElement('div'); w.className = 'gone-by'; w.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;font-size:${px}`; w.appendChild(el); $('ghosts').appendChild(w); [...el.querySelectorAll('[data-scroll]')].forEach((q, k) => { q.scrollTop = at[k]; }); setTimeout(() => w.remove(), look.panel_out * 1000); } };
+}
+let freshEnd = 0;
+/** Which way a page comes in, and the rows one after another, but only when the list opens. */
+function entrance() {
+  const p = $('page'), deeper = wasScreen !== 'office'; p.classList.remove('rise', 'deeper', 'nearer', 'fresh'); clearTimeout(freshEnd); if (A.screen === 'office') return; p.classList.add(!deeper ? 'rise' : A.screen === 'details' ? 'deeper' : 'nearer');
+  if (!deeper && A.screen === 'trade' && !restful()) { p.classList.add('fresh'); freshEnd = setTimeout(() => p.classList.remove('fresh'), (look.row_in + look.row_gap * look.row_most) * 1000 + 60); }
 }
 
 // ---- Showing it
 let wasSheet = null, wasScreen = 'office', giver = null;
 function paint() {
-  dirty = false; const play = scene === 'play', office = play && A.screen === 'office'; A.home = Cam.atHome(); if (A.card && !target(A.card)) { A.card = null; Cam.leave(); }
+  dirty = false; const play = scene === 'play', gone = leaving(), moved = wasScreen !== A.screen, office = play && A.screen === 'office'; A.home = Cam.atHome(); if (A.card && !target(A.card)) { A.card = null; Cam.leave(); }
   $('title').classList.toggle('open', !play); if (!play) { UI.put($('title'), titleHTML()); return; }
-  if (office) { UI.put($('office'), officeHTML()); UI.put($('list'), listHTML()); } else UI.put($('page'), PAGES[A.screen]());
-  $('page').classList.toggle('open', !office); $('cover').classList.toggle('open', !!A.sheet); $('cover').classList.toggle('over', !!A.sheet && !office); UI.put($('cover'), A.sheet ? SHEETS[A.sheet]() : '');
+  if (moved) entrance(); if (office) { UI.put($('office'), officeHTML()); UI.put($('list'), listHTML()); } else UI.put($('page'), PAGES[A.screen]());
+  if (moved && !office) { const l = scroller(); if (l) l.scrollTop = A.screen === 'trade' ? A.listAt : 0; } $('office').classList.toggle('away', !office); $('bubbles').classList.toggle('away', !office);
+  $('page').classList.toggle('open', !office); $('cover').classList.toggle('open', !!A.sheet); $('cover').classList.toggle('over', !!A.sheet && !office); UI.put($('cover'), A.sheet ? SHEETS[A.sheet]() : ''); gone();
   if (press && press.el && press.on) { const b = find(press.id); if (b) b.classList.add('down'); }
   const off = (el, v) => { if (el.inert !== v) el.inert = v; }; off($('office'), !office || !!A.sheet); off($('list'), !office || !!A.sheet); off($('page'), office || !!A.sheet);
   if (wasSheet !== A.sheet || A.sheet && document.activeElement === document.body) { if (A.sheet) { if (!wasSheet) giver = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null; const s = $('cover').firstElementChild; if (s) s.focus({ preventScroll: true }); } else if (giver) { const b = find(giver); if (b) b.focus({ preventScroll: true }); giver = null; } wasSheet = A.sheet; }
@@ -172,7 +201,7 @@ function paint() {
 }
 /** Tells the camera which part of the screen is free, between the top buttons and whatever floats at the bottom. */
 function clearArea(now) {
-  const H = innerHeight, a = $('pills'), b = document.querySelector('.card') || document.querySelector('.head1') || $('keys'); if (scene !== 'play') return Cam.clear({ top: H * 0.24, right: 0, bottom: H * 0.2, left: 0 }, now); if (!a || !b) return;
+  const H = innerHeight, a = $('pills'), b = document.querySelector('#low .card') || document.querySelector('.head1') || $('keys'); if (scene !== 'play') return Cam.clear({ top: H * 0.24, right: 0, bottom: H * 0.2, left: 0 }, now); if (!a || !b) return;
   Cam.clear({ top: a.getBoundingClientRect().bottom + 6, right: 0, bottom: H - b.getBoundingClientRect().top + 6, left: 0 }, now);
 }
 function frame3d(now) { clearArea(now); Cam.place(); }
@@ -286,8 +315,8 @@ addEventListener('keydown', e => {
   if (Cam.auto) Cam.leave(); if (e.code === 'Enter') e.preventDefault(); if (scene === 'play' && A.t < A.guard && e.code === 'Enter') return; key(e.code);
 });
 const away = () => { Cam.drop(); letGo(); Sound.rest(); if (scene === 'play') { if (S.phase === 'month') A.hold = true; dirty = true; save(true); } };
-document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else Sound.wake(); });
-addEventListener('pagehide', away); addEventListener('resize', () => { fit(); draw(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); else { Sound.wake(); if (!on3d()) World.render(Cam.camera); } });
+addEventListener('pagehide', away); addEventListener('resize', () => { fit(); draw(); if (!on3d()) World.render(Cam.camera); }); // a new size empties the picture behind the glass, so it is drawn once more
 
 // ---- What a check can read and drive (?manual=1 stops the loop; players never see it)
 window.game = {
@@ -298,8 +327,8 @@ window.game = {
   buttons() { if (dirty) paint(); const out = []; for (const b of document.querySelectorAll('[data-id]')) { if (b.classList.contains('tabto') || b.closest('[inert]')) continue; const r = b.getBoundingClientRect(); if (!r.width) continue; const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!top || !b.contains(top)) continue; out.push({ id: b.dataset.id, x: r.left, y: r.top, w: r.width, h: r.height, text: b.textContent.trim() || b.getAttribute('aria-label') || '' }); } return out; },
 };
 
-$('ui').innerHTML = '<div id="bubbles"></div><div id="office"></div><nav id="list"></nav><div id="page"></div><div id="cover"></div><div id="title"></div>';
-if (manual) document.documentElement.classList.add('still'); World.init($('world')); loadLocal(); showSaved();
+$('ui').innerHTML = '<div id="bubbles"></div><div id="office"></div><nav id="list"></nav><div id="page"></div><div id="ghosts" inert aria-hidden="true"></div><div id="cover"></div><div id="title"></div>';
+for (const k of LOOK.MOTION) document.documentElement.style.setProperty('--' + k.replace('_', '-'), look[k] + 's'); if (manual) document.documentElement.classList.add('still'); World.init($('world')); loadLocal(); showSaved();
 Cam.init($('world'), {
   down: () => touched(), tap: tapWorld, placing: () => false, put() {},
   moved() { if (scene !== 'play') return; A.seen.look = true; A.dive = null; dirty = true; if (A.card) closeCard(true); },
