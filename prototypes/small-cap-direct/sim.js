@@ -336,7 +336,9 @@
     return n < 0 ? null : { n, target: g[n], from: n ? g[n - 1] : 0 };
   }
   const clientRoom = S => S.desks.length * tune.room_desk + (S.analyst ? tune.room_analyst : 0) + S.rooms.reduce((a, k) => a + tune[k + '_room'], 0);
-  const feeNow = S => { const w = worth(S); return w > 0 ? S.clients * tune.client_fee / 12 * clamp(invested(S) / w, 0, 1) : 0; };
+  /** The share of the full fee that clients pay: all of it once enough of your money is invested. */
+  const paying = S => { const w = worth(S); return w > 0 ? clamp(invested(S) / w / tune.client_half, 0, 1) : 0; };
+  const feeNow = S => { const w = worth(S); return w > 0 ? S.clients * tune.client_fee / 12 * paying(S) : 0; };
   const billsNow = S => S.rent + (S.analyst ? S.wage : 0);
   /** Average yearly return over the last n months of an index log. */
   const yearly = (log, n = log.length - 1) => n < 1 ? 0 : Math.pow(log[log.length - 1] / log[log.length - 1 - n], 12 / n) - 1;
@@ -657,7 +659,7 @@
     gains.sort((a, b) => b.gain - a.gain);
     const top = gains[0], end = gains[gains.length - 1], show = g => g ? { name: g.name, gain: g.gain } : null;
     const R = { year: Math.max(1, Math.ceil(at / 12)), worth: worth(S), worthFrom: y.from, you: at ? S.youLog[at] / S.youLog[Math.max(0, at - n)] - 1 : 0, fund: at ? S.fundLog[at] / S.fundLog[Math.max(0, at - n)] - 1 : 0,
-      youAll: yearly(S.youLog), fundAll: yearly(S.fundLog), dividends: y.div, fees: y.fees, bills: y.bills, tax: y.tax, trading: y.trading, interest: y.interest,
+      youAll: yearly(S.youLog), fundAll: yearly(S.fundLog), dividends: y.div, fees: y.fees, bills: y.bills, grow: y.grow || 0, tax: y.tax, trading: y.trading, interest: y.interest,
       best: top && top.gain > 0 ? show(top) : null, worst: end && end.gain < 0 ? show(end) : null };
     R.why = whyText(y, gains, R, y.idle / n);
     return R;
@@ -665,18 +667,18 @@
   /** One or two plain, true sentences on what made the year: the holding that mattered most, then the crash, the cash or the runner-up. */
   function whyText(y, gains, R, idle) {
     const out = [], by = gains.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
-    const line = g => {
+    const stop = t => /[.!?]$/.test(t) ? t : t + '.', line = g => {
       const b = g.i >= 0 ? y.big[g.i] : null, head = `${g.name} ${g.gain >= 0 ? 'made' : 'lost'} you ${cash$(g.gain)}`;
       if (g.i < 0) return head + ', now that it is over.';
       if (!b || g.i > FUND) return head + '.';
       if (Math.abs(b.move) < 0.08) return head + ', a little at a time.';
       if (b.move > 0 !== g.gain > 0) return `${head}, even though it ${b.move > 0 ? 'rose' : 'fell'} ${pct(b.move)} in one month.`;
       if (!b.text) return b.mixed ? `${head}. Its ${b.move > 0 ? 'best' : 'worst'} month was ${b.move > 0 ? 'up' : 'down'} ${pct(b.move)}.` : `${head}. Its ${b.move > 0 ? 'best' : 'worst'} month was ${b.move > 0 ? 'up' : 'down'} ${pct(b.move)}, with no big event behind it.`;
-      return `${head}. It ${b.move > 0 ? 'rose' : 'fell'} ${pct(b.move)} in one month. ${b.text}`;
+      return `${head}. It ${b.move > 0 ? 'rose' : 'fell'} ${pct(b.move)} in one month. ${stop(b.text)}`;
     };
     if (by.length && Math.abs(by[0].gain) >= 1) out.push(line(by[0]));
-    if (y.crash && !(out[0] || '').includes(y.crash.text)) out.push(`The fund fell ${pct(y.crash.move)} in the crash. ${y.crash.text}`);
-    else if (idle > 0.5) out.push(`About ${pct(idle)} of your money sat in cash, which grows ${pct(tune.cash_rate)} a year.`);
+    if (y.crash && !(out[0] || '').includes(y.crash.text)) out.push(`The fund fell ${pct(y.crash.move)} in the crash. ${stop(y.crash.text)}`);
+    else if (idle > 0.5) out.unshift(`About ${pct(idle)} of your money sat in cash, which grows ${pct(tune.cash_rate)} a year.${1 - idle < tune.client_half ? ' Clients pay you less until more of it is invested.' : ''}`);
     else {
       const other = by.slice(1).find(g => Math.abs(g.gain) >= 1 && g.gain > 0 !== by[0].gain > 0) || by[1];
       if (other && Math.abs(other.gain) >= 1) out.push(line(other));
@@ -687,7 +689,7 @@
 
   // ---- Growing
   const analystDesk = () => 1;
-  function spend(S, dollars) { S.cash -= dollars; S.h.firm += dollars; S.h.y.bills += dollars; }
+  function spend(S, dollars) { S.cash -= dollars; S.h.firm += dollars; S.h.y.bills += dollars; S.h.y.grow = (S.h.y.grow || 0) + dollars; }
   function hire(S) {
     if (S.phase !== 'month' || S.analyst || S.cash < tune.hire_fee) return false;
     spend(S, tune.hire_fee); S.analyst = { since: S.month };
@@ -732,5 +734,5 @@
   }
 
     root.Sim = { COMPANIES, INDUSTRIES, FUND, GOLD, BOND, ASSETS, ANALYST, ROOMS, SIZES, GRID, COFFEE, FIXED, DOOR, newRun, nextMonth, info, view, quoteBuy, buy, quoteSell, sell,
-    maxVenture, venture, worth, invested, holdings, goalNext, clientRoom, feeNow, billsNow, yearReport, hire, letGo, buyDesk, steps, buyRoom, slice, buyAmount, sellPart, analystDesk };
+    maxVenture, venture, worth, invested, holdings, goalNext, clientRoom, paying, feeNow, billsNow, yearReport, hire, letGo, buyDesk, steps, buyRoom, slice, buyAmount, sellPart, analystDesk };
 })(typeof window === 'undefined' ? globalThis : window);

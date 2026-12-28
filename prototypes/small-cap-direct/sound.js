@@ -27,8 +27,8 @@ window.Sound = (() => {
   /** Small sounds first, so the first tap is not the last to be heard. */
   async function load() {
     while (!window.SOUNDS) await new Promise(r => setTimeout(r, 100)); const names = Object.keys(SOUNDS).sort((a, b) => (a in BED) - (b in BED));
-    for (const n of names) await Promise.all(SOUNDS[n].map(async ([gain, code], k) => { try { const b = await decode(bytes(code)), d = b.getChannelData(0); let i = 0; if (!(n in BED)) while (i < d.length && Math.abs(d[i]) < 0.004) i++; (takes[n] = takes[n] || [])[k] = { b, gain, from: i / b.sampleRate }; } catch (e) { /* one lost take is not worth a silent game */ } }));
-    for (const n in takes) takes[n] = takes[n].filter(Boolean); window.SOUNDS = null; ready = true; // the text is no longer needed
+    for (const n of names) { const got = []; await Promise.all(SOUNDS[n].map(async ([gain, code], k) => { try { const b = await decode(bytes(code)), d = b.getChannelData(0); let i = 0; if (!(n in BED)) while (i < d.length && Math.abs(d[i]) < 0.004) i++; got[k] = { b, gain, from: i / b.sampleRate }; } catch (e) { /* one lost take is not worth a silent game */ } })); takes[n] = got.filter(Boolean); } // a sound can be asked for only once all its takes are in
+    window.SOUNDS = null; ready = true; // the text is no longer needed
   }
   /** Plays one take of a sound, never the same one twice running. more: { after, soft (0..1), side (-1..1) } */
   function play(name, more = {}) {
@@ -65,5 +65,7 @@ window.Sound = (() => {
   function mute(m) { muted = m; if (out) out.gain.setTargetAtTime(m ? 0 : v('volume') * db(4), ac.currentTime, 0.03); }
   /** Silence while the page is hidden. */
   const rest = () => { if (ac && ac.state === 'running') ac.suspend(); }, wake = () => { if (ac && ac.state !== 'running') ac.resume(); };
-  return { start, play, big, update, mute, rest, wake, get muted() { return muted; }, get ready() { return ready; }, get storm() { return storm; }, log, takes, context: () => ac };
+  /** A sound that fails must never stop a tap from doing its work. */
+  const safe = f => (...a) => { try { return f(...a); } catch (e) { return false; } };
+  return { start: safe(start), play: safe(play), big: safe(big), update: safe(update), mute, rest, wake, get muted() { return muted; }, get ready() { return ready; }, get storm() { return storm; }, log, takes, context: () => ac };
 })();

@@ -15,7 +15,7 @@ body { font: 400 1rem/1.35 ui-rounded, "SF Pro Rounded", system-ui, -apple-syste
 button { font: inherit; color: inherit; border: 0; background: none; text-align: inherit; cursor: pointer; touch-action: none; pointer-events: auto; }
 button:focus { outline: none; } button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 7px var(--gold); }
 h1, h2, h3, b { font-weight: 700; } i { font-style: normal; } [hidden] { display: none !important; }
-.n { font-variant-numeric: tabular-nums; } .up { color: var(--pine); } .dn { color: var(--brick); } .soft { color: var(--walnut); } .end { margin-left: auto; text-align: right; }
+.n { font-variant-numeric: tabular-nums; } i .n { white-space: nowrap; } .large i .n { white-space: normal; } .up { color: var(--pine); } .dn { color: var(--brick); } .soft { color: var(--walnut); } .end { margin-left: auto; text-align: right; }
 .dark .up, .strip .up { color: var(--mint); } .dark .dn, .strip .dn { color: var(--coral); }
 .logo { display: block; flex: none; border-radius: 21%; } .sign { display: block; flex: none; }
 

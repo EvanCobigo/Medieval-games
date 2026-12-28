@@ -9,9 +9,9 @@ const events = [], $ = UI.$, calm = !!(window.matchMedia && matchMedia('(prefers
 
 // ---- State. S is the firm and is saved; A is what is on screen now (of it, only the hints already seen are saved).
 let S, scene = 'title', saved = null;
-const fresh = () => ({ screen: 'office', back: [], order: [], sheet: null, paused: false, hold: true, skip: false, acc: 0, ev: null, also: [], after: null, note: null, undo: null, arrive: null, count: null, soon: null, ask: false, erase: false, rowGuard: {},
+const fresh = () => ({ screen: 'office', back: [], order: [], sheet: null, paused: false, hold: true, skip: false, acc: 0, ev: null, also: [], after: null, note: null, undo: null, arrive: null, count: null, soon: null, ask: false, erase: false, rowGuard: {}, turned: -9,
   card: null, dive: null, visit: null, touched: -99, hint: null, openT: 0, home: true });
-const A = { sel: FUND, range: 1, size: 0, year: null, t: 0, wt: 0, guard: 0, seen: {}, ...fresh() };
+const A = { sel: FUND, range: 1, size: 0, year: null, t: 0, wt: 0, guard: 0, guardMost: 0, seen: {}, ...fresh() };
 const sfx = (n, more) => Sound.play(n, more), tapped = () => sfx('tap');
 const setMuted = m => Sound.mute(m);
 
@@ -78,7 +78,7 @@ const POP = ['over', 'done', 'year', 'crash', 'warn', 'goal'];
 function turn() {
   if (S.phase !== 'month') return; office(); A.sheet = null; if (A.card) closeCard();
   const before = Sim.invested(S), won = () => S.youLog[S.youLog.length - 1] >= S.fundLog[S.fundLog.length - 1], ev = Sim.nextMonth(S), has = t => ev.find(e => e.type === t);
-  Object.assign(A, { acc: 0, note: null, undo: null, hold: S.head.wait, paused: false, count: { from: 0, at: A.t } }); dirty = true; for (const e of ev) events.push(e.type);
+  Object.assign(A, { acc: 0, note: null, undo: null, hold: S.head.wait, paused: false, turned: A.t, count: { from: 0, at: A.t } }); dirty = true; for (const e of ev) events.push(e.type);
   const pops = ev.filter(e => POP.includes(e.type)).sort((a, b) => POP.indexOf(a.type) - POP.indexOf(b.type)), e = pops[0]; A.ev = e || null; A.also = [];
   if (e) { A.sheet = e.type === 'over' || e.type === 'done' ? 'end' : e.type === 'year' ? 'year' : 'stop'; if (e.type === 'year') A.also = pops.slice(1); A.skip = false; events.push('popup:' + A.sheet); } if (has('year')) A.year = has('year').report; if (A.hold) A.skip = false;
   if (S.phase !== 'month') A.hold = false;
@@ -87,6 +87,7 @@ function turn() {
     Sound.big(loud, { staff: World.inside.people.filter(p => p.on).length > 1, won: S.phase === 'done' && won(), phone: S.rooms.includes('bram') });
   }
   $('say').textContent = `${when(S.month)}. ${S.head.text}. The firm made ${signed(S.made.total)}.`;
+  if (S.made.sold > 0 && S.head.type !== 'forced' && !A.skip) note(`No cash for the rent, so ${usd(S.made.sold)} of what you own was sold.`);
   const div = has('div'), goal = has('goal'), shot = has('venture'), bust = ev.find(q => q.type === 'bust' && q.amount < 0); if (div) { World.visit('post'); World.react('div'); }
   arrivals(World.sync(S));
   if (has('crash')) A.soon = { at: A.t + (Sound.ready && !Sound.muted ? 0.35 : 0), run: () => World.react('crash') }; // with the thunder
@@ -148,7 +149,7 @@ const DO = {
   made() { tapped(); if (A.card) closeCard(); A.sheet = 'month'; }, lastyear() { tapped(); A.also = []; A.sheet = 'year'; }, pause() { if (S.phase !== 'month') return; tapped(); if (waits()) goOn(); else { A.paused = true; save(true); } },
   mute() { setMuted(!Sound.muted); tapped(); save(); }, home() { tapped(); if (A.card) closeCard(true); Cam.home(); }, zoomin() { zoomBy(1); }, zoomout() { zoomBy(-1); }, turnleft() { turnBy(-1); }, turnright() { turnBy(1); },
   trade() { tapped(); go('trade'); }, grow() { tapped(); if (A.card) closeCard(); A.sheet = 'grow'; }, next() { tapped(); if (Cam.auto) Cam.leave(); turn(); }, story() { const i = headRow(); tapped(); if (i === null || i >= SHOT) go('trade'); else go('details', { sel: i }); },
-  arrive() { const a = A.arrive; A.arrive = null; A.visit = null; if (!a) return; tapped(); if (target(a.id)) return target(a.id).desk === 0 ? showCard(target(a.id)) : focusOn(a.id); Cam.focus(new THREE.Vector3(a.pos.x, 0, a.pos.z), look.focus_desk, { h: a.kind === 'plaque' ? 1.2 : 0 }); },
+  about() { DO.story(); }, arrive() { const a = A.arrive; A.arrive = null; A.visit = null; if (!a) return; tapped(); if (target(a.id)) return target(a.id).desk === 0 ? showCard(target(a.id)) : focusOn(a.id); Cam.focus(new THREE.Vector3(a.pos.x, 0, a.pos.z), look.focus_desk, { h: a.kind === 'plaque' ? 1.2 : 0 }); },
   close() { tapped(); closeCard(); }, cardprev() { stepCard(-1); }, cardnext() { stepCard(1); }, back() { tapped(); back(); }, undo() { undo(); },
   buy_(i) { trade(i, false); }, sell_(i) { trade(i, true); }, size_(k) { A.size = k; tapped(); save(); }, info_(i) { tapped(); go('details', { sel: i }); }, prev() { stepCo(-1); }, nextco() { stepCo(1); }, range_(k) { A.range = k; tapped(); },
   letgo() { if (!A.ask) { A.ask = true; return tapped(); } A.ask = false; A.undo = null; Sim.letGo(S); World.sync(S); closeCard(); sfx('loss'); note('Odette has left. Her client room goes with her.'); save(true); },
@@ -191,10 +192,18 @@ function bubbles() {
 const free = () => scene === 'play' && S.phase === 'month' && A.screen === 'office' && !A.sheet && !A.card && !A.dive && !Cam.auto, running = () => free() && !A.paused && !A.hold;
 const on3d = () => scene !== 'play' || A.screen === 'office';
 let live = true;
+/** Something new is on screen: taps wait a moment, so a finger already on its way presses nothing it has not seen. */
+function guard(seconds) { A.guard = Math.max(A.guard, A.t + seconds); A.guardMost = A.t + tune.guard_most; }
+/** True for a tap too soon after something changed under it. A hurried tap on something new waits a little more, up to a limit. */
+function early(id) {
+  if (scene !== 'play') return false; if (A.t < A.guard) { A.guard = Math.max(A.guard, Math.min(A.t + tune.tap_guard, A.guardMost)); return true; }
+  if (A.sheet || A.screen !== 'office') return false; const since = A.t - A.turned, i = headRow();
+  return id === 'next' ? since < tune.turn_guard : /^(buy|sell)\d|^(story|about)$/.test(id || '') && (since < tune.tap_guard || id === 'about' && A.t < (A.rowGuard[i] || 0));
+}
 function update(dt) {
   A.t += dt; if (scene === 'play') helpAndHints(dt);
-  const now = A.sheet ? A.sheet + S.month : ''; if (now !== A.face0) { if (/^(stop|year|end)/.test(now + (A.face0 || ''))) A.guard = A.t + tune.tap_guard; A.face0 = now; }
-  if (A.dive && A.t >= A.dive) { go('trade'); A.guard = A.t + tune.tap_guard; }
+  const now = A.sheet ? A.sheet + S.month : A.screen; if (now !== A.face0) { guard(/^(stop|year|end)/.test(now) || /^(stop|year|end)/.test(A.face0 || '') ? tune.tap_guard : tune.turn_guard); A.face0 = now; }
+  if (A.dive && A.t >= A.dive) { go('trade'); guard(tune.tap_guard); }
   if (press && press.hold && !press.held && A.t - press.t >= look.hold_after) { if (press.hold === 'skip') { if (scene === 'play' && S.phase === 'month') { press.held = true; A.skip = true; A.acc = 1; goOn(); } } else { press.held = true; A.seen.look = true; Cam.hold(press.hold); } }
   if (A.skip && (!press || !press.held)) A.skip = false; const skip = A.skip && free(), run = skip || running(); live = !(scene === 'play' && A.paused) || Cam.auto; if (live) A.wt += dt;
   if (run) { A.acc += dt / (skip ? tune.fast_seconds : S.crash > 0 && S.crash <= 6 ? tune.storm_seconds : tune.month_seconds); if (A.acc >= 1) { if (Cam.touching && !skip) A.acc = 1; else turn(); } } // the month waits for your finger to lift
@@ -248,15 +257,14 @@ function touched(button) { Sound.start(); A.touched = A.t; if (Cam.auto) { if (b
 function letGo() { if (!press) return; if (press.el) press.el.classList.remove('down'); document.querySelectorAll('.down').forEach(b => b.classList.remove('down')); if (press.held) { if (press.hold === 'skip') { A.skip = false; dirty = true; } else Cam.hold(null); } press = null; }
 $('ui').addEventListener('pointerdown', e => {
   if (press) return; touched(true); const b = e.target.closest('[data-id]');
-  if (scene === 'play' && A.t < A.guard) { A.guard = A.t + tune.tap_guard; return; } // hurried taps never press what has only just appeared
-  if (!b || e.button) return; const id = b.dataset.id; press = { id, el: b, on: true, pid: e.pointerId, t: A.t, hold: HOLD[id], r: b.getBoundingClientRect() }; b.classList.add('down');
+  if (!b || e.button) return void early(); const id = b.dataset.id, soon = early(id); if (soon && !(HOLD[id] && A.screen === 'office' && !A.sheet)) return; press = { id, soon, el: b, on: true, pid: e.pointerId, t: A.t, hold: HOLD[id], r: b.getBoundingClientRect() }; b.classList.add('down');
   try { b.releasePointerCapture(e.pointerId); } catch (q) { /* it was not held */ }
 });
 const slip = (e, r) => { const d = look.button_slip; return e.clientX < r.left - d || e.clientX > r.right + d || e.clientY < r.top - d || e.clientY > r.bottom + d; };
 addEventListener('pointermove', e => { if (press && e.pointerId === press.pid && slip(e, press.r)) letGo(); });
-addEventListener('pointerup', e => { lastUp = performance.now(); if (scene === 'play') A.touched = A.t; if (!press || e.pointerId !== press.pid) return; const p = press, ok = !slip(e, p.r) && !p.held; letGo(); if (ok && find(p.id)) act(p.id); }, true);
+addEventListener('pointerup', e => { lastUp = performance.now(); if (scene === 'play') A.touched = A.t; if (!press || e.pointerId !== press.pid) return; const p = press, ok = !slip(e, p.r) && !p.held && !p.soon; /* too soon for a tap, but holding still works */ letGo(); if (ok && find(p.id)) act(p.id); }, true);
 addEventListener('pointercancel', e => { lastUp = performance.now(); if (press && e.pointerId === press.pid) letGo(); }, true);
-$('ui').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b || performance.now() - lastUp < 700) return; touched(true); if (scene === 'play' && A.t < A.guard) return; act(b.dataset.id); }); // a keyboard or a screen reader
+$('ui').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b || performance.now() - lastUp < 700) return; touched(true); if (early(b.dataset.id)) return; act(b.dataset.id); }); // a keyboard or a screen reader
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => { if (on3d()) e.preventDefault(); }, { passive: false }); document.addEventListener('contextmenu', e => e.preventDefault());
 
 function key(code) {

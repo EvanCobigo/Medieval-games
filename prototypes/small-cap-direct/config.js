@@ -17,6 +17,8 @@ window.CONFIG = {
   // What stays on screen, in seconds
   note_seconds: { value: 6, min: 1, max: 20, step: 0.5 },       // a line about what you just did
   count_seconds: { value: 2.2, min: 0, max: 10, step: 0.2 },    // this month's number counting up
+  turn_guard: { value: 0.3, min: 0, max: 1.5, step: 0.05 },    // the same for a page just opened, and for Next month right after a month turns
+  guard_most: { value: 1, min: 0.2, max: 3, step: 0.1 },         // hurried taps cannot make a pop-up wait longer than this
   tap_guard: { value: 0.45, min: 0, max: 1.5, step: 0.05 },     // something new ignores taps this long, so nothing is pressed by accident
 
   // One tap trades: a share of the firm
@@ -48,7 +50,8 @@ window.CONFIG = {
   bond_rate: { value: 0.04, min: 0, max: 0.15, step: 0.005 },   // a year
 
   // Client money
-  client_fee: { value: 0.02, min: 0, max: 0.05, step: 0.0025 },  // a year, on the share of your own money that is invested
+  client_fee: { value: 0.02, min: 0, max: 0.05, step: 0.0025 },  // a year, on client money
+  client_half: { value: 0.5, min: 0.1, max: 1, step: 0.05 },     // clients pay in full once this share of your money is invested; below it they pay less
   room_desk: { value: 75000, min: 0, max: 500000, step: 5000 },  // client money one desk can look after
   room_analyst: { value: 125000, min: 0, max: 500000, step: 5000 },
   client_look: { value: 36, min: 6, max: 120, step: 6 },         // clients judge you on this many months
