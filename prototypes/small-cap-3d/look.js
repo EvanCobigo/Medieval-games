@@ -148,5 +148,6 @@ Object.assign(LOOK, {
 
   // Pictures a second
   rate_run: { value: 30, min: 10, max: 60, step: 5 },
+  early: { value: 0.004, min: 0, max: 0.008, step: 0.001 },    // a refresh this many seconds early still counts
   rate_sheet: { value: 15, min: 5, max: 60, step: 5 },
 });

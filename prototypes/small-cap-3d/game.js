@@ -101,7 +101,7 @@ function setSpeed(v) { if (S.phase !== 'month') return; A.speed = v; sfx.tap(); 
 function turn() {
   if (S.phase !== 'month') return;
   const cash = S.cash, before = Sim.invested(S), ev = Sim.nextMonth(S), fast = A.speed === FAST;
-  A.acc = 0; A.note = null; A.tip = null; A.dcash = { v: S.cash - cash, until: A.wt + tune.cash_seconds }; dirty = true;
+  A.acc = 0; A.note = null; A.tip = null; A.dcash = { v: S.cash - cash, until: A.t + tune.cash_seconds }; dirty = true;
   hear(ev, fast); arrivals(World.sync(S)); feel(before, ev, fast); save(!fast);
 }
 const RANK = { bust: 9, list: 5, div: 7, jump: 4, wave: 4, offer: 3, news: 1 };
@@ -296,10 +296,11 @@ function update(dt) {
     if (A.acc >= 1) { if (Cam.touching) A.acc = 1; else turn(); } // the month waits for your finger to lift
   }
   if (A.tip && A.t > A.tip.until) { A.tip = null; dirty = true; }
+  if (A.dcash && A.t >= A.dcash.until) { A.dcash = null; dirty = true; } if (A.shake && A.t >= A.shake.until) { A.shake = null; dirty = true; }
   if (press && press.hold && !press.held && A.t - press.t >= look.hold_after) { press.held = true; if (press.hold === 'left' || press.hold === 'right') A.seen.turn = true; else A.seen.look = true; Cam.hold(press.hold); }
   if (A.visit && scene === 'play') visitSoon();
   if (on3d()) {
-    Cam.update(dt); World.update(live ? dt : 0, S, { k: scene === 'play' ? A.acc : 0.5, fast: run && A.speed === FAST, quiet: calm });
+    Cam.update(dt); World.update(live ? dt : 0, S, { k: scene === 'play' ? A.acc : 0.5, fast: run && A.speed === FAST, quiet: calm, real: STEP });
     const f = A.card && target(A.card), a = Cam.focused; World.view(Cam.state.yaw, f && f.kind !== 'area' ? f.pos : a && Cam.auto ? a.pos : null);
   }
 }
@@ -321,13 +322,14 @@ function draw(force) {
   if (dirty) paint(); if (!on3d()) return; const m = $('mline'); if (m) m.style.transform = `scaleX(${A.acc.toFixed(3)})`;
   World.render(Cam.camera); bubbles();
 }
-let last, acc = 0, lastDraw = -1, lastText = 0;
+let last, acc = 0, lastDraw = -1, lastText = 0, drawnSheet = null;
 function tick() {
-  const now = clock.now(); acc += Math.min(now - last, 0.25); last = now; let n = 0; while (acc >= STEP) { update(STEP); acc -= STEP; n++; } if (!n) return;
-  if (now - lastText > 0.25) { lastText = now; if (on3d() && (live || A.card || A.shake || A.dcash)) dirty = true; }
+  const now = clock.now(); acc += Math.min(now - last, 0.25); last = now; let n = 0; while (acc >= STEP - look.early) { update(STEP); acc -= STEP; n++; } if (!n) return; // a refresh that comes a little early still counts, and the difference is kept
+  if (now - lastText > 0.25) { lastText = now; if (on3d() && live) dirty = true; }
   if (!on3d()) { if (dirty) paint(); return; }
-  const gap = Cam.moving() ? 0 : A.sheet ? 1 / look.rate_sheet : live || World.busy() ? 1 / look.rate_run : Infinity;
-  if (gap !== Infinity ? now - lastDraw >= gap - 0.004 : dirty) { lastDraw = now; draw(); }
+  if (drawnSheet !== A.sheet) { drawnSheet = A.sheet; lastDraw = now; return draw(); } // a sheet shows at once
+  const gap = scene === 'play' && Cam.moving() ? 0 : A.sheet ? 1 / look.rate_sheet : live || World.busy() ? 1 / look.rate_run : Infinity;
+  if (gap !== Infinity ? now - lastDraw >= gap - look.early : dirty) { lastDraw = gap && gap !== Infinity ? Math.max(lastDraw + gap, now - gap) : now; draw(); }
 }
 function frame() { tick(); requestAnimationFrame(frame); }
 

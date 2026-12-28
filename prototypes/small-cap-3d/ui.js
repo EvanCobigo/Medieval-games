@@ -95,7 +95,7 @@ function barChart(w, h, v) {
 // ---- The office: every control floats by itself over the world
 const goalPart = () => { const w = Sim.worth(S), g = Sim.goalNext(S); return g ? { f: Math.max(0, Math.min(1, (w - g.from) / (g.target - g.from))), t: round$(g.target) } : null; };
 function money(strip) {
-  const w = Sim.worth(S), g = goalPart(), d = A.dcash, flash = d && A.wt < d.until && Math.round(d.v), shape = strip ? 'part' : 'pill', here = A.screen === 'worth';
+  const w = Sim.worth(S), g = goalPart(), d = A.dcash, flash = d && Math.round(d.v), shape = strip ? 'part' : 'pill', here = A.screen === 'worth';
   const said = `Cash ${usd(S.cash)}`, tight = flash && UI.wide(`${said} ▲${signed(d.v)}`, 14, 1) > vw() - 196;
   return `<button type="button" class="${shape} worth ${w < tune.warn_worth ? 'warn' : ''}" data-id="worth" ${here ? 'aria-disabled="true"' : ''} aria-label="The firm is worth ${usd(w)}. Cash ${usd(S.cash)}."><b class="n">${usd(w)}${w < tune.warn_worth ? ' !' : ''}</b><span class="n">${tight ? usd(S.cash) : said}${flash ? ` <i class="${d.v < 0 ? 'dn' : 'up'}">${mark(d.v)}${signed(d.v)}</i>` : ''}</span></button>
   <button type="button" class="${shape} date" data-id="date" ${here ? 'aria-disabled="true"' : ''} aria-label="${S.phase === 'done' ? 'Year 20, done' : when(S.month)}. ${g ? 'Next goal ' + g.t : 'All goals met'}."><b>${S.phase === 'done' ? 'Year 20, done' : when(S.month)}</b><span class="n">${g ? `<i class="bar"><i style="width:${Math.round(g.f * 100)}%"></i></i>Goal ${g.t}` : 'All goals met'}</span>${S.phase === 'month' ? `<i class="mline"><i id="mline" style="transform:scaleX(${A.acc.toFixed(3)})"></i></i>` : ''}</button>`;

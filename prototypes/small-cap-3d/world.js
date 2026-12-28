@@ -473,7 +473,7 @@ window.World = (() => {
 
   /** Moves the world on. dt 0 holds everyone still, but walls, reactions and things popping in still finish. */
   function update(dt, S, o) {
-    o = o || {}; const now = performance.now() / 1000; real = Math.max(dt, lastReal ? Math.min(0.1, now - lastReal) : 0.016); lastReal = now; S0 = S; quiet = !!o.quiet; speed = o.fast ? v('fast_speed') : 1; const d = Math.min(0.1, dt) * speed; alive = false; if (!skel || !nick) return;
+    o = o || {}; const now = performance.now() / 1000; real = o.real || Math.max(dt, lastReal ? Math.min(0.1, now - lastReal) : 0.016); lastReal = now; S0 = S; quiet = !!o.quiet; speed = o.fast ? v('fast_speed') : 1; const d = Math.min(0.1, dt) * speed; alive = false; if (!skel || !nick) return;
     if (d > 0) { clock += d; tortoise(S, d); traffic(d); alive = true; } nick.pos.set(nick.x, 0, nick.z); used.box = used.letter = used.can = used.leaf = false;
     for (const a of people) {
       if (!a.on) { draw(a); continue; } const rt = Math.max(d, a.react ? real : 0); a.bubble -= Math.max(d, a.react ? real : 0); if (a.sayT > 0) a.sayT -= real;
@@ -485,7 +485,9 @@ window.World = (() => {
     if (d > 0) { blink += d; const on = blink % 1.6 < 0.9 ? 0 : 1; U.uTintC.value[4].set(0.02, 0.04, 0.06, on * 0.85); }
     if (lightFx) alive = true; light(S.month, o.k, real); if (alive) moved = true;
   }
+  let warm = false;
   function render(camera) {
+    if (!warm) { warm = true; const was = ghostMesh.visible; ghostMesh.visible = true; renderer.compile(scene, camera); ghostMesh.visible = was; } // so placing a desk never waits
     frame++; const cast = moved && (frame % Math.max(1, v('shadow_every')) === 0 || dirty); if (cast) { renderer.shadowMap.needsUpdate = true; moved = false; } renderer.render(scene, camera); dirty = false;
     if (cast || !stats.calls) { stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles; } // counted on frames that also redraw shadows, the dear ones
   }
