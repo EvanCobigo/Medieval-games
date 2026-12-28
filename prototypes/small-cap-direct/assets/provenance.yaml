@@ -1,0 +1,651 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+- path: vendor/three.min.js   # three.js with BufferGeometryUtils, bundled by esbuild 0.28.2 into one plain script
+  origin: plugin
+  source: {vendor: "three.js authors", product: "three 0.187.0", url: "https://www.npmjs.com/package/three/v/0.187.0"}
+  licence: {id: MIT}
+  date: 2026-12-28
+  ships: true
+- path: vendor/three-LICENSE.txt
+  origin: plugin
+  source: {vendor: "three.js authors", product: "three 0.187.0", url: "https://www.npmjs.com/package/three/v/0.187.0"}
+  licence: {id: MIT}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds.js   # the files below as text, for the page
+  origin: code
+  tool: "make_sounds.py"
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-7.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 7, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/tap-8.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design click/trackpad, take 8, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/no-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design toggle/rocker_off, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/no-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design toggle/rocker_off, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/no-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design toggle/rocker_off, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/buy-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design stapler/desk, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/buy-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design stapler/desk, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/buy-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design stapler/desk, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/buy-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design stapler/desk, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/gain-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design coin/cup, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/loss-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design paper/ball, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/undo-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design slide/paper, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/undo-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design slide/paper, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/undo-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design slide/paper, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/undo-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design slide/paper, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-7.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 7, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/month-8.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design next/page, take 8, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/news-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design notify/knock, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/warn-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design warning/knock, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/warn-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design warning/knock, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/year-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/shut, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/year-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/shut, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/goal-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design cash_register/open, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clap-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design applause/audience, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clap-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design applause/audience, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/crash-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design thunder/crack, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/crash-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design thunder/crack, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/hire-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design door/shut, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/hire-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design door/shut, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/hire-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design door/shut, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/place-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/place, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/place-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/place, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/place-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/place, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/place-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design book/place, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/drawer-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design open/drawer, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/drawer-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design open/drawer, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/drawer-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design open/drawer, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-7.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 7, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/type-8.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design keyboard/desktop, take 8, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/phone-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design phone/ring, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/phone-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design phone/ring, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-5.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 5, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-6.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 6, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-7.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 7, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/step-8.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design step/floorboard, take 8, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clock-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design clock/mechanical, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clock-2.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design clock/mechanical, take 2, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clock-3.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design clock/mechanical, take 3, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/clock-4.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design clock/mechanical, take 4, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/end-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design gavel/strike, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/bed_room-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design room_tone/quiet, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/bed_street-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design city/distant, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+- path: assets/sounds/bed_tense-1.mp3
+  origin: code
+  tool: "Earshot 1.0.0, design wind/gale, take 1, cut and levelled by make_sounds.py"
+  source: {vendor: "Leonxlnx", product: "Earshot, rebuilt in code from public-domain recordings", url: "https://github.com/Leonxlnx/earshot/tree/613c86743cc912c1dbbbf7a8c54ac472184b5b05"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-28
+  ships: true
+# Models and logos are made in code by this game's own files. There are no picture files.

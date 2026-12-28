@@ -1,7 +1,7 @@
 <!-- PROTOTYPE - NOT FOR PRODUCTION -->
 # Small Cap, the simpler loop: builder's notes
 
-Status: waiting for the owner's OK. Nothing here is built. The checkpoint `../small-cap-3d/` is never edited.
+Status: approved by the owner and built. Changed while building: months are never cut short by a pop-up; a December crash or goal goes into the year summary; reading companies is no longer required to beat the same mix unread (see `brief.md`). The checkpoint `../small-cap-3d/` is never edited.
 The game-designer agent could not start (a script its setup runs needs approval), so the main session wrote this to the same brief.
 
 **The loop:** read one headline, make one decision, watch what happens, grow the office.
@@ -18,11 +18,11 @@ Five full 240-month runs through the real screens, one sell and two buys each Ja
 Office at rest: net worth, this month, date, next goal, the headline card, Trade, Grow, Next month, and the round camera and mute buttons.
 
 ## The one headline, first match wins
-1 crash. 2 a firm you own closed. 3 a jump in something you own. 4 an industry move that hits something you own. 5 a rumour about something you own. 6 a jump elsewhere. 7 an industry move elsewhere. 8 a rumour elsewhere. 9 a new long shot or a new firm on the market. 10 "A quiet month."
+1 crash. 2 a firm you own closed. 3 a jump in something you own. 4 an industry move that hits something you own. 5 a rumor about something you own. 6 a jump elsewhere. 7 an industry move elsewhere. 8 a rumor elsewhere. 9 a new long shot or a new firm on the market. 10 "A quiet month."
 Ties: the one with the most of your money in it, then the biggest move. The rest is not shown, but price changes are always in the list.
 Average months a run that each leads (200 runs, fund plus five companies): 2.9, 0.7, 45, 18, 90, 22, 2, 38, 5, 12.
 
-The card: logo, headline in plain news words, this month's price move, and one fact (last reported profit up or down, or "Deep in debt" when it owes more than 1.4 years of profit). Rumours start with "Rumour:". The buttons are Buy, and Sell if you own it. All of it is already known and already in the price. Nothing speaks of the future.
+The card: logo, headline in plain news words, this month's price move, and one fact (last reported profit up or down, or "Deep in debt" when it owes more than 1.4 years of profit). Rumors start with "Rumor:". The buttons are Buy, and Sell if you own it. All of it is already known and already in the price. Nothing speaks of the future.
 
 ## Trading
 - Trade opens the list. Each row has its own Buy button, and a Sell button if you own it. Two taps from the office. From the headline card, one.
@@ -49,7 +49,7 @@ Odette and the third desk are open from the start. The rest open at the net wort
 3. `reinvest` always on.
 4. `S.rooms`, `buyRoom`, room counted in `clientRoom`; desks placed on fixed tiles.
 5. `S.h.last month's parts` for the four lines.
-6. Events for rumours, jumps and industry moves carry `up`. New headline words. The number and order of random rolls must not change, so a seed stays the same market.
+6. Events for rumors, jumps and industry moves carry `up`. New headline words. The number and order of random rolls must not change, so a seed stays the same market.
 7. New save version and new key, `small-cap-direct-1`.
 
 ## What the balance test already says (scratch copy, 300 runs a habit, whole firm)
