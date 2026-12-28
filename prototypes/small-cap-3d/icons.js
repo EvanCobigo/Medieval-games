@@ -1,0 +1,50 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Does the twenty-year firm feel better as a real 3D office you can move around in?
+// Date: 2026-12-28
+// Original flat drawings: a logo for every company and thing you can own (48 x 48), and the small control icons (24 x 24).
+window.Icons = (() => {
+  const C = LOOK.C, p = (c, d, more = '') => `<path fill="${C[c]}" d="${d}" ${more}/>`, o = (c, x, y, r) => `<circle fill="${C[c]}" cx="${x}" cy="${y}" r="${r}"/>`, e = (c, x, y, a, b, t = 0) => `<ellipse fill="${C[c]}" cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${t} ${x} ${y})"/>`;
+  const r = (c, x, y, w, h, q = 0) => `<rect fill="${C[c]}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}"/>`, l = (c, d, w) => `<path fill="none" stroke="${C[c]}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`, g = (t, ...a) => `<g transform="${t}">${a.join('')}</g>`;
+  const LOGO = {
+    BTBY: ['brick', p('sand', 'M6 29C6 18 14 13 24 13S42 18 42 29C42 36 36 39 24 39S6 36 6 29Z'), p('oak', 'M6 29C13 33 35 33 42 29C42 36 36 39 24 39S6 36 6 29Z'), p('gold', 'M13 14L24 8L35 14V18A2.3 2.3 0 0 1 30.4 18V17.6L26.6 19.7V26A2.6 2.6 0 0 1 21.4 26V19.7L13 15.5Z')],
+    GLUG: ['night', g('rotate(24 24 24)', r('mint', 16, 17, 16, 25, 5), r('mint', 20, 8, 8, 13, 2), r('gold', 19, 4, 10, 5, 2), r('paper', 16, 25, 16, 9)), o('paper', 11, 17, 3.6), o('paper', 7.5, 27, 2.4), o('paper', 16, 8, 2.4)],
+    VOLQ: ['ink', p('sky', 'M13 35C9 20 21 6 42 5C43 22 33 36 19 37Z'), l('gold', 'M35 12L25 18L29 23L18 27L21 32L8 43', 3.6)],
+    TNKR: ['plum', r('mist', 22, 14, 4, 6), o('gold', 24, 10, 6), r('mist', 10, 18, 28, 22, 6), r('mist', 5, 25, 38, 8, 3), o('ink', 18, 27, 3.6), o('ink', 30, 27, 3.6), r('ink', 18, 34, 12, 2.6, 1.3)],
+    MPUP: ['night', p('cream', 'M27 5A19 19 0 1 0 38 40L31 33A13 13 0 0 1 27 5Z'), o('cream', 33, 31, 9.5), e('oak', 27, 29, 4, 7.5, 24), e('cream', 40, 34, 5, 4), o('ink', 43.4, 32.4, 2.2), l('ink', 'M34 29.5Q36 31.5 38 29.5', 1.9)],
+    LOOP: ['sky', l('brick', 'M3 38H22C42 38 40 8 24 8C8 8 6 38 26 38H45', 4.4), r('ink', 31, 27.5, 13, 7, 2.5), r('gold', 31, 23.5, 13, 7, 2.5), o('ink', 34.5, 35, 2.2), o('ink', 40.5, 35, 2.2)],
+    SALT: ['blue', r('cream', 9, 19, 9, 7, 1), r('cream', 19.5, 19, 9, 7, 1), r('cream', 14, 11, 9, 7, 1), p('cream', 'M31 10H39V26H31Z'), p('brick', 'M4 27H44L38 39H10Z'), p('sky', 'M2 38Q7 32.5 12 37T22 37T32 37T42 37L46 34V48H2Z')],
+    LARK: ['sky', p('paper', 'M12 23C7 23 3 20 1.5 13C6 15 9 14 13 16Z'), p('paper', 'M36 23C41 23 45 20 46.5 13C42 15 39 14 35 16Z'), p('paper', 'M13 28C9 28.5 6 27 4 23C8 24 10 22 13 23Z'), p('paper', 'M35 28C39 28.5 42 27 44 23C40 24 38 22 35 23Z'), p('brick', 'M24 4C33 4 38 11 38 18C38 26 30 30 28 35H20C18 30 10 26 10 18C10 11 15 4 24 4Z'), p('paper', 'M24 4C29.5 10 29.5 26 26 35H22C18.5 26 18.5 10 24 4Z'), r('walnut', 19.5, 37, 9, 7, 2)],
+    FERN: ['cream', l('leaf', 'M24 27C22 15 28 6 35 8C42 10 40 19 34 17.5C31.5 16.5 32.5 13 35 13.5', 3.6), e('leaf', 17.5, 19, 5.5, 2.6, 28), e('leaf', 18.5, 12, 5.5, 2.6, 40), e('leaf', 25, 5.5, 4.5, 2.2, 62), e('leaf', 29.5, 23, 5, 2.5, -24), r('teal', 18.5, 24, 11, 7, 1.5), r('teal', 13, 28, 22, 17, 5), r('paper', 17, 33, 14, 7, 1.5)],
+    MEND: ['plum', r('sky', 16, 4, 16, 5, 2.5), p('sky', 'M19 6H29V18L40 37C42 41 39.5 44 36 44H12C8.5 44 6 41 8 37L19 18Z'), g('rotate(-28 24 31)', r('blush', 11.5, 26.5, 25, 9.5, 4.7), r('paper', 20, 26.5, 8, 9.5))],
+    KETL: ['umber', l('mist', 'M14 16C14 3 34 3 34 16', 3.4), p('mist', 'M33 25L44 14L41 12L30 19Z'), p('mist', 'M9 31C9 20 15 14 24 14S39 20 39 31Z'), r('gold', 20.5, 11, 7, 4, 2), p('orange', 'M6 44L8 36L14 34L18 38L17 44Z'), p('orange', 'M18.5 44L19 37L25 34.5L30 38L29.5 44Z'), p('orange', 'M31 44L32 37L37 34L42 38L42 44Z')],
+    GUST: ['sky', p('leaf', 'M0 48V42C10 31 38 31 48 42V48Z'), p('cream', 'M20 40L22.4 17H25.6L28 40Z'), ...[18, 108, 198, 288].map(a => g(`rotate(${a} 24 17)`, p('brick', 'M23 17L21 1.5H28L25.5 17Z'))), o('cream', 24, 17, 2.8)],
+    PLMP: ['gold', e('leaf', 24, 24, 20, 13.5, -38), ...[[16, 24], [24, 17], [31, 20], [22, 28], [30, 11.5], [15, 33], [27, 34], [36, 14]].map(q => o('pine', q[0], q[1], 1.9)), l('mint', 'M12 24Q15 16 23 11', 2.6)],
+    NIBB: ['teal', o('cream', 23, 13, 9), p('cream', 'M17 19H29L35 37H11Z'), r('gold', 8, 36, 30, 7, 3.5), o('teal', 35, 7.5, 4.6), o('teal', 32, 14, 4.6), o('teal', 36, 20, 5.4)],
+    KITE: ['blue', l('cream', 'M22 30C16 32 24 36 19 38', 2.4), p('gold', 'M28 3L41 15L22 31L16 13Z'), p('brick', 'M28 3L22 31L16 13Z'), p('brick', 'M28 3L41 15L24.7 17Z'), p('cream', 'M9 33H24V38H18.5A6.5 6.5 0 1 1 9 33Z'), o('blue', 12.6, 39.4, 2.3)],
+    TRAM: ['pine', r('gold', 21, 3, 6, 6, 1), r('cream', 9, 7, 30, 32, 7), r('night', 13.5, 13, 21, 11, 2.5), o('gold', 16, 31, 3.7), o('gold', 32, 31, 3.7), r('night', 21, 29.5, 6, 3, 1.5), r('cream', 5, 41, 38, 3, 1.5)],
+    BRIS: ['blush', g('rotate(38 24 24)', r('teal', 21, 18, 6, 30, 3)), ...[0, 60, 120, 180, 240, 300].map(a => g(`rotate(${a} 31 15)`, e('plum', 31, 7.6, 4.3, 5.8))), o('gold', 31, 15, 5)],
+    SUNP: ['orange', ...[-72, -36, 0, 36, 72].map(a => g(`rotate(${a} 24 25)`, r('gold', 22.4, 4.5, 3.2, 6.5, 1.6))), o('gold', 24, 25, 11), p('night', 'M8 25H40V34C40 41 34 45 24 45S8 41 8 34Z'), l('cream', 'M13 30.5H35', 2.2)],
+    FUND: ['cream', l('chestnut', 'M10 27C10 4 38 4 38 27', 3.2), o('brick', 16, 21, 5.6), r('blue', 20.5, 12.5, 9, 9, 1.5), p('leaf', 'M27 27L33.5 15L39 27Z'), p('gold', 'M24 18L29 24L24 30L19 24Z'), p('oak', 'M5 25H43L38.5 43H9.5Z'), r('chestnut', 7.4, 31, 33.2, 2.6), r('chestnut', 9, 36.6, 30, 2.6)],
+    GOLD: ['ink', p('gold', 'M2.5 40L6 27H20L23.5 40Z'), p('gold', 'M24.5 40L28 27H42L45.5 40Z'), p('gold', 'M13.5 25L17 12H31L34.5 25Z'), p('paper', 'M17 12H31L32 15.6H16Z'), p('paper', 'M6 27H20L21 30.6H5Z'), p('paper', 'M28 27H42L43 30.6H27Z')],
+    BOND: ['mist', p('night', 'M4 17L22 5L40 17Z'), r('night', 5, 18.5, 34, 3.4), ...[8, 16.3, 24.6, 32.9].map(x => r('paper', x, 22, 4, 13)), r('night', 3, 35, 38, 5, 1), p('brick', 'M31 36L29 47L35 43.5L41 47L39 36Z'), o('gold', 35, 33.5, 7), o('brick', 35, 33.5, 3.3)],
+    SHOT: ['night', p('teal', 'M0 48V37C8 37 14 33 19 28C26 21 35 19 48 24V48Z'), p('sky', 'M0 48V43C10 43 17 40 23 35C30 29 38 28 48 32V48Z'), g('rotate(-20 25 17)', p('paper', 'M24 4L33 17H15Z'), p('mist', 'M24 4L33 17H24Z'), p('paper', 'M8 17H42L35 27H15Z'))],
+  };
+  const s = (d, w = 2.4) => `<path fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`, f = d => `<path fill="currentColor" d="${d}"/>`;
+  const SIGN = {
+    plus: s('M12 5V19M5 12H19', 2.8), minus: s('M5 12H19', 2.8), turnl: s('M5.5 14A7.2 7.2 0 1 0 8 6.6') + f('M10.6 2.2L10.2 10.4L3.4 6.6Z'), turnr: s('M18.5 14A7.2 7.2 0 1 1 16 6.6') + f('M13.4 2.2L13.8 10.4L20.6 6.6Z'),
+    home: s('M4 11.5L12 4.5L20 11.5M6.5 10V19H17.5V10'), pause: f('M6.5 5H10V19H6.5ZM14 5H17.5V19H14Z'), play: f('M7.5 4.6L19 12L7.5 19.4Z'), fast: f('M3 5.5L12 12L3 18.5ZM12 5.5L21 12L12 18.5Z'),
+    sound: f('M3.5 9.2H7.5L12.5 5V19L7.5 14.8H3.5Z') + s('M15.8 9Q17.8 12 15.8 15M18.6 6.5Q22 12 18.6 17.5', 2), mute: f('M3.5 9.2H7.5L12.5 5V19L7.5 14.8H3.5Z') + s('M16 9.4L21 14.6M21 9.4L16 14.6', 2.2),
+    left: s('M14.5 5.5L8 12L14.5 18.5', 2.8), right: s('M9.5 5.5L16 12L9.5 18.5', 2.8), close: s('M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5', 2.6), news: s('M5 5H19V19H5ZM8.5 9H15.5M8.5 12.5H15.5M8.5 16H12.5', 2),
+    coin: `<circle cx="12" cy="12" r="9" fill="${C.gold}"/><circle cx="12" cy="12" r="5.6" fill="none" stroke="${C.oak}" stroke-width="1.8"/>`, letter: `<rect x="2.5" y="5.5" width="19" height="13.5" rx="2" fill="${C.sand}"/>` + `<path d="M3.5 7L12 13.5L20.5 7" fill="none" stroke="${C.walnut}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    phone: `<path fill="${C.blue}" d="M5 4H9.2L11 9L8.6 10.8A12 12 0 0 0 13.2 15.4L15 13L20 14.8V19C20 20.4 19 21 17.6 20.8C9.6 19.8 4.2 14.4 3.2 6.4C3 5 3.8 4 5 4Z"/>`, cup: `<path fill="${C.brick}" d="M4 9H16V16C16 19 14 20.5 10 20.5S4 19 4 16Z"/><path d="M16 11H18.2A2.4 2.4 0 0 1 18.2 16H16" fill="none" stroke="${C.brick}" stroke-width="2"/><path d="M7.5 6.5V4M12.5 6.5V4" stroke="${C.slate}" stroke-width="1.8" stroke-linecap="round"/>`,
+    zzz: s('M4 13.5H10L4 20H10M12.5 5H20L12.5 13H20', 2.2), leaf: `<path fill="${C.leaf}" d="M4 20C3 9 10 3.5 21 4C21 14.5 15 20 7 18.6Z"/><path d="M4 20.5L14 10.5" stroke="${C.pine}" stroke-width="1.8" stroke-linecap="round"/>`, box: `<path fill="${C.oak}" d="M3.5 8H20.5V20H3.5Z"/><path fill="${C.sand}" d="M5.5 4.5H18.5L20.5 8H3.5Z"/><path fill="${C.paper}" d="M10 8H14V13H10Z"/>`,
+    alert: `<path fill="${C.brick}" d="M10.2 3.5H13.8L13.2 14.5H10.8Z"/><circle cx="12" cy="18.8" r="2.1" fill="${C.brick}"/>`, tick: s('M5 12.5L10 17.5L19 7', 2.8), hand: s('M12 4V19M5.5 12.5L12 19L18.5 12.5', 2.8), desk: f('M2.5 11H21.5V14H2.5ZM4.5 14H7V20.5H4.5ZM17 14H19.5V20.5H17ZM7 3.5H17V9.2H7Z'),
+  };
+  const FACE = `<rect width="48" height="48" fill="${C.sky}"/><path fill="${C.teal}" d="M8 48V43C8 37 14 35 24 35S40 37 40 43V48Z"/><path fill="${C.orange}" d="M8 16C8 6 15 4 24 4S40 6 40 16V32C40 36 36 37 33 36H15C12 37 8 36 8 32Z"/><rect x="13" y="14" width="22" height="22" rx="5" fill="${C.blush}"/><path fill="${C.orange}" d="M12 19C12 11 17 8 24 8S36 11 36 19C28 19 24 17 22 13C20 17 16 19 12 19Z"/><circle cx="19.5" cy="26" r="1.9" fill="${C.ink}"/><circle cx="28.5" cy="26" r="1.9" fill="${C.ink}"/>`;
+  return {
+    keys: Object.keys(LOGO),
+    logo: (key, size = 32) => { const [t, ...d] = LOGO[key] || LOGO.FUND; return `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${C[t]}"/>${d.join('')}</svg>`; },
+    face: (size = 48) => `<svg class="logo" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${FACE}</svg>`,
+    sign: (key, size = 24) => `<svg class="sign" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${SIGN[key] || ''}</svg>`,
+  };
+})();

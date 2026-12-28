@@ -1,0 +1,631 @@
+diff --git a/prototypes/small-cap-rooms/balance_test.js b/prototypes/small-cap-rooms/balance_test.js
+index b5d2aee..ba474e1 100644
+--- a/prototypes/small-cap-rooms/balance_test.js
++++ b/prototypes/small-cap-rooms/balance_test.js
+@@ -11,12 +11,13 @@
+ const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), fs = require('fs'), path = require('path'), vm = require('vm');
+ globalThis.window = globalThis;
+ require('./config.js'); require('./sim.js');
++for (const q of (process.env.TRY || '').split(',').filter(Boolean)) { const [k, v] = q.split('='); globalThis.CONFIG[k].value = Number(v); } // TRY=jump_size=0.2,wild_mood=0.07 tries values without changing the game
+ const { Sim, CONFIG } = globalThis, RUNS = Number(process.argv[2]) || 1000, THREADS = 3, { FUND, GOLD, BOND } = Sim;
+ /** The game this one grew out of, for comparing middle results. */
+ const old = {}; { const box = { window: old, console }; vm.createContext(box); for (const f of ['config.js', 'sim.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../small-cap-direct', f), 'utf8'), box); }
+ 
+ // ---- Limits. A habit "usually loses" when research beats it on more than this share of seeds.
+-const USUALLY = 0.6, SURE = 0.9, MAX_MONTH_R2 = 0.03, MAX_YEAR_R2 = 0.10, MAX_HIT = 0.60, NEAR_TODAY = 0.15, INVITE_BEST = 0.15, LASTS = 0.95, MAX_CHECKED = 0.05;
++const USUALLY = 0.6, SURE = 0.9, MAX_MONTH_R2 = 0.03, MAX_YEAR_R2 = 0.10, MAX_HIT = 0.60, NEAR_OLD = 2, TIMING = 0.6, INVITE_BEST = 0.15, LASTS = 0.95, MAX_CHECKED = 0.05;
+ 
+ const rng = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+ const at = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))], mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+@@ -94,9 +95,32 @@ Object.assign(HABITS, { 'patient headlines, 5%': G => calm(G, 0.05), 'patient he
+   'every rumor': G => { const spare = () => G.cash - G.keep, slice = G.worth / 10; if (G.month === 0 && spare() > 20) G.buy(FUND, spare());
+     for (const q of G.rumors) { if (!G.open(q.i)) continue; if (!q.up) { if (G.has(q.i) > 1) G.sell(q.i, 1); continue; } if (spare() < slice && G.has(FUND)) G.sell(FUND, Math.min(1, slice / G.has(FUND))); const d = Math.min(slice, spare()); if (d > 20) G.buy(q.i, d); }
+     if (spare() > G.worth / 5) G.buy(FUND, spare()); } });
++/** Tricks for a market with slow spells: leave the fund when it looks bad, come back when it looks good. Each says from the fund's own past prices, and the crash story, whether to be in. */
++const timing = (inside, away = BOND, full = { [FUND]: 1 }) => G => { const M = G.mem, H = G.view(FUND).hist; if (M.in === undefined) { M.in = true; M.high = Math.max(...H); } M.high = Math.max(M.high, H[H.length - 1]); if (!M.in) M.low = Math.min(M.low, H[H.length - 1]);
++  const was = M.in; M.in = inside({ in: was, r: k => H[H.length - 1 - k] / H[H.length - 2 - k] - 1, below: 1 - H[H.length - 1] / M.high, up: H[H.length - 1] / M.low - 1, avg: mean(H.slice(-10)), p: H[H.length - 1], crash: G.crash, M, month: G.month }); if (was && !M.in) M.low = H[H.length - 1];
++  toward(G, M.in ? full || equal(G.live, 1) : { [away]: 1 }); };
++const twoUp = q => q.r(0) > 0 && q.r(1) > 0;
++const TIMED = {
++  'timing: out after -5%, back after +2%': timing(q => q.in ? q.r(0) > -0.05 : q.r(0) > 0.02),
++  'timing: out after -10%, back after two up': timing(q => q.in ? q.r(0) > -0.1 : twoUp(q)),
++  'timing: out 10% down, back after two up': timing(q => q.in ? q.below < 0.1 || twoUp(q) : twoUp(q)),
++  'timing: out 10% down, back 10% up': timing(q => q.in ? q.below < 0.1 || q.M.low && q.p > q.M.low * 1.1 : q.up > 0.1),
++  'timing: out 20% down, back after two up': timing(q => q.in ? q.below < 0.2 || twoUp(q) : twoUp(q)),
++  'timing: out 20% down, back 10% from high': timing(q => q.in ? q.below < 0.2 : q.below < 0.1),
++  'timing: 20% down into gold, back 20% up': timing(q => q.in ? q.below < 0.2 || q.M.low && q.p > q.M.low * 1.2 : q.up > 0.2, GOLD),
++  'timing: 10% down into gold, back after two up': timing(q => q.in ? q.below < 0.1 || twoUp(q) : twoUp(q), GOLD),
++  'timing: above the ten month average': timing(q => q.p >= q.avg),
++  'timing: in only after six calm months': timing(q => [0, 1, 2, 3, 4, 5].every(k => Math.abs(q.r(k)) < 0.06)),
++  'timing: in after two calm, out after 8% either way': timing(q => q.in ? Math.abs(q.r(0)) < 0.08 : Math.abs(q.r(0)) < 0.04 && Math.abs(q.r(1)) < 0.04),
++  'timing: out a year on the crash story': timing(q => { if (q.crash) q.M.till = q.month + 12; return q.month >= (q.M.till || 0); }),
++  'timing: in only after a crash story': timing(q => { if (!q.month) q.M.go = false; if (q.crash) q.M.go = true; return q.M.go; }),
++  'timing: in from crash story to new high': timing(q => { if (!q.month) q.M.go = false; if (q.crash) q.M.go = true; else if (q.below <= 0) q.M.go = false; return q.M.go; }),
++  'timing: even spread, out 10% down, back after two up': (G, r) => { const M = G.mem; M.f = M.f || timing(q => q.in ? q.below < 0.1 || twoUp(q) : twoUp(q), BOND, null); M.f(G); },
++};
++Object.assign(HABITS, TIMED);
+ /** Careful, spread-out investing, in three forms. These should win; whether reading beats not reading is printed, not required. */
+ const CAREFUL = ['researched spread', 'spread, no research', 'same mix, no research'];
+-const EXTRA = n => n.startsWith('trick') || n === 'constant, spread'; // on an eighth of the seeds, to keep this under a minute
++const EXTRA = n => n.startsWith('trick') || n === 'constant, spread' ? 8 : n.startsWith('timing') ? 4 : 1; // tricks on an eighth of the seeds, timing on a quarter, to keep this short
+ const NO_STAFF = new Set(['cash only', 'long shots only']); // staff earns them nothing, so they are spared the wage
+ 
+ /** The same habits with a different firm around them: asking someone to join whenever one can, or never leaving the trading desk. */
+@@ -141,7 +165,7 @@ function runHabits(seeds, firm) {
+   for (const name of [...Object.keys(HABITS), ...(firm ? FIRM_ONLY : [])]) {
+     const o = out[name] = { s: [], w: [], y: [], end: [], g1: [], g2: [] };
+     for (const s of seeds) {
+-      if (EXTRA(name) && s % 8 !== 1) continue;
++      if (EXTRA(name) > 1 && s % EXTRA(name) !== 1) continue;
+       let n = 0; o.s.push(s); const S = play(name, s, firm, name === CAREFUL[0] ? (S, ev) => {
+         pace.months++; pace.stories += S.news.filter(e => e.month === S.month && e.month > 0).length; if (ev.some(e => e.type === 'fall')) pace.pauses++; if (ev.some(e => e.pop)) pace.pops++;
+         for (const e of ev) pace.events[e.type] = (pace.events[e.type] || 0) + 1;
+@@ -164,7 +188,7 @@ function runClues(seeds) {
+     while (S.phase === 'month') {
+       const told = Sim.stories(S), done = told.filter(e => e.checked !== null && S.month - e.month < CONFIG.rumor_check.value + 3), way = e => S.news.find(q => q.n === e.n).up ? 1 : -1; // a reader can tell good talk from bad
+       ev = told.filter(e => e.month === S.month && e.month > 0);
+-      const F = Sim.view(S, FUND), row = { p: S.p.slice(), key: S.co.map(c => c.gone === false ? c.key : null), x: [], line: [], fx: [F.pays, ev.some(e => e.type === 'crash') ? 1 : 0, F.year || 0, F.month] };
++      const F = Sim.view(S, FUND), row = { p: S.p.slice(), key: S.co.map(c => c.gone === false ? c.key : null), x: [], line: [], fx: [F.pays, ev.some(e => e.type === 'crash') ? 1 : 0, F.year || 0, F.month, ev.reduce((a, e) => a + (['news', 'jump', 'wave'].includes(e.type) ? way(e) : 0), 0), Math.abs(F.month)] };
+       for (let i = 0; i < 12; i++) {
+         if (S.co[i].gone !== false) { row.x.push(null); row.line.push(null); continue; }
+         const v = Sim.view(S, i), b = v.bars, n = b.length, q = usual[v.key] = usual[v.key] || []; if (v.pays > 0) q.push(Math.log(v.pays));
+@@ -239,10 +263,10 @@ else (async () => {
+   let bad = 0; const need = (ok, what) => { if (!ok) bad++; console.log((ok ? 'ok    ' : 'FAIL  ') + what); }, pc = v => (100 * v).toFixed(0) + '%', k$ = v => '$' + (v / 1e3).toFixed(1) + 'k';
+   for (const firm of [false, true]) {
+     const parts = all.map(p => p.habits[firm ? 1 : 0]), O = {}, was = {}; for (const p of parts) for (const n in p.today) (was[n] = was[n] || []).push(...p.today[n]); for (const p of parts) for (const n in p.out) for (const k in p.out[n]) ((O[n] = O[n] || {})[k] = O[n][k] || []).push(...p.out[n][k]);
+-    const mode = firm ? 'Whole firm' : 'Investing only'; console.log(`\n${mode}, ${RUNS} runs per habit\n${''.padEnd(36)}research wins   bad / middle / good run          a year   lasts   $25k   $100k   beats fund (tricks: an eighth of the seeds)`);
++    const mode = firm ? 'Whole firm' : 'Investing only'; console.log(`\n${mode}, ${RUNS} runs per habit\n${''.padEnd(54)}research wins   bad / middle / good run          a year   lasts   $25k   $100k   beats fund (tricks: an eighth of the seeds, timing: a quarter)`);
+     const by = n => { const M = new Map(O[n].s.map((s, k) => [s, O[n].w[k]])); return s => M.get(s); }, RS = by('researched spread'), FS = by('fund only'), FA = firm ? by('fund only' + INVITING) : FS, overFund = {};
+     const wins = {}; for (const n in O) { const o = O[n]; wins[n] = mean(o.s.map((s, k) => RS(s) > o.w[k] ? 1 : 0)); overFund[n] = mean(o.s.map((s, k) => o.w[k] > (n.includes(INVITING) ? FA : FS)(s) ? 1 : 0)); const hit = g => pc(mean(g.map(v => v >= 0 ? 1 : 0)));
+-      console.log(`${n.padEnd(36)}${(n === 'researched spread' ? '-' : pc(wins[n])).padEnd(16)}${[0.1, 0.5, 0.9].map(p => k$(at(o.w, p))).join(' / ').padEnd(33)}${(100 * (Math.pow(at(o.y, 0.5), 1 / 20) - 1)).toFixed(1).padStart(5)}%  ${pc(mean(o.end.map(e => e === 'done' ? 1 : 0))).padStart(5)}  ${hit(o.g1).padStart(5)}  ${hit(o.g2).padStart(5)}   ${pc(overFund[n])}`); }
++      console.log(`${n.padEnd(54)}${(n === 'researched spread' ? '-' : pc(wins[n])).padEnd(16)}${[0.1, 0.5, 0.9].map(p => k$(at(o.w, p))).join(' / ').padEnd(33)}${(100 * (Math.pow(at(o.y, 0.5), 1 / 20) - 1)).toFixed(1).padStart(5)}%  ${pc(mean(o.end.map(e => e === 'done' ? 1 : 0))).padStart(5)}  ${hit(o.g1).padStart(5)}  ${hit(o.g2).padStart(5)}   ${pc(overFund[n])}`); }
+     for (const n of ['one random stock', 'constant trading', 'constant, spread', 'cash only']) need(wins[n] > USUALLY, `${mode}: ${n} usually loses to research (${pc(wins[n])})`);
+     for (const n in O) if (!CAREFUL.includes(n) && !other(n)) need(wins[n] >= 0.45, `${mode}: ${n} does not beat research (research wins ${pc(wins[n])})`);
+     for (const n of firm ? [...CAREFUL, ...CAREFUL.map(q => q + INVITING)] : CAREFUL) need(overFund[n] > 0.55, `${mode}: ${n} usually beats the fund (${pc(overFund[n])})`);
+@@ -250,8 +274,9 @@ else (async () => {
+     for (const n in O) if (!n.endsWith(ALONE) && overFund[n] >= SURE) need(false, `${mode}: ${n} is no sure win over the fund (wins ${pc(overFund[n])})`);
+     for (const n of ['obey the headline', 'do the opposite', 'every rumor']) need(wins[n] > USUALLY, `${mode}: ${n} usually loses to research (${pc(wins[n])})`);
+     need(overFund['patient headlines, 5%'] > 0.55, `${mode}: one headline a month, patiently and in small slices, usually beats the fund (${pc(overFund['patient headlines, 5%'])})`);
+-    const mid = n => at(O[n].w, 0.5), diff = (a, b) => (100 * (a / b - 1)).toFixed(1) + '%', close = (n, q) => need(Math.abs(mid(n) / at(was[q], 0.5) - 1) <= NEAR_TODAY, `${mode}: ${n} ends near today's game (middle ${k$(mid(n))}, today ${k$(at(was[q], 0.5))}, ${diff(mid(n), at(was[q], 0.5))})`);
+-    for (const n of CAREFUL) { close(n, n); if (firm) close(n + INVITING, n); }
++    for (const n in TIMED) { need(overFund[n] <= TIMING, `${mode}: ${n} is no way to beat the fund (does on ${pc(overFund[n])})`); need(wins[n] >= 0.5, `${mode}: ${n} does not usually beat careful investing (research wins ${pc(wins[n])})`); }
++    const mid = n => at(O[n].w, 0.5), diff = (a, b) => (100 * (a / b - 1)).toFixed(1) + '%';
++    for (const n of CAREFUL) { const q = mid(n) / at(was[n], 0.5); need(q >= 1 / NEAR_OLD && q <= NEAR_OLD, `${mode}: ${n} ends between half and twice the old game (middle ${k$(mid(n))}, old ${k$(at(was[n], 0.5))}, ${q.toFixed(2)} times)`); }
+     if (firm) {
+       for (const n of CAREFUL) { const q = mid(n + INVITING) / mid(n) - 1; need(q >= 0 && q <= INVITE_BEST, `${n}: inviting every quarter ends 0% to 15% ahead of never (${diff(mid(n + INVITING), mid(n))}, ahead on ${pc(mean(O[n].w.map((w, k) => O[n + INVITING].w[k] > w ? 1 : 0)))} of seeds)`); }
+       console.log(`note  asking demanding people first: ${diff(mid(CAREFUL[0] + DEMANDING), mid(CAREFUL[0]))} against never`);
+@@ -271,7 +296,7 @@ else (async () => {
+     console.log(`\nClues against a company's next ${name} (correlation): ${CLUES.map((c, k) => k === 1 ? `${c} ${tc.toFixed(3)}` : `${c} ${corr(X.map(x => x[k]), y).toFixed(3)}`).join(', ')}`);
+     need(g.r2 < (h === 3 ? MAX_MONTH_R2 : MAX_YEAR_R2), `all clues together explain ${(100 * g.r2).toFixed(1)}% of a company's next ${name}`); need(g.hit < MAX_HIT, `all clues together call the better half right ${pc(g.hit)} of the time, next ${name}`);
+     for (const k of [0, CLUES.length - 1]) { const c = corr(X.map(x => x[k]), y); need(Math.abs(c) < MAX_CHECKED, `rumors ${CLUES[k]} say nothing about the next ${name} (${c.toFixed(3)})`); }
+-    const f = guess(fund.map(r => r.slice(1, 5)), fund.map(r => r[h === 3 ? 5 : 6]), fund.map(r => r[0])); console.log(`Clues against the fund's next ${name}: payout ${corr(fund.map(r => r[1]), fund.map(r => r[h === 3 ? 5 : 6])).toFixed(3)}, year change ${corr(fund.map(r => r[3]), fund.map(r => r[h === 3 ? 5 : 6])).toFixed(3)}`);
++    const f = guess(fund.map(r => r.slice(1, 7)), fund.map(r => r[h === 3 ? 7 : 8]), fund.map(r => r[0])); console.log(`Clues against the fund's next ${name}: payout ${corr(fund.map(r => r[1]), fund.map(r => r[h === 3 ? 7 : 8])).toFixed(3)}, year change ${corr(fund.map(r => r[3]), fund.map(r => r[h === 3 ? 7 : 8])).toFixed(3)}, mix of stories ${corr(fund.map(r => r[5]), fund.map(r => r[h === 3 ? 7 : 8])).toFixed(3)}, this month ${corr(fund.map(r => r[4]), fund.map(r => r[h === 3 ? 7 : 8])).toFixed(3)}`);
+     need(f.r2 < (h === 3 ? MAX_MONTH_R2 : MAX_YEAR_R2), `all clues together explain ${(100 * f.r2).toFixed(1)}% of the fund's next ${name}`); need(f.hit < MAX_HIT, `all clues together call the fund's better half right ${pc(f.hit)} of the time, next ${name}`);
+   }
+   const B = all.map(p => p.books), sum = k => B.reduce((a, b) => a + b[k], 0); console.log(`\nBooks: ${Math.min(RUNS, 120)} runs of anything at all, ${sum('forced')} forced sales, ${sum('busts')} owned firms closed`);
+diff --git a/prototypes/small-cap-rooms/config.js b/prototypes/small-cap-rooms/config.js
+index 68b4a15..9a6d834 100644
+--- a/prototypes/small-cap-rooms/config.js
++++ b/prototypes/small-cap-rooms/config.js
+@@ -96,29 +96,56 @@ window.CONFIG = {
+   bram_invites: { value: 2, min: 0, max: 2, step: 1 },            // the same, with Bram
+   idris_fee: { value: 0.004, min: 0, max: 0.03, step: 0.0005 },   // trading fee, with Idris
+ 
+-  // The market as a whole
+-  first_calm: { value: 12, min: 0, max: 60, step: 1 },            // no crash in the first months
+-  crash_chance: { value: 0.016, min: 0, max: 0.1, step: 0.001 },  // a month, more when prices are high
+-  crash_gap: { value: 18, min: 1, max: 60, step: 1 },             // months before another can come
+-  crash_small: { value: 0.28, min: 0.05, max: 0.8, step: 0.01 },  // the mildest fall (log), and how much worse it can be
+-  crash_extra: { value: 0.24, min: 0, max: 0.6, step: 0.01 },
+-  crash_profit: { value: 0.04, min: 0, max: 0.3, step: 0.01 },    // lasting harm to profits
+-  crash_lasts: { value: 0.5, min: 0, max: 1, step: 0.05 },       // share of a crash that never comes back
+-  market_keep: { value: 0.95, min: 0.5, max: 0.99, step: 0.01 },  // how slowly the whole market's mood fades each month
+-  mood_keep: { value: 0.96, min: 0.5, max: 0.99, step: 0.01 },    // the same for the mood around one company
+-  mood_noise: { value: 0.02, min: 0, max: 0.15, step: 0.005 },
+-  boom_chance: { value: 0.008, min: 0, max: 0.05, step: 0.001 },
+-  boom_push: { value: 0.015, min: 0, max: 0.05, step: 0.001 },    // a month, for one to two years
+-
+-  // Fund, gold, bonds
++  // The market as a whole. It is calm, nervous or in crisis, and the player is never told which. Fitted to US month-end prices
++  // 1926 to 2026: market/model.json, "market". mean and spread are of the month's move (log); the odds are of changing state each month
++  market_calm_mean: { value: 0.01284, min: -0.02, max: 0.04, step: 0.001 },
++  market_calm_spread: { value: 0.03049, min: 0, max: 0.2, step: 0.005 },
++  market_nervous_mean: { value: 0.0011, min: -0.04, max: 0.04, step: 0.001 },
++  market_nervous_spread: { value: 0.05131, min: 0, max: 0.2, step: 0.005 },
++  market_crisis_mean: { value: -0.02645, min: -0.1, max: 0.04, step: 0.001 },
++  market_crisis_spread: { value: 0.12299, min: 0, max: 0.3, step: 0.005 },
++  odds_calm_nervous: { value: 0.05339, min: 0, max: 0.3, step: 0.005 },
++  odds_calm_crisis: { value: 0.00001, min: 0, max: 0.1, step: 0.001 },
++  odds_nervous_calm: { value: 0.07028, min: 0, max: 0.3, step: 0.005 },
++  odds_nervous_crisis: { value: 0.01901, min: 0, max: 0.1, step: 0.001 },
++  odds_crisis_calm: { value: 0.01487, min: 0, max: 0.3, step: 0.005 },
++  odds_crisis_nervous: { value: 0.07884, min: 0, max: 0.5, step: 0.005 },
++  first_calm: { value: 12, min: 0, max: 60, step: 1 },            // no crisis in the first months: a new firm with $10,000 and rent to pay would not live through one. The game's own
++  crash_line: { value: 0.2, min: 0.05, max: 0.5, step: 0.05 },    // this far below its high the market makes the news, once a fall. The usual line for a bear market
++  profit_catch: { value: 0.03, min: 0, max: 0.3, step: 0.005 },  // how much of the gap between prices and profits the profits close each month. The game's own: prices stay tied to profit over years
++
++  // News follows prices. market/model.json, "news": San Francisco Fed news tone against prices, 1980 to 2026
++  news_pull: { value: 0.1456, min: 0, max: 1, step: 0.05 },       // how closely this month's news surprise goes with this month's market move
++  tone_base: { value: 0.10251, min: -1, max: 1, step: 0.05 },
++  tone_keep: { value: 0.87072, min: 0, max: 0.98, step: 0.01 },
++  tone_nervous: { value: -0.21662, min: -1, max: 1, step: 0.05 },
++  tone_crisis: { value: -0.46314, min: -1, max: 1, step: 0.05 },
++  tone_echo: { value: 0.12604, min: 0, max: 1, step: 0.05 },      // last month's move, in this month's tone
++  tone_size: { value: 0.38758, min: 0, max: 1, step: 0.05 },
++  lean_news: { value: 0.08, min: 0, max: 0.3, step: 0.01 },       // how much the surprise and the tone tip the mix of good and bad stories. The game's own: small, so that counting stories gives nothing away
++  lean_tone: { value: 0.03, min: 0, max: 0.3, step: 0.01 },
++
++  // Industries: how hard the market moves them, and their own monthly move in calm times (log). market/model.json, "industries"
++  food_beta: { value: 0.61928, min: 0, max: 3, step: 0.05 }, food_spread: { value: 0.02972, min: 0, max: 0.2, step: 0.005 },
++  tech_beta: { value: 1.34935, min: 0, max: 3, step: 0.05 }, tech_spread: { value: 0.03149, min: 0, max: 0.2, step: 0.005 },
++  toys_beta: { value: 1.19049, min: 0, max: 3, step: 0.05 }, toys_spread: { value: 0.03282, min: 0, max: 0.2, step: 0.005 },
++  travel_beta: { value: 0.95388, min: 0, max: 3, step: 0.05 }, travel_spread: { value: 0.02418, min: 0, max: 0.2, step: 0.005 },
++  health_beta: { value: 0.83623, min: 0, max: 3, step: 0.05 }, health_spread: { value: 0.02776, min: 0, max: 0.2, step: 0.005 },
++  energy_beta: { value: 0.79393, min: 0, max: 3, step: 0.05 }, energy_spread: { value: 0.04099, min: 0, max: 0.2, step: 0.005 },
++  industry_nervous: { value: 1.32, min: 1, max: 3, step: 0.05 },  // times as wide; the six industries on average
++  industry_crisis: { value: 1.45, min: 1, max: 3, step: 0.05 },
++  own_nervous: { value: 1.32138, min: 1, max: 3, step: 0.05 },    // the same for a company's own move: "companies", "wider"
++  own_crisis: { value: 1.47475, min: 1, max: 3, step: 0.05 },
++  mood_keep: { value: 0.96, min: 0.5, max: 0.99, step: 0.01 },    // how slowly the mood around one company fades each month
++
++  // Fund, gold, bonds. The fund is the market itself
+   fund_start: { value: 100, min: 10, max: 1000, step: 10 },
+-  fund_growth: { value: 0.09, min: 0, max: 0.15, step: 0.005 },  // profits a year; dividends come on top
+-  fund_noise: { value: 0.035, min: 0, max: 0.05, step: 0.005 },
+   fund_pays: { value: 0.0275, min: 0, max: 0.08, step: 0.0025 },  // dividend a year at a normal price
+   gold_start: { value: 180, min: 10, max: 2000, step: 10 },
+   gold_growth: { value: 0.03, min: 0, max: 0.1, step: 0.005 },
+   gold_noise: { value: 0.04, min: 0, max: 0.15, step: 0.005 },
+-  gold_crash: { value: 0.35, min: 0, max: 1, step: 0.05 },        // how much of a crash turns into a rise
++  gold_fall: { value: 0.35, min: 0, max: 1, step: 0.05 },         // how much of a month's market fall beyond gold_from turns into a rise
++  gold_from: { value: 0.05, min: 0, max: 0.3, step: 0.01 },
+   bond_price: { value: 100, min: 10, max: 1000, step: 10 },
+ 
+   // Dividends follow old reports, slowly
+@@ -126,35 +153,38 @@ window.CONFIG = {
+   pay_noise: { value: 0.15, min: 0, max: 0.5, step: 0.05 }, // how loosely it follows (log)
+ 
+   // Companies, by kind: growth a year, how far good and bad years swing it, monthly profit wiggle, usual debt (in quarters
+-  // of profit), how hard the market hits, monthly price mood, share of profit paid out, usual price (years of profit), story size
+-  calm_growth: { value: 0.055, min: 0, max: 0.2, step: 0.005 },
+-  calm_swing: { value: 0.05, min: 0, max: 0.4, step: 0.01 },
++  // of profit), how hard the market hits against others in its industry, its own monthly move in calm times (model.json, "companies", "own": 0.029 to 0.068), share of profit paid out, usual price (years of profit), story size
++  calm_growth: { value: 0.06, min: 0, max: 0.2, step: 0.005 },
++  calm_swing: { value: 0.04, min: 0, max: 0.4, step: 0.01 },
+   calm_wiggle: { value: 0.006, min: 0, max: 0.1, step: 0.002 },
+   calm_debt: { value: 1.5, min: 0, max: 8, step: 0.5 },
+-  calm_beta: { value: 0.6, min: 0, max: 3, step: 0.1 },
+-  calm_mood: { value: 0.0375, min: 0, max: 0.2, step: 0.0025 },
++  calm_beta: { value: 0.8, min: 0, max: 3, step: 0.05 },
++  calm_mood: { value: 0.035, min: 0, max: 0.2, step: 0.0025 },
+   calm_payout: { value: 0.48, min: 0, max: 1, step: 0.01 },
+   calm_pe: { value: 16, min: 4, max: 60, step: 1 },
+   calm_news: { value: 0.015, min: 0, max: 0.1, step: 0.005 },
+-  wild_growth: { value: 0.095, min: 0, max: 0.2, step: 0.005 },
+-  wild_swing: { value: 0.13, min: 0, max: 0.4, step: 0.01 },
++  wild_growth: { value: 0.1, min: 0, max: 0.2, step: 0.005 },
++  wild_swing: { value: 0.09, min: 0, max: 0.4, step: 0.01 },
+   wild_wiggle: { value: 0.02, min: 0, max: 0.1, step: 0.002 },
+   wild_debt: { value: 2, min: 0, max: 8, step: 0.5 },
+-  wild_beta: { value: 1.4, min: 0, max: 3, step: 0.1 },
+-  wild_mood: { value: 0.0875, min: 0, max: 0.2, step: 0.0025 },
++  wild_beta: { value: 1.15, min: 0, max: 3, step: 0.05 },
++  wild_mood: { value: 0.052, min: 0, max: 0.2, step: 0.0025 },
+   wild_payout: { value: 0.11, min: 0, max: 1, step: 0.01 },
+   wild_pe: { value: 22, min: 4, max: 60, step: 1 },
+   wild_news: { value: 0.04, min: 0, max: 0.1, step: 0.005 },
+-  hype_growth: { value: 0.085, min: 0, max: 0.2, step: 0.005 },
+-  hype_swing: { value: 0.1, min: 0, max: 0.4, step: 0.01 },
++  hype_growth: { value: 0.09, min: 0, max: 0.2, step: 0.005 },
++  hype_swing: { value: 0.07, min: 0, max: 0.4, step: 0.01 },
+   hype_wiggle: { value: 0.018, min: 0, max: 0.1, step: 0.002 },
+   hype_debt: { value: 3, min: 0, max: 8, step: 0.5 },
+-  hype_beta: { value: 1.2, min: 0, max: 3, step: 0.1 },
+-  hype_mood: { value: 0.08, min: 0, max: 0.2, step: 0.0025 },
++  hype_beta: { value: 1.1, min: 0, max: 3, step: 0.05 },
++  hype_mood: { value: 0.045, min: 0, max: 0.2, step: 0.0025 },
+   hype_payout: { value: 0.18, min: 0, max: 1, step: 0.01 },
+   hype_pe: { value: 18, min: 4, max: 60, step: 1 },
+   hype_news: { value: 0.035, min: 0, max: 0.1, step: 0.005 },
+ 
++  hope_price: { value: 1, min: 0, max: 10, step: 0.5 },      // how much a price rises for each point of growth people expect beyond the usual (log)
++  hope_speed: { value: 0.06, min: 0, max: 1, step: 0.02 },   // how fast they notice, a month
++
+   // What companies go through: 0 strong, 1 middling, 2 weak firms, and the odds their next years go up, flat, or down (the rest sink)
+   strong_share: { value: 0.3, min: 0, max: 1, step: 0.05 },
+   weak_share: { value: 0.25, min: 0, max: 1, step: 0.05 },
+@@ -171,26 +201,26 @@ window.CONFIG = {
+   spell_extra: { value: 48, min: 0, max: 120, step: 6 },    // up to this much longer
+   big_size: { value: 10, min: 1, max: 50, step: 1 },         // a firm this many times its first size starts to slow down
+   big_drag: { value: 0.02, min: 0, max: 0.3, step: 0.01 },  // growth a year lost for each log step beyond that
+-  bust_debt: { value: 8, min: 3, max: 30, step: 1 },        // quarters of profit owed that put a firm in danger
+-  bust_chance: { value: 0.03, min: 0, max: 0.5, step: 0.01 }, // a month, once in danger for three
++  bust_debt: { value: 7, min: 3, max: 30, step: 1 },        // quarters of profit owed that put a firm in danger
++  bust_chance: { value: 0.05, min: 0, max: 0.5, step: 0.01 }, // a month, once in danger for three
+   relist_months: { value: 12, min: 1, max: 60, step: 1 },   // before a new company takes an empty slot
+ 
+   // News and shocks
+   story_chance: { value: 0.15, min: 0, max: 1, step: 0.01 },   // a month, for each company
+   story_lean: { value: 0, min: 0, max: 0.2, step: 0.05 },      // how much rumors lean toward a company's hidden good or bad years. Above 0 they tip the player: at 0.15, buying every rumor beat careful research
+   story_true: { value: 0.6, min: 0, max: 1, step: 0.05 },      // how often there is something behind it
+-  wave_chance: { value: 0.022, min: 0, max: 0.2, step: 0.002 }, // a month, for each industry
+-  wave_small: { value: 0.15, min: 0, max: 0.6, step: 0.01 },   // smallest wave (log), and how much bigger it can be
+-  wave_extra: { value: 0.2, min: 0, max: 0.6, step: 0.01 },
+-  wave_keep: { value: 0.99, min: 0.5, max: 1, step: 0.01 },    // how slowly a wave fades each month
+-  jump_chance: { value: 0.045, min: 0, max: 0.3, step: 0.005 }, // a month, for each company
+-  jump_size: { value: 0.34, min: 0, max: 1, step: 0.02 },      // middle size (log)
++  wave_chance: { value: 0.012, min: 0, max: 0.2, step: 0.002 }, // a month, for each industry
++  wave_small: { value: 0.06, min: 0, max: 0.6, step: 0.01 },   // smallest wave (log), and how much bigger it can be. Sizes from market/compare.md
++  wave_extra: { value: 0.08, min: 0, max: 0.6, step: 0.01 },
++  wave_keep: { value: 0.96, min: 0.5, max: 1, step: 0.01 },    // how slowly a wave fades each month
++  jump_chance: { value: 0.012, min: 0, max: 0.3, step: 0.002 }, // a month, for each company
++  jump_size: { value: 0.16, min: 0, max: 1, step: 0.02 },      // middle size (log)
+ 
+   // Yearly reports
+   report_late: { value: 6, min: 0, max: 11, step: 1 },          // months after the year ends
+   report_noise: { value: 0.06, min: 0, max: 0.5, step: 0.01 },  // usual error (log)
+-  report_bad: { value: 0.4, min: 0, max: 1, step: 0.05 },       // share of reports that are far off
+-  report_bad_noise: { value: 0.3, min: 0, max: 1, step: 0.05 }, // error of those
++  report_bad: { value: 0.2, min: 0, max: 1, step: 0.05 },       // share of reports that are far off
++  report_bad_noise: { value: 0.2, min: 0, max: 1, step: 0.05 }, // error of those
+   report_fix: { value: 0.6, min: 0, max: 1, step: 0.05 },       // share of far-off reports corrected a year later
+ 
+   // Long shots
+diff --git a/prototypes/small-cap-rooms/market/compare.js b/prototypes/small-cap-rooms/market/compare.js
+index 3a19072..2c7a67d 100644
+--- a/prototypes/small-cap-rooms/market/compare.js
++++ b/prototypes/small-cap-rooms/market/compare.js
+@@ -1,32 +1,38 @@
+ // PROTOTYPE - NOT FOR PRODUCTION
+ // Question: how far is the game's market from the real one?
+ // Date: 2026-12-28
+-// Plays the game's own Sim with nobody trading, and model.json in plain JavaScript, and writes both to a file for compare.py.
+-//   node compare.js /folder/outside/the/project/game.json [seeds] [setting=value ...]   (tries settings without changing the game)
++// Plays the game, the game before the model went in, and model.json in plain JavaScript, nobody trading, and prints the measures of
++// compare.md side by side. Given a file, it also writes the runs there for compare.py, which needs the downloaded data.
++//   node compare.js [seeds] [/folder/outside/the/project/game.json] [setting=value ...]   (tries settings without changing the game)
+ 'use strict';
+-const fs = require('fs'), path = require('path');
+-globalThis.window = globalThis;
+-require('../../small-cap-direct/config.js'); require('../../small-cap-direct/sim.js'); // the same market; ../sim.js was being edited on the day
+-const { Sim, CONFIG } = globalThis, [, , file, n, ...tries] = process.argv, SEEDS = Number(n) || 400, { FUND, GOLD } = Sim;
+-if (!file) { console.error('Say where to write: node compare.js /folder/game.json [seeds]'); process.exit(1); }
+-
+-const MONTHS = CONFIG.run_months.value;
++const fs = require('fs'), path = require('path'), vm = require('vm');
++const args = process.argv.slice(2), tries = args.filter(a => a.includes('=')), file = args.find(a => a.endsWith('.json')), SEEDS = Number(args.find(a => /^\d+$/.test(a))) || 400;
++const load = dir => { const box = { console }; box.window = box; vm.createContext(box); for (const f of ['config.js', 'sim.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, dir, f), 'utf8'), box); return box; };
++const NEW = load('..'), OLD = load('../../small-cap-direct'), { FUND, GOLD } = NEW.Sim, MONTHS = NEW.CONFIG.run_months.value;
+ // Nobody trades, so the firm must not go under before the run is over: no rent and no floor. Neither touches prices.
+-CONFIG.rent.value = 0; CONFIG.floor_worth.value = 0;
++for (const G of [NEW, OLD]) { G.CONFIG.rent.value = 0; G.CONFIG.floor_worth.value = 0; }
+ for (const t of tries) {
+   const [k, v] = t.split('=');
+-  if (!CONFIG[k] || !Number.isFinite(Number(v))) { console.error(`No such setting or value: ${t}`); process.exit(1); }
+-  CONFIG[k].value = Number(v);
++  if (!NEW.CONFIG[k] || !Number.isFinite(Number(v))) { console.error(`No such setting or value: ${t}`); process.exit(1); }
++  NEW.CONFIG[k].value = Number(v);
+ }
+-const runs = [];
+-for (let seed = 1; seed <= SEEDS; seed++) {
+-  const S = Sim.newRun(seed), p = [S.p.slice()], key = [S.co.map(c => c.gone === false ? c.key : null)], news = [];
+-  while (S.phase === 'month') {
+-    for (const e of Sim.nextMonth(S)) if (['news', 'jump', 'wave', 'crash', 'bust', 'list'].includes(e.type)) news.push([S.month, e.type, e.type === 'wave' ? e.sector : e.i, e.up ? 1 : -1]);
+-    p.push(S.p.slice()); key.push(S.co.map(c => c.gone === false ? c.key : null));
++const TOLD = ['news', 'jump', 'wave', 'crash', 'bust', 'list'];
++/** One game: prices, who is listed, stories as [month, type, company or industry, up or down], and hidden profit a share. */
++function runGame({ Sim }) {
++  const runs = [];
++  for (let seed = 1; seed <= SEEDS; seed++) {
++    const S = Sim.newRun(seed), p = [], key = [], news = [], eps = [], keep = () => { p.push(S.p.slice()); key.push(S.co.map(c => c.gone === false ? c.key : null)); eps.push(S.h.at.slice(0, 12).map(id => id < 0 ? 0 : S.h.cs[id].E * 4 * S.h.cs[id].k)); };
++    keep();
++    while (S.phase === 'month') {
++      const ev = Sim.nextMonth(S), at = k => S.co.findIndex(c => c.key === k);
++      if (S.news) { for (const e of S.news) if (e.month === S.month && TOLD.includes(e.type)) news.push([S.month, e.type, e.type === 'wave' ? at(e.keys[0]) >> 1 : e.type === 'crash' ? FUND : at(e.keys[0]), e.up ? 1 : -1]); }
++      else for (const e of ev) if (TOLD.includes(e.type)) news.push([S.month, e.type, e.type === 'wave' ? e.sector : e.i, e.up ? 1 : -1]);
++      keep();
++    }
++    if (S.month !== MONTHS) throw new Error(`seed ${seed} stopped in month ${S.month}`);
++    runs.push({ p, key, news, eps, pays: Sim.view(S, FUND).pays });
+   }
+-  if (S.month !== MONTHS) throw new Error(`seed ${seed} stopped in month ${S.month}`);
+-  runs.push({ p, key, news, pays: Sim.view(S, FUND).pays });
++  return runs;
+ }
+ 
+ // A second, separate reading of model.json: shows that the file alone is enough for the game.
+@@ -46,6 +52,57 @@ function play(seed, months) {
+   }
+   return out;
+ }
+-const model = Array.from({ length: 2000 }, (_, i) => play(i + 1, MONTHS));
+-fs.writeFileSync(file, JSON.stringify({ months: MONTHS, FUND, GOLD, runs, model }));
+-console.log(`${SEEDS} seeds of the game and ${model.length} runs of model.json, ${MONTHS} months each`);
++
++// ---- The measures of measures.py, in short
++const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1), mid = (a, q = 0.5) => { const b = a.filter(Number.isFinite).sort((x, y) => x - y), k = q * (b.length - 1), i = Math.floor(k); return b.length ? b[i] + (b[Math.min(i + 1, b.length - 1)] - b[i]) * (k - i) : NaN; };
++const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); }, corr = (x, y) => { const a = mean(x), b = mean(y); return mean(x.map((v, k) => (v - a) * (y[k] - b))) / (sd(x) * sd(y) || 1); };
++const prices = r => r.reduce((p, x) => (p.push(p[p.length - 1] * (1 + x)), p), [1]);
++function falls(p) {
++  const out = []; let hi = 0, lo = 0, down = false;
++  for (let i = 1; i < p.length; i++) {
++    if (!down) { if (p[i] >= p[hi]) hi = i; else if (p[i] <= p[hi] * 0.8) { down = true; lo = i; } }
++    else if (p[i] < p[lo]) lo = i;
++    else if (p[i] >= p[lo] / 0.8) { out.push([hi, lo]); down = false; let b = lo; for (let k = lo; k <= i; k++) if (p[k] > p[b]) b = k; hi = b; }
++  }
++  if (down) out.push([hi, lo]);
++  return out.map(([a, b]) => { const k = p.slice(b).findIndex(x => x >= p[a]), logs = []; for (let i = a; i < b; i++) logs.push(Math.log(p[i + 1] / p[i])); return { depth: 1 - p[b] / p[a], down: b - a, back: k < 0 ? NaN : k, worst: Math.min(...logs) / Math.log(p[b] / p[a]) }; });
++}
++function market(all) { // one list of monthly moves a run
++  const f = all.map(r => falls(prices(r))), g = all.map(r => r.map(Math.log1p)), z = g.map(x => { const m = mean(x); return x.map(v => v - m); });
++  const lag = k => mean(z.map(x => { const a = x.map(Math.abs), m = mean(a), b = a.map(v => v - m); return b.slice(k).reduce((q, v, i) => q + v * b[i], 0) / b.reduce((q, v) => q + v * v, 0); })), each = k => mid(f.filter(x => x.length).map(x => mid(x.map(k))));
++  const bad = [], usual = []; for (const r of all) for (let i = 0; i + 12 < r.length; i++) { const y = r.slice(i + 1, i + 13).reduce((a, x) => a * (1 + x), 1) - 1; usual.push(y); if (r[i] < -0.1) bad.push(y); }
++  return [mid(all.map(r => Math.pow(prices(r)[r.length], 12 / r.length) - 1)), mid(all.map(sd)), mid(all.map(r => Math.min(...r))), mean(all.map(r => mean(r.map(x => x < -0.2 ? 1 : 0)))), mean(z.map(x => mean(x.map(v => v ** 4)) / mean(x.map(v => v * v)) ** 2 - 3)),
++    mean(f.map(x => x.length)), each(x => x.depth), each(x => x.down), each(x => x.back), mid(f.flat().map(x => x.worst)), lag(1), lag(6), mean(bad), mean(usual)];
++}
++function companies(runs) {
++  const B = [], sp = [], R = [], life = [], pe = [], tie = [[], []], talk = {}; let n = 0, big = 0, ten = 0;
++  for (const x of runs) for (let s = 0; s < 12; s++) {
++    let from = 0;
++    for (let m = 1; m <= MONTHS + 1; m++) if (m > MONTHS || x.key[m][s] !== x.key[m - 1][s]) {
++      if (x.key[from][s]) {
++        const y = [], f = []; for (let k = from + 1; k < m; k++) { y.push(x.p[k][s] / x.p[k - 1][s] - 1); f.push(x.p[k][FUND] / x.p[k - 1][FUND] - 1); pe.push(x.p[k][s] / x.eps[k][s]); if (k - from >= 60 && (k - from) % 12 === 0) { tie[0].push(Math.log(x.p[k][s] / x.p[k - 60][s])); tie[1].push(Math.log(x.eps[k][s] / x.eps[k - 60][s])); } }
++        for (const v of y) { n++; if (Math.abs(v) > 0.2) big++; if (Math.abs(v) > 0.1) ten++; }
++        if (y.length >= 60) { const c = corr(y, f); B.push(c * sd(y) / sd(f)); sp.push(sd(y)); R.push(c * c); life.push(mean(y.map(v => Math.abs(v) > 0.2 ? 1 : 0))); }
++      } from = m;
++    }
++  }
++  for (const x of runs) for (const [m, type, i, up] of x.news) { if (!['news', 'jump', 'wave'].includes(type)) continue; for (const s of type === 'wave' ? [2 * i, 2 * i + 1] : [i]) if (s >= 0 && x.key[m][s] && x.key[m][s] === x.key[m - 1][s]) { const t = talk[type] = talk[type] || { now: [], next: [] }; t.now.push(up * (x.p[m][s] / x.p[m - 1][s] - 1)); if (m < MONTHS && x.key[m + 1][s] === x.key[m][s]) t.next.push([up, x.p[m + 1][s] / x.p[m][s] - 1]); } }
++  return { rows: [mid(sp), mid(sp, 0.1), mid(sp, 0.9), mean(life), big / n, ten / n, mid(B), mid(B, 0.1), mid(B, 0.9), mid(R), corr(...tie), mid(pe, 0.05), mid(pe, 0.95), runs.reduce((a, x) => a + x.news.filter(e => e[1] === 'bust').length, 0) / runs.length], talk };
++}
++const t0 = Date.now(), fresh = runGame(NEW), took = Date.now() - t0, past = tries.length ? null : runGame(OLD), model = Array.from({ length: 2000 }, (_, i) => play(i + 1, MONTHS)), moves = (runs, i) => runs.map(x => x.p.slice(1).map((p, k) => p[i] / x.p[k][i] - 1));
++const P = v => (100 * v).toFixed(1) + '%', N = v => v.toFixed(2), I = v => v.toFixed(1), none = Array(14).fill(NaN), show = (f, v) => Number.isFinite(v) ? f(v) : '-', line = (name, f, ...v) => console.log(`${name.padEnd(48)}${v.map(x => show(f, x).padStart(9)).join('')}`);
++// Real figures: compare.md, worked out by compare.py from the downloads (every 20-year window since 1926, and 488 large firms 2013 to 2018)
++const REAL = [0.071, 0.044, -0.17, 0.003, 2.6, 2.7, 0.36, 19, NaN, 0.33, 0.14, NaN, 0.081, 0.084], FIRMS = [0.06, 0.044, 0.09, 0.013, 0.013, NaN, 0.97, 0.32, 1.53, 0.21, NaN, NaN, NaN, NaN];
++const a = past ? market(moves(past, FUND)) : none, b = market(moves(fresh, FUND)), c = market(model.map(x => x.r));
++console.log(`${SEEDS} seeds, ${MONTHS} months\n${''.padEnd(48)}${['old', 'new', 'model', 'real'].map(x => x.padStart(9)).join('')}`);
++[['Growth a year', P], ['Spread of a month', P], ['Worst month', P], ['Months below -20%', P], ['Fat tails', I], ['Falls of 20% or more', I], ['Middle depth', P], ['Months from high to low', I], ['Months back to the old high', I], ['Share of a fall in its worst month', P], ['Wild follows wild, 1 month', N], ['Wild follows wild, 6 months', N],
++  ['Next 12 months after a month below -10%', P], ['Any 12 months', P]].forEach(([n, f], k) => line(n, f, a[k], b[k], c[k], REAL[k]));
++const q = past ? companies(past) : { rows: none, talk: {} }, w = companies(fresh); console.log('');
++[['Company: spread of a month', P], ['  lowest tenth', P], ['  highest tenth', P], ['Months beyond 20%, average company', P], ['Months beyond 20%, all company months', P], ['Months beyond 10%', P], ['Beta', N], ['  lowest tenth', N], ['  highest tenth', N], ['Share the market explains', P],
++  ['Five-year price change goes with profit (corr.)', N], ['Price in years of profit, lowest 5%', I], ['  highest 5%', I], ['Closures in 20 years', I]].forEach(([n, f], k) => line(n, f, q.rows[k], w.rows[k], NaN, FIRMS[k]));
++const gold = runs => corr(moves(runs, GOLD).flat(), moves(runs, FUND).flat()); line('Gold moves with the fund (corr.)', N, past ? gold(past) : NaN, gold(fresh), NaN, NaN);
++const inFalls = moves(fresh, GOLD).flat().filter((_, k) => fresh[Math.floor(k / MONTHS)].p[k % MONTHS + 1][FUND] / fresh[Math.floor(k / MONTHS)].p[k % MONTHS][FUND] < 0.9); console.log(`Gold in months the fund loses over 10%: ${P(mean(inFalls))}`);
++for (const [n, t] of [['old', q.talk], ['new', w.talk]]) for (const k in t) console.log(`${n} ${k.padEnd(5)} same month ${P(mean(t[k].now))} its way, right ${P(mean(t[k].now.map(v => v > 0 ? 1 : 0)))}; next month, good against bad (corr.) ${N(corr(t[k].next.map(v => v[0]), t[k].next.map(v => v[1])))}`);
++const cr = fresh.map(x => x.news.filter(e => e[1] === 'crash').map(e => e[0])), first = fresh.flatMap((x, i) => cr[i].map(m => x.p[m][FUND] / x.p[m - 1][FUND] - 1)); console.log(`crash stories a run ${N(mean(cr.map(x => x.length)))}, runs with none ${P(mean(cr.map(x => x.length ? 0 : 1)))}, the market that month: middle ${P(mid(first))}, mildest tenth ${P(mid(first, 0.9))}, worst ${P(Math.min(...first))}`);
++console.log(`${(took / SEEDS).toFixed(1)} ms for ${MONTHS} months`);
++if (file) fs.writeFileSync(file, JSON.stringify({ months: MONTHS, FUND, GOLD, runs: fresh, model }));
+diff --git a/prototypes/small-cap-rooms/rules_test.js b/prototypes/small-cap-rooms/rules_test.js
+index 1173f3c..d00626f 100644
+--- a/prototypes/small-cap-rooms/rules_test.js
++++ b/prototypes/small-cap-rooms/rules_test.js
+@@ -1,16 +1,14 @@
+ // PROTOTYPE - NOT FOR PRODUCTION
+ // Question: Is an office with one job an area, and news you must open, a better way to practice?
+ // Date: 2026-12-28
+-// The rules of design/RULES.md that need no screen: same market as the old game, no story outside the News desk,
++// The rules of design/RULES.md that need no screen: one market a seed, a fall told once and nothing said of the hidden state, no story outside the News desk,
+ // rumors kept secret until they are due, clients, staff, undo and saves. Goals that take many runs (its tests 2 to 5)
+ // are in balance_test.js.
+ //   node prototypes/small-cap-rooms/rules_test.js
+ 'use strict';
+-const fs = require('fs'), path = require('path'), vm = require('vm');
+ globalThis.window = globalThis;
+ require('./config.js'); require('./sim.js');
+ const { Sim, CONFIG } = globalThis, { FUND, BOND } = Sim, v = k => CONFIG[k].value;
+-const old = {}; { const box = { window: old, console }; vm.createContext(box); for (const f of ['config.js', 'sim.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../small-cap-direct', f), 'utf8'), box); }
+ 
+ const SEEDS = 20, MONTHS = 240, RICH = 1e6, CENT = 0.01;
+ let failed = 0, checks = 0;
+@@ -36,21 +34,25 @@ function meddle(S, r) {
+ 
+ // ---- Long runs: one market, no leaks, clean words, one pop-up, a save that goes on the same
+ {
+-  const LEAN = v('story_lean'); CONFIG.story_lean.value = 0.15; // the old rumors leaned, and tipped the player: design/RULES.md, section 10
+-  let prices = 0, texts = 0, leak = '', pops = 0, sums = 0, seen = 0, reload = 0, ugly = '', reads = 0, book = 0, crashLeak = 0, falls = 0, order = 0, stories = 0;
++  let prices = 0, texts = 0, leak = '', pops = 0, sums = 0, seen = 0, reload = 0, ugly = '', reads = 0, book = 0, crashLeak = 0, falls = 0, order = 0, stories = 0, crashes = 0, twice = 0, missed = 0, wrong = 0, state = 0;
+   const UGLY = /[\u2013\u2014{}]|undefined|NaN|null|Infinity|\b(buy now|you should|should buy|should sell|good time|recommend|looks (strong|weak)|bargain|undervalued|colour|favour|neighbour)/i;
+   for (let seed = 1; seed <= SEEDS; seed++) {
+-    const S = Sim.newRun(seed), O = old.Sim.newRun(seed), r = rng(seed); let twin = null;
++    const S = Sim.newRun(seed), O = Sim.newRun(seed), r = rng(seed); let twin = null, high = 0, told = false; for (const p of S.hist[FUND]) if (p >= high) { high = p; told = false; } else if (p <= high * (1 - v('crash_line'))) told = true;
+     if (!same(S.hist, O.hist)) prices++;
+     for (let m = 1; m <= MONTHS; m++) {
+       S.cash = Math.max(S.cash, RICH); O.cash = RICH; if (m === 60 + seed) twin = copy(S); if (twin) twin.cash = S.cash;
+       const was = S.seen, a = rng(seed * 1000 + m), b = rng(seed * 1000 + m); meddle(S, a); if (twin) meddle(twin, b);
+       if (S.seen !== was && S.news.length && S.seen !== S.news[S.news.length - 1].n) seen++;
+-      const seenNow = S.seen, base = S.h.base, ev = Sim.nextMonth(S), had = old.Sim.nextMonth(O); if (twin) Sim.nextMonth(twin);
++      const seenNow = S.seen, base = S.h.base, ev = Sim.nextMonth(S), p = S.p[FUND]; Sim.nextMonth(O); if (twin) Sim.nextMonth(twin);
+       if (S.seen !== seenNow) seen++;
+       if (!same(S.p, O.p) || S.month !== m) prices++;
+-      const here = S.news.filter(e => e.month === m).map(e => e.text), then = had.filter(e => ['crash', 'jump', 'wave', 'news', 'bust', 'list'].includes(e.type)).map(e => e.text), mine = S.news.filter(e => e.month === m && e.type !== 'venture').map(e => e.text);
+-      stories += here.length; if (!same(mine.sort(), then.sort())) texts++;
++      const lines = T => T.news.filter(e => e.month === m && e.type !== 'venture').map(e => e.type + e.text), here = S.news.filter(e => e.month === m), fell = here.filter(e => e.type === 'crash');
++      stories += here.length; if (!same(lines(S), lines(O))) texts++;
++      // One story a fall, in the month the market is first a fifth below its high, with the true figure
++      if (p >= high) { high = p; told = false; }
++      if (fell.length) { crashes++; if (told || fell.length > 1) twice++; const d = /is (\d+)% below its high$/.exec(fell[0].text); if (!d || d[1] < 100 * v('crash_line') - 0.5 || Math.abs(d[1] / 100 - 1 + p / high) > 0.0051) wrong++; told = true; }
++      else if (!told && p < high * (1 - v('crash_line')) * 0.9999) missed++;
++      if (m % 20 === 0) for (const k of [0, 1, 2]) { const T = copy(S); T.h.state = k; T.h.tone = -T.h.tone; T.h.told = !T.h.told; if (!same([outside(S), Sim.stories(S)], [outside(T), Sim.stories(T)])) state++; }
+       if (ev.filter(e => e.pop).length > 1 || (ev.some(e => ['year', 'warn', 'goal', 'over', 'done'].includes(e.type)) && !ev.some(e => e.pop))) pops++;
+       if (ev.some(e => e.type === 'fall') !== (S.made.invest <= -v('pause_fall') * base && S.phase !== 'over')) falls++;
+       for (const l of [Sim.monthLines(S), Sim.yearLines(S)]) if (l.lines.length !== 4 || !near(l.lines.reduce((q, x) => q + x.amount, 0), l.total)) sums++;
+@@ -67,9 +69,10 @@ function meddle(S, r) {
+       }
+     }
+   }
+-  CONFIG.story_lean.value = LEAN;
+-  need(!prices, `same prices as the old game with its old rumors, ${SEEDS} seeds, ${MONTHS} months, whatever the player does`);
+-  need(!texts, `the same events and words too (${(stories / SEEDS / MONTHS).toFixed(1)} stories a month)`);
++  need(!prices, `same seed, same prices, whatever the player does: ${SEEDS} seeds, ${MONTHS} months`);
++  need(!texts, `the same stories too (${(stories / SEEDS / MONTHS).toFixed(1)} a month)`);
++  need(crashes && !twice && !missed && !wrong, `a fall makes the news once, when it first reaches a fifth, with the true figure (${crashes} in ${SEEDS} runs${twice + missed + wrong ? `; ${twice} twice, ${missed} missed, ${wrong} wrong` : ''})`);
++  need(!state, 'nothing on any screen differs between calm, nervous and crisis');
+   need(!leak, 'no story text in any call but stories()' + (leak ? ': ' + leak : ''));
+   need(!crashLeak, 'crashKnown() is silent while the story is unread');
+   need(!reads, 'calls for the screens change nothing');
+diff --git a/prototypes/small-cap-rooms/sim.js b/prototypes/small-cap-rooms/sim.js
+index 070725a..aa67c41 100644
+--- a/prototypes/small-cap-rooms/sim.js
++++ b/prototypes/small-cap-rooms/sim.js
+@@ -4,7 +4,7 @@
+ // The market and the firm: plain data in, plain data out. No drawing and no clock, so
+ // balance_test.js can play thousands of runs of exactly what the page plays. Rules: design/RULES.md.
+ // Everything under S.h is hidden from the player. S.news and S.head hold story text: a screen never reads
+-// them, it calls stories(), and only while the News desk is open. S.crash is the raw truth too: use crashKnown(). S.crash is the raw truth too: use crashKnown().
++// them, it calls stories(), and only while the News desk is open. S.crash is the raw truth too: use crashKnown().
+ //
+ // ---- Calls for the screens. All money is in dollars, all moves are parts (0.03 is +3%). Those marked * change S.
+ // Run      newRun(seed) -> S    nextMonth(S)* -> [{type, text, amount?, pop?, also?}] with type bills, div, fall, forced, warn, goal, year, over or done.
+@@ -121,8 +121,9 @@
+       'Workers at {n} go on strike', 'Profit at {n} falls far short of forecasts'],
+   };
+ 
+-  const CRASHES = ['A major bank fails and investors rush to sell', 'House prices collapse, taking lenders down with them', 'A trade dispute shuts two of the largest ports', 'A giant investment fund collapses, and panic spreads',
+-    'Share prices had run far ahead of profits, and investors rush out', 'Lenders call in their loans, all in the same week'];
++  /** Told once a fall, the month the market is first a fifth below its high. It says why and how far, never what comes next. */
++  const CRASHES = ['A major bank has failed', 'House prices have collapsed, and lenders with them', 'A trade dispute has shut two of the largest ports', 'A giant investment fund has collapsed',
++    'Share prices had run far ahead of profits', 'Lenders are calling in their loans'].map(s => s + '. The market is {d} below its high');
+   const BUSTS = ['{N} is bankrupt. Its shares are worth nothing', '{N} closes after failing to pay its debts', 'The bank takes over {N}. Shareholders get nothing', '{N} is out of business, with more debt than anyone knew'];
+   const LISTS = ['{N} joins the stock market', '{N} sells its first shares to the public'];
+ 
+@@ -188,6 +189,12 @@
+     for (const k in C) K[k] = C[k].value;
+     for (const k of KINDS) K[k] = { growth: K[k + '_growth'], swing: K[k + '_swing'], wiggle: K[k + '_wiggle'], debt: K[k + '_debt'],
+       beta: K[k + '_beta'], mood: K[k + '_mood'], payout: K[k + '_payout'], pe: K[k + '_pe'], news: K[k + '_news'] };
++    K.states = ['calm', 'nervous', 'crisis'].map((s, i, all) => ({ mean: K[`market_${s}_mean`], spread: K[`market_${s}_spread`], odds: all.map(q => q === s ? 0 : K[`odds_${s}_${q}`]),
++      push: i ? K['tone_' + s] : 0, industry: i ? K['industry_' + s] : 1, own: i ? K['own_' + s] : 1 }));
++    const [[, a, b], [c, , d], [e, f]] = K.states.map(s => s.odds), share = [c * e + c * f + d * e, a * e + a * f + b * f, b * c + b * d + a * d], all = share[0] + share[1] + share[2];
++    K.share = share.map(v => all > 0 ? v / all : 1 / 3); // of time spent in each state, in the long run
++    K.drift = K.states.reduce((v, s, i) => v + s.mean * K.share[i], 0); // and the average month
++    K.sectors = INDUSTRIES.map(n => ({ beta: K[n.toLowerCase() + '_beta'], spread: K[n.toLowerCase() + '_spread'] }));
+     K.odds = ['strong', 'middling', 'weak'].map(q => [K[q + '_up'], K[q + '_flat'], K[q + '_down']]);
+     return K;
+   }
+@@ -201,41 +208,45 @@
+       E, from: E, div: E, B: T.debt * E, m: 0, bad: 0, st: [], k: 1, slot: -1, dead: false, paid: 0, sum: 0, real: 0, off: false, bars: [], owed: [] };
+   }
+ 
+-  /** One month for everything that has a price. Returns what happened, most of which the player never hears of. */
++  // The market: h.state 0 calm, 1 nervous, 2 crisis. log(h.EF) + h.X is its price: EF is what its profits say, X how far prices run
++  // ahead of them. Profits slowly follow prices, so X closes from the side of profit and no price is ever due to come back by itself.
++  /** One month for everything that has a price. Returns what happened, most of which the player never hears of. market/model.py has the formulas. */
+   function marketMonth(h, K, m) {
+-    const out = [], live = m > 0;
+-    let fall = 0;
+-    if (h.cool > 0) h.cool--;
+-    else if (rnd(h, 'rm') < K.crash_chance * clamp(1 + 8 * h.X, 0.4, 3)) {
+-      fall = K.crash_small + rnd(h, 'rm') * K.crash_extra; h.cool = K.crash_gap; h.hot = 6;
+-      out.push({ t: 'crash', up: false, text: say(h, CRASHES, 'crash') });
+-    }
+-    const harm = fall ? K.crash_profit : 0;
+-    if (h.boom > 0) h.boom--; else if (rnd(h, 'rm') < K.boom_chance) h.boom = 12 + Math.floor(rnd(h, 'rm') * 13);
+-    const scar = fall * K.crash_lasts; // this part of a crash never comes back
+-    h.X = clamp(K.market_keep * h.X + (h.hot-- > 0 ? 0.05 : K.mood_noise) * norm(h) + (h.boom ? K.boom_push : 0) - fall + scar, -0.7, 0.4);
+-    h.EF *= Math.exp(K.fund_growth / 12 + K.fund_noise * norm(h) - harm - scar);
++    const out = [], live = m > 0, u = rnd(h, 'rm'), go = K.states[h.state].odds, [x, y] = [(h.state + 1) % 3, (h.state + 2) % 3];
++    if (u < go[x]) h.state = x; else if (u < go[x] + go[y]) h.state = y;
++    if (m >= 0 && m <= K.first_calm && h.state === 2) h.state = 1;
++    const now = K.states[h.state], news = norm(h), z = K.news_pull * news + Math.sqrt(1 - K.news_pull * K.news_pull) * norm(h), g = now.mean + now.spread * z;
++    h.tone = K.tone_base + K.tone_keep * h.tone + now.push + K.tone_echo * h.z + K.tone_size * news; h.z = z;
++    const good = clamp(0.5 + K.lean_news * news + K.lean_tone * h.tone, 0.2, 0.8); // the chance that a story is a good one
++    const catches = K.profit_catch * (h.X + g - K.drift), extra = g - K.drift; // extra: this month against an average one
++    h.X += extra - catches; h.EF *= Math.exp(K.drift + catches);
++    const at = Math.log(h.EF) + h.X;
++    if (at >= h.high || m === -K.history_months) { h.high = at; h.told = false; } // the high is one the player can find on the chart
++    else if (!h.told && at - h.high <= Math.log(1 - K.crash_line)) { h.told = true; out.push({ t: 'crash', up: false, text: say(h, CRASHES, 'crash', { d: pct(1 - Math.exp(at - h.high)) }) }); }
+     if (m % 3 === 0) h.fundDiv += K.pay_step * (h.EF * Math.exp(K.pay_noise * norm(h)) - h.fundDiv);
+-    h.G *= Math.exp(K.gold_growth / 12 + K.gold_noise * norm(h) + fall * K.gold_crash);
++    h.G *= Math.exp(K.gold_growth / 12 + K.gold_noise * norm(h) + K.gold_fall * Math.max(0, -g - K.gold_from));
++    const sway = []; // what each industry does by itself this month
+     for (let s = 0; s < 6; s++) {
+-      h.sec[s] *= K.wave_keep;
++      const Q = K.sectors[s]; let own = Q.spread * now.industry * norm(h);
+       if (rnd(h, 'rm') < K.wave_chance) {
+-        const up = rnd(h, 'rm') >= 0.5;
+-        h.sec[s] += (up ? 1 : -1) * (K.wave_small + K.wave_extra * rnd(h, 'rm'));
++        let up = rnd(h, 'rm') < good; const size = K.wave_small + K.wave_extra * rnd(h, 'rm'), way = () => up ? 1 : -1, all = () => Q.beta * extra + way() * (size + Math.abs(own));
++        if (all() * way() < 0) up = !up; // the story explains the month, so it goes the way the month went
++        own = way() * (size + Math.abs(own));
+         out.push({ t: 'wave', sector: s, up, text: say(h, WAVES[up ? 'up' : 'down'][s], 'w' + s + up) });
+       }
++      const was = h.sec[s]; h.sec[s] = K.wave_keep * was + own; sway.push(h.sec[s] - was);
+     }
+     for (let id = 0; id < FIRMS.length; id++) {
+-      const c = h.cs[id], f = FIRMS[id], T = K[f.kind];
++      const c = h.cs[id], f = FIRMS[id], T = K[f.kind], beta = K.sectors[f.sector].beta * T.beta;
+       if (c.dead) continue;
+       if (--c.left <= 0) {
+         let u = rnd(h, 'rm'), k = 0;
+         while (k < 3 && (u -= K.odds[c.q][k]) > 0) k++;
+         c.c = 1 - k; c.left = K.spell_months + Math.floor(rnd(h, 'rm') * (K.spell_extra + 1));
+       }
+-      let shock = 0, talk = 0;
++      let shock = 0, talk = 0, own = T.mood * now.own * norm(h);
+       if (rnd(h, 'rm') < K.story_chance) {
+-        const up = rnd(h, 'rm') < clamp(0.5 + K.story_lean * c.c, 0.1, 0.9), s = (up ? 1 : -1) * (rnd(h, 'rm') < 0.5 ? 2 : 1) * (0.6 + 0.8 * rnd(h, 'rm')) * T.news;
++        const up = rnd(h, 'rm') < clamp(good + K.story_lean * c.c, 0.1, 0.9), s = (up ? 1 : -1) * (rnd(h, 'rm') < 0.5 ? 2 : 1) * (0.6 + 0.8 * rnd(h, 'rm')) * T.news;
+         const months = 6 + Math.floor(rnd(h, 'rm') * 7);
+         talk = s * K.story_true;
+         const real = rnd(h, 'rm') < K.story_true; if (real) c.st.push([s / months, months]);
+@@ -244,12 +255,13 @@
+       for (const s of c.st) { shock += s[0]; s[1]--; }
+       if (c.st.length) c.st = c.st.filter(s => s[1] > 0);
+       if (rnd(h, 'rm') < K.jump_chance) {
+-        const up = rnd(h, 'rm') >= 0.5, z = K.jump_size * (up ? 1 : -1) * (0.6 + 0.8 * rnd(h, 'rm'));
+-        shock += z; talk += z * 0.2;
++        let up = rnd(h, 'rm') < good; const size = K.jump_size * (0.6 + 0.8 * rnd(h, 'rm')), rest = beta * extra + sway[f.sector] + talk + shock;
++        if ((rest + (up ? 1 : -1) * (size * 1.2 + Math.abs(own))) * (up ? 1 : -1) < 0) up = !up; // as for industries
++        const way = up ? 1 : -1; own = way * Math.abs(own); shock += way * size; talk += way * size * 0.2;
+         if (c.slot >= 0) out.push({ t: 'jump', id, up, text: say(h, JUMPS[up ? 'up' : 'down'], 'jump' + up, { n: f.short }) });
+       }
+       c.g += 0.15 * (T.growth + T.swing * c.c - K.big_drag * Math.max(0, Math.log(c.E / c.from / K.big_size)) - c.g); // giants slow down
+-      c.E *= Math.exp(c.g / 12 + T.wiggle * norm(h) + shock - (harm + scar) * T.beta);
++      c.E *= Math.exp(c.g / 12 + T.wiggle * norm(h) + shock + beta * catches);
+       if (c.c === -2) c.B *= 1.025; else c.B += 0.03 * (T.debt * c.E - c.B);
+       if (!live || c.slot < 0) c.B = Math.min(c.B, 6 * c.E); // nobody goes under before you can own them
+       c.bad = c.B / c.E > K.bust_debt ? c.bad + 1 : 0;
+@@ -258,8 +270,8 @@
+         c.dead = true;
+         out.push({ t: 'bust', id, up: false, text: say(h, BUSTS, 'bust', { N: f.name }) });
+       }
+-      c.hope += 0.06 * (c.g - c.hope);
+-      c.m = K.mood_keep * c.m + T.mood * norm(h) + talk;
++      c.hope += K.hope_speed * (c.g - c.hope);
++      c.m = K.mood_keep * c.m + own + talk;
+       report(h, K, c, m);
+     }
+     return out;
+@@ -286,8 +298,8 @@
+ 
+   const rawPrice = (h, K, id) => {
+     const c = h.cs[id], f = FIRMS[id], T = K[f.kind];
+-    const feel = 2 * (c.hope - T.growth) - 0.1 * Math.max(0, c.B / c.E - 4) + T.beta * h.X + c.m + h.sec[f.sector];
+-    return c.E * 4 * T.pe * Math.exp(clamp(feel, -1.8, 1.4)) * c.k;
++    const feel = K.hope_price * (c.hope - T.growth) - 0.1 * Math.max(0, c.B / c.E - 4) + c.m + h.sec[f.sector];
++    return c.E * 4 * T.pe * Math.exp(clamp(feel, -1.8, 1.4) + K.sectors[f.sector].beta * T.beta * h.X) * c.k;
+   };
+   const rawFund = h => 16 * h.EF * Math.exp(h.X) * h.kf;
+   /** Dividend a share this quarter, before tax. It moves slowly and follows old reports, so it says little about the price
+@@ -309,11 +321,12 @@
+   function newRun(seed) {
+     seed = seed | 0;
+     const K = snapshot(), back = K.history_months;
+-    const h = { rm: Math.imul(seed, 7919) + 1 | 0, rw: Math.imul(seed, 104729) + 77 | 0, last: {}, X: 0, EF: 6.25, fundDiv: 6.25, G: 100, kf: 1, cool: 0, hot: 0, boom: 0,
++    const h = { rm: Math.imul(seed, 7919) + 1 | 0, rw: Math.imul(seed, 104729) + 77 | 0, last: {}, X: 0, EF: 6.25, fundDiv: 6.25, G: 100, kf: 1, state: 0, tone: 0, z: 0, high: Math.log(6.25), told: false,
+       sec: [0, 0, 0, 0, 0, 0], cs: [], at: [], off: [], vent: [], names: [], loss: 0, base: K.start_cash, firm: 0, step: 0, real: {}, rc: Math.imul(seed, 15485863) + 5 | 0, queue: NAMES.map((_, i) => i), quarter: 0, paidFund: 0, report: null, warned: false };
++    { const u = rnd(h, 'rm'); h.state = u < K.share[0] ? 0 : u < K.share[0] + K.share[1] ? 1 : 2; }
+     FIRMS.forEach((f, id) => { const c = newFirm(h, K, f); if (id < FIRST) { c.slot = id; h.at.push(id); } h.cs.push(c); });
+     const S = {
+-      v: 4, seed, h, month: 0, phase: 'month', why: null, cash: K.start_cash, clients: K.start_clients, walk: K.start_clients, book: [], left: [], asks: [], invited: 0, news: [], seen: 0, rent: K.rent,
++      v: 5, seed, h, month: 0, phase: 'month', why: null, cash: K.start_cash, clients: K.start_clients, walk: K.start_clients, book: [], left: [], asks: [], invited: 0, news: [], seen: 0, rent: K.rent,
+       co: FIRMS.slice(0, FIRST).map(f => ({ key: f.key, gone: false })), p: [], prev: [], hist: Array.from({ length: ASSETS }, () => []),
+       lots: Array.from({ length: ASSETS }, () => []), offers: [null, null], ventures: [],
+       desks: SPOTS.slice(0, 2), staff: {}, worthLog: [K.start_cash], youLog: [1], fundLog: [1],
+@@ -336,7 +349,6 @@
+       if (i < FUND) { h.cs[i].k = k; h.cs[i].paid *= k; } else if (i === FUND) { h.kf = k; h.paidFund *= k; } else if (i === GOLD) h.G *= k;
+       S.hist[i] = raw[i].map(p => cents(p * k));
+     }
+-    h.cool = Math.max(h.cool, K.first_calm); h.hot = 0;
+     S.p = S.hist.map(a => a[a.length - 1]); S.prev = S.hist.map(a => a[a.length - 2]);
+     offers(S, K, []);
+     for (let i = NAMES.length - 1; i > 0; i--) { const j = Math.floor(rnd(h, 'rc') * (i + 1)); [h.queue[i], h.queue[j]] = [h.queue[j], h.queue[i]]; }
