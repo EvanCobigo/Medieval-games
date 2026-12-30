@@ -21,6 +21,7 @@ const [, , secs = '60', seed = '7', countsArg = '1,4'] = process.argv;
   await p.goto('http://site.local/');
   await p.waitForFunction('window.__duel && window.__duel.focus && window.__duel.fighters.length === 2', null, { timeout: 120000 });
   if (process.env.OFF) await p.evaluate('window.JOINT_LIMITS.on = 0');
+  if (process.env.PRE) await p.evaluate(process.env.PRE);   // e.g. PRE='JOINT_LIMITS.armPost = 1' (the old post-solve arm clamps)
   for (const n of countsArg.split(',').map(Number)) {
     const r = await p.evaluate(([n, secs, seed]) => {
       __seed(seed); const a = window.__duel; a.S.paused = true; a.setPairs(n); a.restart();

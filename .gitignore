@@ -173,3 +173,7 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# === Prototype harness vendor ===
+# three.js 0.147.0 unpacked here for the ceramic-knights Playwright probes (npm pack); not project code.
+/prototypes/knight/vendor/

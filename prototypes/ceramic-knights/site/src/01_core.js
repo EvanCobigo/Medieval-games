@@ -166,6 +166,49 @@ const POLE_KEEP = { q: 0.6, w: 2.5, step: 0.42 };
 const TWIST_KEEP = 1.3 * Math.PI, TWIST_RATE = 30;   // rad, rad/s
 // flare: cost (per unit of sin) of an elbow raised above the shoulder-wrist line (keeps elbows down and in)
 const ARM_TUNE = { swivel: 0.03, fist: 0.075, hilt: 0.035, push: 0.9, flare: 0.035 };
+// Shoulder range of motion, part of the arm solve (not a clamp on the finished pose). How far the
+// humerus may turn back behind the chest's frontal plane (spine_02 frame), in degrees:
+//  back:    turning back about the shoulder's horizontal (left-right) axis, the arm hanging;
+//  backOut: turning back about the shoulder's vertical axis, the arm out to the side;
+//  blended elliptically by the arm's angle in the frontal plane (back to `back` raised overhead).
+// Rig.ikArm takes the nearest elbow swivel that keeps the humerus in range; when no swivel can (the
+// hand is too far back), Rig.solve turns the whole arm forward about the shoulder, the hand target
+// with it (on a two-handed grip the sword and both hands move together, so no hand leaves the
+// hilt); the contact pass (turnB) never turns an upper arm further out of range.
+// step (deg): the swivel search's resolution; iters: hand-target passes in Rig.solve; keep: cost (per
+// unit of cosine) of an edge swivel away from the elbow side last committed (vs. arm depth, m).
+// Hip range of motion, part of the leg solve (Rig.solveLeg / Rig.hipRange): the thigh stays within
+// `cone` deg of its standing (rest) direction in the pelvis frame, in every direction. The knee
+// swivels (at most `swivel` deg either way about the hip-ankle line, in `step` deg) to keep it so;
+// only past that does the leg turn about the hip, moving the ankle (Rig.legShift reports how far).
+// The fighter keeps that rare: the hips' reach over a planted foot honours the cone, less
+// `reachMargin` deg for the knee's bend (03 legReach), so a stretched leg steps instead, and plans
+// the hips no lower than the legs can stand within it (03 build, minY); Rig.solve lifts the pelvis
+// by what that plan misses, up to `lift` m (Rig.hipLift), before the legs are solved. pelTilt (rad):
+// the pelvis's pitch and roll limit in the physical body (03b out), in place of PHYS.pelTilt.
+const HIP_ROM = window.HIP_ROM = { on: 1, cone: 30, swivel: 50, step: 5, reachMargin: 7, lift: 0.08, pelTilt: 0.1,
+  stance: { lead: 0.12, rear: 0.14, wl: 0.09, wr: 0.10, turn: 0.95 } };   // the guard stance that fits the cone (03 stanceW)
+const SHOULDER_ROM = window.SHOULDER_ROM = { on: 1, back: 30, backOut: 45, step: 6, iters: 3, swivel: 1, shift: 1, contact: 1, keep: 0.01, clear: 1, contactRate: 1 };
+const _rF = v3(), _rU = v3(), _rL = v3(), _rA = v3(), _rB = v3(), _rP = v3(), _rY = v3(), _rQ = new T.Quaternion();
+// out = unit d turned toward unit t by ang (rad)
+const _rC = v3(), _rT = v3();
+function turnToward(d, t, ang, out) {
+  const ax = _rT.crossVectors(d, t); if (ax.lengthSq() < 1e-12) { ax.crossVectors(d, Math.abs(d.y) < 0.9 ? AY : AX); }
+  return out.copy(d).applyAxisAngle(ax.normalize(), ang);
+}
+// rad past the shoulder's backward range for humerus direction d (unit, model space) given the
+// chest's rotation qc; with `fix`, the direction in range on the same meridian (frontal-plane angle kept)
+function shoulderEx(side, qc, d, fix) {
+  const F = _rF.copy(AZ).applyQuaternion(qc), back = -d.dot(F);
+  if (back <= 0) return 0;
+  const U = _rU.copy(AY).applyQuaternion(qc), L = _rL.copy(AX).applyQuaternion(qc); if (side === 'r') L.negate();
+  const th = Math.atan2(d.dot(L), -d.dot(U)), c = Math.cos(th), sn = Math.sin(th);
+  const b0 = SHOULDER_ROM.back * Math.PI / 180, b1 = SHOULDER_ROM.backOut * Math.PI / 180;
+  const bm = 1 / Math.sqrt(c * c / (b0 * b0) + sn * sn / (b1 * b1)), ex = Math.asin(Math.min(1, back)) - bm;
+  if (ex <= 0) return 0;
+  if (fix) fix.copy(F).multiplyScalar(-Math.sin(bm)).addScaledVector(U, -Math.cos(bm) * c).addScaledVector(L, Math.cos(bm) * sn).normalize();
+  return ex;
+}
 // Arm clearance inside Rig.solve: the arms never pass through the knight's own
 // plates (torso, skirt, helm, thighs, measured from the mesh) or each other.
 //  margin (m): gap kept between an arm's plate and the body; iters: passes of
@@ -205,6 +248,17 @@ const BODY_FIT = { fist: { a: 0.03, b: 0.075, r: 0.035 }, ua: { t0: 0.37, r: 0.0
 // spring (w rad/s, acceleration capped at accMax rad/s^2), so the arms' speed never
 // jumps; filter 1: a first-order follow (rise / fall, 1/s); 0: none.
 const PAUL_MID = [0.896, 0.108, 0.431];
+// The second hand on a two-handed grip, after the contact pass (Rig.aimGrip,
+// Rig.holdGrip): the sword first gives toward where the contact pass pushed that
+// hand (aim: share of the way, aimMax rad, aimRate rad/s, about the master wrist); then the hand
+// closes on its slot as far as its arm stays no deeper than `hold` m in the body
+// (iters: bisection steps). Short of the slot it has let go; it regrips as soon as
+// the slot is clear again. releaseT / regripT: s to let go fully / to regrip fully;
+// on_: the share of the way that counts as holding (for the let-go count);
+// arms: also count the other arm as body.
+// action phases in which the sword is at work: no aim there (Fighter.build sets rig.gripAim)
+const GRIP_AIM_BUSY = ['wind', 'strike', 'chamber', 'extend', 'raise', 'block', 'bind'];
+const GRIP_HOLD = window.GRIP_HOLD = { on: 1, arms: 0, bladeArm: 1, aim: 1, aimMax: 1.0, aimRate: 25, hold: 0.015, iters: 6, releaseT: 0.08, regripT: 0.22, on_: 0.98 };
 const HARD = { on: 1, margin: 0.004, iters: 4, maxUA: 0.6, maxLA: 0.8, maxWrist: 0.7, armArm: 1, trim: 0.075, filter: 1, rise: 45, fall: 10, w: 28, accMax: 600, soft: 0.012, agg: 'mean', arms: 1, blade: 1, totUA: 9, totLA: 9, totWrist: 9, fwd: 0, paul: 0.07 };
 // a depth with a smooth start: 0 until `soft` before contact, then a ramp that
 // meets the true depth (C1) at contact + soft
@@ -602,7 +656,105 @@ class Rig {
   // `s` (optional): the arm, so a pole nearly along the shoulder-wrist line (where
   // its projection, and so the elbow's side and the bone's roll, would flip in one
   // frame) is steadied by the elbow side last committed for that arm (POLE_KEEP)
-  ikArm(S, p, pole0, ang, s) {
+  // `side` ('l'|'r', defaults to s): the arm whose shoulder range (SHOULDER_ROM) the elbow is kept in.
+  // r.romEx: rad the humerus is still past it (no swivel could bring it in: the hand is too far back)
+  ikArm(S, p, pole0, ang, s, side = s) {
+    const r = this.ikArmRaw(S, p, pole0, ang, s);
+    r.romEx = 0;
+    if (!SHOULDER_ROM.on || !SHOULDER_ROM.swivel || !side) return r;
+    const ex = this.armLimEx(side, r.Y1);
+    return ex > 0 ? this.romSwivel(side, S, p, r, ex, s) : r;
+  }
+  // the elbow turned about the shoulder-wrist line to the nearest swivel that keeps the humerus in
+  // range, on whichever side lies nearer the elbow side last committed (no flipping between the
+  // two boundaries); none in range: the swivel with the least excess
+  romSwivel(side, S, p, r, ex0, s) {
+    const ax = _rA.subVectors(p, S); if (ax.lengthSq() < 1e-10) return Object.assign(r, { romEx: ex0 }); ax.normalize();
+    const e = _rB.subVectors(r.E, S), a = e.dot(ax), pp0 = _rP.copy(e).addScaledVector(ax, -a), h = pp0.length();
+    if (h < 1e-6) return Object.assign(r, { romEx: ex0 });
+    pp0.divideScalar(h);
+    const pq = (this._rpq || (this._rpq = v3())).crossVectors(ax, pp0);
+    const Y = _rY, L1 = this.L.ua;
+    const exAt = (phi) => { Y.copy(ax).multiplyScalar(a).addScaledVector(pp0, h * Math.cos(phi)).addScaledVector(pq, h * Math.sin(phi)).divideScalar(L1).normalize(); return this.armLimEx(side, Y); };
+    const st = SHOULDER_ROM.step * Math.PI / 180, K = Math.ceil(Math.PI / st);
+    let best = 0, bestEx = ex0;
+    const found = [];
+    for (const sg of [1, -1]) {
+      let lo = 0;
+      for (let k = 1; k <= K; k++) {
+        const phi = sg * Math.min(k * st, Math.PI), e2 = exAt(phi);
+        if (e2 < bestEx) { bestEx = e2; best = phi; }
+        if (e2 <= 0) {   // the boundary, between the last swivel out of range and this one
+          let hi = phi;
+          for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; if (exAt(m) <= 0) hi = m; else lo = m; }
+          found.push(hi); break;
+        }
+        lo = phi;
+      }
+    }
+    let phi = best;
+    const pole = this._rpole || (this._rpole = v3()), at = (f) => pole.copy(pp0).multiplyScalar(Math.cos(f)).addScaledVector(pq, Math.sin(f));
+    if (found.length > 1) {
+      // two edges: the one that keeps the arm out of the body (one of them often tucks the elbow
+      // into the flank), then the elbow side last committed, then the shorter turn
+      const prev = s && this.ppPrev && this.ppPrev[s], pl = prev ? prev.length() : 0;
+      const score = (f) => { const r0 = ik2(S, p, this.L.ua, this.L.la, at(f), -1); let c = this.hull.length ? this.armCost(side, S, r0.E, r0.T) : 0; if (pl > 1e-4) c -= SHOULDER_ROM.keep * pole.dot(prev) / pl; return c + 0.01 * Math.abs(f); };
+      phi = score(found[1]) < score(found[0]) ? found[1] : found[0];
+    } else if (found.length) phi = found[0];
+    const r2 = ik2(S, p, this.L.ua, this.L.la, at(phi), -1);
+    r2.romEx = found.length ? 0 : Math.max(0, this.armLimEx(side, r2.Y1));
+    return r2;
+  }
+  // the hand move that brings an arm out of the shoulder range back into it: the whole arm (its
+  // shape kept) turned about the shoulder by the least turn that brings the humerus in. Adds to out.
+  romShift(side, S, r, out) {
+    if (!(r.romEx > 0)) return 0;
+    const fix = this._rfx || (this._rfx = v3());
+    if (this.armLimEx(side, r.Y1, fix) <= 0) return 0;
+    _rQ.setFromUnitVectors(r.Y1, fix);
+    const w = this._rw2 || (this._rw2 = v3()); w.subVectors(r.T, S).applyQuaternion(_rQ).add(S).sub(r.T);
+    out.add(w);
+    return r.romEx;
+  }
+  // every limit on an upper arm's direction d (unit, model), as one excess (rad, the largest) and,
+  // with `fix`, the nearest direction that meets that one: the shoulder's backward range
+  // (SHOULDER_ROM), its swing cone (JOINT_LIMITS shoulder_*), and, unless noRate, its turn since
+  // last frame (JOINT_LIMITS.rate; a teleport lifts it). All inside the arm solve: ikArm keeps the
+  // elbow within them by its swivel, Rig.solve moves the hand target when the swivel cannot, the
+  // contact pass never turns an arm out of them.
+  armLimEx(side, d, fix, noRate) {
+    let ex = shoulderEx(side, this.mQ.spine_02, d, fix);
+    const L = this._alim || (this._alim = {});
+    let e = L[side];
+    if (!e) {
+      const j = JOINT_LIMITS.joints.find((x) => x.name === 'shoulder_' + side);
+      e = L[side] = { cone: j ? j.cone * Math.PI / 180 : Math.PI, cL: v3(...(j ? j.center : [1, 0, 0])) };
+      if (side === 'r') e.cL.x = -e.cL.x;
+      e.cL.normalize().applyQuaternion(this.rmQ.spine_02.clone().invert());
+    }
+    if (JOINT_LIMITS.armPost) return ex;   // the old post-solve clamps instead (measuring only)
+    const c = _rC.copy(e.cL).applyQuaternion(this.mQ.spine_02), a = Math.acos(clamp(d.dot(c), -1, 1)) - e.cone;
+    if (a > ex) { ex = a; if (fix) turnToward(d, c, a, fix); }
+    const rt = !noRate && this._arate;
+    if (rt && rt.on && rt.d0[side]) {
+      const b = Math.acos(clamp(d.dot(rt.d0[side]), -1, 1)) - rt.cap;
+      if (b > ex) { ex = b; if (fix) turnToward(d, rt.d0[side], b, fix); }
+    }
+    return ex;
+  }
+  // the turn-rate context for this solve: last frame's upper-arm directions (dt > 0 starts a frame;
+  // dt = 0, a re-solve in the same frame, keeps the frame's start)
+  armRateBegin(dt) {
+    const rt = this._arate || (this._arate = { on: false, cap: 0, d0: {}, pel: null });
+    if (!(dt > 0)) return;
+    const tele = !rt.pel || rt.pel.distanceTo(this.mP.pelvis) > JOINT_LIMITS.teleport;
+    rt.pel = (rt.pel || v3()).copy(this.mP.pelvis);
+    rt.on = !!JOINT_LIMITS.rate && !tele && !!this._solvedOnce;
+    rt.cap = JOINT_LIMITS.rate * Math.PI / 180 * dt * 60;
+    for (const s of ['l', 'r']) (rt.d0[s] || (rt.d0[s] = v3())).copy(AY).applyQuaternion(this.mQ['upperarm_' + s]);
+    this._solvedOnce = true;
+  }
+  ikArmRaw(S, p, pole0, ang, s) {
     const ax = this._ax || (this._ax = v3()), pl = this._pl || (this._pl = v3());
     ax.subVectors(p, S); if (ax.lengthSq() < 1e-10) ax.set(0, -1, 0); ax.normalize();
     pl.copy(pole0).applyAxisAngle(ax, ang);
@@ -619,7 +771,28 @@ class Rig {
         if (Math.abs(ang2) > POLE_KEEP.step) pl.copy(a.applyAxisAngle(ax, Math.sign(ang2) * POLE_KEEP.step)).multiplyScalar(bl).addScaledVector(ax, pl.dot(ax));
       }
     }
+    // the elbow's bend range (JOINT_LIMITS elbow hi): a hand closer to the shoulder than the most
+    // bent arm reaches is met at that reach, along the same line (the solve's miss reports it)
+    const dm = this.elbowMinReach(), dd = p.distanceTo(S);
+    if (dd < dm && dd > 1e-6 && !JOINT_LIMITS.armPost) return ik2(S, (this._pmin || (this._pmin = v3())).subVectors(p, S).multiplyScalar(dm / dd).add(S), this.L.ua, this.L.la, pl, -1);
     return ik2(S, p, this.L.ua, this.L.la, pl, -1);
+  }
+  elbowMinReach() {
+    if (this._dmin !== undefined) return this._dmin;
+    const j = JOINT_LIMITS.joints.find((x) => x.name === 'elbow_l'), a = Math.PI - (j ? j.hi : 180) * Math.PI / 180, L1 = this.L.ua, L2 = this.L.la;
+    return (this._dmin = Math.sqrt(Math.max(0, L1 * L1 + L2 * L2 - 2 * L1 * L2 * Math.cos(a))) + 1e-4);
+  }
+  // shorten a forearm turn q (world, about the elbow; in place) so the elbow bends no further past its range
+  bendTurn(s, q) {
+    const j = JOINT_LIMITS.joints.find((x) => x.name === 'elbow_' + s); if (!j) return q;
+    const hi = j.hi * Math.PI / 180, U = this._bt0 || (this._bt0 = v3()), F = this._bt1 || (this._bt1 = v3()), F1 = this._bt2 || (this._bt2 = v3());
+    U.copy(AY).applyQuaternion(this.mQ['upperarm_' + s]); F.copy(AY).applyQuaternion(this.mQ['lowerarm_' + s]);
+    const b0 = Math.acos(clamp(U.dot(F), -1, 1)), lim = Math.max(hi, b0) + 1e-5;
+    if (Math.acos(clamp(U.dot(F1.copy(F).applyQuaternion(q)), -1, 1)) <= lim) return q;
+    const I = this._btI || (this._btI = new T.Quaternion()), q0 = (this._btq || (this._btq = new T.Quaternion())).copy(q);
+    let lo = 0, hi2 = 1;
+    for (let i = 0; i < 7; i++) { const m = (lo + hi2) / 2; q.slerpQuaternions(I, q0, m); if (Math.acos(clamp(U.dot(F1.copy(F).applyQuaternion(q)), -1, 1)) <= lim) lo = m; else hi2 = m; }
+    return q.slerpQuaternions(I, q0, lo);
   }
   // what an arm pose costs: depth in the body and in the other arm / the blade
   armCost(s, S, E, W) { return this.armPen(S, E, W, null, 0, ARM_CLEAR.margin) + this.armSelf(s, S, E, W); }
@@ -719,20 +892,109 @@ class Rig {
   solveArm(s, target, poleOverride, dt = 1 / 60) {
     const S = this.shoulder(s), pole0 = poleOverride || this.armPole(s, v3());
     const ang = poleOverride ? 0 : this.swivel(s, S, target.p, pole0, dt);
-    const r = this.ikArm(S, target.p, pole0, ang, poleOverride ? null : s);
+    const r = this.ikArm(S, target.p, pole0, ang, poleOverride ? null : s, s);
     this.commitArm(s, S, r, target.q);
     return r.T.distanceTo(target.p);
   }
   solveLeg(s, f) {
     const hip = this.restP['thigh_' + s].clone().applyQuaternion(this.mQ.pelvis).add(this.mP.pelvis);
-    const fwd = v3(Math.sin(f.yaw), 0, Math.cos(f.yaw));
-    const out = v3(Math.cos(f.yaw), 0, -Math.sin(f.yaw)).multiplyScalar(s === 'l' ? 0.18 : -0.18);
-    const pole = f.pole || fwd.add(out).add(v3(0, f.kneel ? -0.6 : 0, 0));
-    const r = ik2(hip, f.p, this.L.th, this.L.sh, pole, +1);
+    const pole = this.legPole(s, f, v3());
+    let r = ik2(hip, f.p, this.L.th, this.L.sh, pole, +1);
+    // the hip's range (HIP_ROM) inside the leg solve: the knee turns about the hip-ankle line to
+    // the nearest swivel that keeps the thigh in its cone; only when none can (the ankle too far
+    // out from under the hip) does the whole leg turn about the hip, the ankle with it.
+    // The kneel and a foot in the air (falls, the defeat) are left out.
+    const ls = this.legShift || (this.legShift = { l: 0, r: 0 }); ls[s] = 0;
+    if (HIP_ROM.on && !f.kneel && !f.air) r = this.hipRange(s, hip, f.p, pole, r);
     this.mQ['thigh_' + s].copy(qFromAxes(r.X, r.Y1, r.Z1)); this.mP['thigh_' + s].copy(hip);
     this.place('calf_' + s, qFromAxes(r.X, r.Y2, r.Z2));
     const qf = qAxis(AY, f.yaw).multiply(qAxis(AX, f.pitch || 0)).multiply(this.rmQ['foot_' + s]);
     this.place('foot_' + s, qf);
+  }
+  // rad the thigh direction d (unit, model) is past the hip's cone (HIP_ROM.cone about the thigh's
+  // rest direction in the pelvis frame); with `fix`, the direction on the cone's edge nearest d
+  hipEx(s, d, fix) {
+    const c = this._hipC || (this._hipC = {});
+    if (!c[s]) c[s] = AY.clone().applyQuaternion(this.rmQ['thigh_' + s]).applyQuaternion(this.rmQ.pelvis.clone().invert());
+    const t0 = (this._hipT || (this._hipT = v3())).copy(c[s]).applyQuaternion(this.mQ.pelvis);
+    const ex = Math.acos(clamp(d.dot(t0), -1, 1)) - HIP_ROM.cone * Math.PI / 180;
+    if (ex > 0 && fix) turnToward(d, t0, ex, fix);
+    return ex;
+  }
+  // how far (m) the pelvis must rise so that each leg fits the hip's range (0..HIP_ROM.lift; never so
+  // far that a leg would straighten past its reach)
+  hipLift(P) {
+    const hp = this._lhp || (this._lhp = v3()), pl = this._lpl || (this._lpl = v3()), Lmax = (this.L.th + this.L.sh) * 0.985;
+    let need = 0, top = HIP_ROM.lift;
+    const H0 = this._lh0 || (this._lh0 = { l: v3(), r: v3() });
+    // the most the pelvis may rise: until either leg is near straight
+    for (const s of ['l', 'r']) {
+      const f = P.foot[s]; if (!f) continue;
+      H0[s].copy(this.restP['thigh_' + s]).applyQuaternion(this.mQ.pelvis).add(this.mP.pelvis);
+      if (f.kneel || f.air) continue;
+      const dx = H0[s].x - f.p.x, dz = H0[s].z - f.p.z;
+      top = Math.min(top, Math.sqrt(Math.max(0, Lmax * Lmax - dx * dx - dz * dz)) - (H0[s].y - f.p.y));
+    }
+    top = Math.max(0, top);
+    for (const s of ['l', 'r']) {
+      const f = P.foot[s]; if (!f || f.kneel || f.air) continue;
+      const hip0 = H0[s];
+      this.legPole(s, f, pl);
+      const fits = (d) => { hp.copy(hip0); hp.y += d; return this.legFits(s, hp, f.p, pl); };
+      if (fits(need)) continue;
+      let hi = Math.max(need, top);
+      if (hi <= need || !fits(hi)) { need = Math.max(need, hi); continue; }
+      let lo = need;
+      for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+      need = hi;
+    }
+    return need;
+  }
+  // the knee's pole for foot target f ({yaw, kneel, pole})
+  legPole(s, f, out) {
+    if (f.pole) return out.copy(f.pole);
+    return out.set(Math.sin(f.yaw) + Math.cos(f.yaw) * (s === 'l' ? 0.18 : -0.18), f.kneel ? -0.6 : 0, Math.cos(f.yaw) - Math.sin(f.yaw) * (s === 'l' ? 0.18 : -0.18));
+  }
+  // can leg s, hip to ankle, stand within the hip's range by some knee swivel (pelvis as it is now)?
+  legFits(s, hip, foot, pole) {
+    const r = ik2(hip, foot, this.L.th, this.L.sh, pole, +1);
+    if (this.hipEx(s, r.Y1) <= 0) return true;
+    const ls = this.legShift || (this.legShift = { l: 0, r: 0 }), keep = ls[s];
+    this._hrProbe = true; this.hipRange(s, hip, foot, pole, r); const ok = this._hrFound; this._hrProbe = false;
+    ls[s] = keep;
+    return ok;
+  }
+  hipRange(s, hip, foot, pole, r) {
+    this._hrFound = true;
+    if (this.hipEx(s, r.Y1) <= 0) return r;
+    const ax = _rA.subVectors(foot, hip); if (ax.lengthSq() < 1e-10) return r; ax.normalize();
+    const e = _rB.subVectors(r.E, hip), a = e.dot(ax), pp0 = _rP.copy(e).addScaledVector(ax, -a), h = pp0.length();
+    const Y = _rY, pq = (this._hpq || (this._hpq = v3()));
+    let best = 0, bestEx = Infinity, found = null;
+    if (h > 1e-6) {
+      pp0.divideScalar(h); pq.crossVectors(ax, pp0);
+      const exAt = (phi) => { Y.copy(ax).multiplyScalar(a).addScaledVector(pp0, h * Math.cos(phi)).addScaledVector(pq, h * Math.sin(phi)).normalize(); return this.hipEx(s, Y); };
+      const st = HIP_ROM.step * Math.PI / 180, mx = HIP_ROM.swivel * Math.PI / 180;
+      for (let k = 0; k * st <= mx + 1e-9 && !found; k++) for (const sg of k ? [1, -1] : [1]) {
+        const phi = sg * k * st, ex = exAt(phi);
+        if (ex < bestEx) { bestEx = ex; best = phi; }
+        if (ex <= 0) { let lo = phi - sg * st, hi = phi; if (k) for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; if (exAt(m) <= 0) hi = m; else lo = m; } found = hi; break; }
+      }
+    }
+    const pl = this._hpl || (this._hpl = v3());
+    if (h > 1e-6) pl.copy(pp0).multiplyScalar(Math.cos(found ?? best)).addScaledVector(pq, Math.sin(found ?? best)); else pl.copy(pole);
+    this._hrFound = found !== null;
+    if (this._hrProbe) return r;
+    let r2 = ik2(hip, foot, this.L.th, this.L.sh, pl, +1);
+    if (found !== null) return r2;
+    // no knee swivel does: the leg (its shape kept) turns about the hip by the least turn that brings the thigh in
+    const fix = this._hfx || (this._hfx = v3());
+    if (this.hipEx(s, r2.Y1, fix) <= 0) return r2;
+    _rQ.setFromUnitVectors(r2.Y1, fix);
+    const ft = (this._hft || (this._hft = v3())).subVectors(r2.T, hip).applyQuaternion(_rQ).add(hip);
+    this.legShift[s] = ft.distanceTo(r2.T);
+    pl.applyQuaternion(_rQ);
+    return ik2(hip, ft, this.L.th, this.L.sh, pl, +1);
   }
   // full solve, sword-anchored: the master hand reaches for its slot, the sword
   // is re-derived from where that hand actually lands, then the other hand
@@ -746,12 +1008,20 @@ class Rig {
   // eased in fast and let go slowly; rig.armCorr = {l, r} reports it.
   solve(P) {
     const dt = clamp(P.dt || 1 / 60, 1e-4, 0.05); this._sdt = P.dt || 0;
+    this.armRateBegin(P.dt || 0);   // before the trunk moves: last frame's arms and pelvis
     // the trunk turns a little to bring forward a shoulder whose upper arm the
     // swivel cannot keep off the breastplate (a hand reaching across the body)
     const tw = this._tw || (this._tw = { want: 0, y: 0, v: 0 });
     const cy0 = P.chestYaw;
     if (ARM_CLEAR.on && tw.y) P.chestYaw = (cy0 || 0) + tw.y;
     this.solveTrunk(P);
+    // the hip's range (HIP_ROM): the pelvis rises, if it must, until both legs can stand within
+    // it (the fighter already plans its height so; this takes up what that plan approximates)
+    if (HIP_ROM.on && HIP_ROM.lift && P.foot) {
+      const lift = this.hipLift(P);
+      if (lift > 0) { P.pelvisP.y += lift; this.solveTrunk(P); }
+      this.pelvisLift = lift;
+    }
     P.chestYaw = cy0;
     const first = P.master === 'l' ? 'l' : 'r', second = first === 'r' ? 'l' : 'r';
     this.miss = this.miss || {};
@@ -824,15 +1094,18 @@ class Rig {
           if (tgt) { this.fistPts(tgt.p, tgt.q, [F[2], F[3]]); this.fistClear([F[2], F[3]], D2); }
         }
         pa.copy(t1.p).add(D1);
-        const r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first);
+        const r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first, first);
         res.set(0, 0, 0);
         let deep = this.armResidual(S[first], r1, res);
+        // the shoulder range's hand shift, solved together with the clearance (SHOULDER_ROM.clear)
+        const rc = SHOULDER_ROM.on && SHOULDER_ROM.shift && SHOULDER_ROM.clear;
+        if (rc) deep += this.romShift(first, S[first], r1, res);
         tgt = target2(r1.T, t1.q, tmpSw);
         if (tgt) {
           pb.copy(tgt.p); if (!pair) pb.add(D2);
-          const r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second);
-          if (pair) deep += this.armResidual(S[second], r2, res);
-          else deep += this.armResidual(S[second], r2, D2);
+          const r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second, second);
+          if (pair) deep += this.armResidual(S[second], r2, res) + (rc ? this.romShift(second, S[second], r2, res) : 0);
+          else deep += this.armResidual(S[second], r2, D2) + (rc ? this.romShift(second, S[second], r2, D2) : 0);
         }
         D1.add(res);
         if (D1.length() > ARM_CLEAR.maxHand) D1.setLength(ARM_CLEAR.maxHand);
@@ -862,13 +1135,43 @@ class Rig {
     }
     // solve and write: the master arm, the sword from its hand, the other arm
     pa.copy(t1.p).add(U[first]);
-    const r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first);
+    let r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first, first);
+    // the shoulder range (SHOULDER_ROM): an arm no elbow swivel can bring into range turns forward
+    // about its shoulder, the hand target with it. On a two-handed grip the shift moves the whole
+    // grip (the sword and both hands), whichever arm needs it, so no hand is pulled off the hilt.
+    // Continuous in the targets (zero at the boundary), so it is applied as found, not eased.
+    if (SHOULDER_ROM.on && SHOULDER_ROM.shift) {
+      const rs = this._rsh || (this._rsh = v3());
+      for (let it = 0; it < SHOULDER_ROM.iters; it++) {
+        rs.set(0, 0, 0);
+        let ex = this.romShift(first, S[first], r1, rs);
+        if (pair) {
+          const t2 = target2(r1.T, t1.q, tmpSw); pb.copy(t2.p).add(U[second]);
+          ex += this.romShift(second, S[second], this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second, second), rs);
+        }
+        if (ex <= 0) break;
+        // the shift may not take either hand on the grip out of reach (it gives up that part)
+        U[first].add(rs); if (on) this.keepReach(S, first, second, t1, U[first], pair ? target2 : null, tmpSw);
+        pa.copy(t1.p).add(U[first]);
+        r1 = this.ikArm(S[first], pa, pole0[first], a1, pole[first] ? null : first, first);
+      }
+    }
     this.commitArm(first, S[first], r1, t1.q);
     this.miss[first] = r1.T.distanceTo(pa);
     const hb = 'hand_' + first;
     const tg = target2(this.mP[hb], this.mQ[hb], sw);
     pb.copy(tg.p).add(U[second]);
-    const r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second);
+    let r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second, second);
+    // a hand not on the grip with the other: only that hand moves
+    if (SHOULDER_ROM.on && SHOULDER_ROM.shift && !pair) {
+      const rs = this._rsh2 || (this._rsh2 = v3());
+      for (let it = 0; it < SHOULDER_ROM.iters; it++) {
+        rs.set(0, 0, 0);
+        if (this.romShift(second, S[second], r2, rs) <= 0) break;
+        pb.add(rs); U[second].add(rs);
+        r2 = this.ikArm(S[second], pb, pole0[second], a2, pole[second] ? null : second, second);
+      }
+    }
     this.commitArm(second, S[second], r2, tg.q);
     this.miss[second] = r2.T.distanceTo(pb);
     // report: how far each hand was moved from where it was asked to be
@@ -912,10 +1215,23 @@ class Rig {
     const B = this._hbud || (this._hbud = {}), key = s + k, tot = k === 0 ? HARD.totUA : k === 1 ? HARD.totLA : HARD.totWrist;
     const left = tot - (B[key] || 0); if (left <= 1e-5) return 0;
     const q = this.turnFor(pivot, p, move, Math.min(cap, left));
+    if (k === 0 && SHOULDER_ROM.on && SHOULDER_ROM.contact) this.romTurn(s, q);
+    if (k === 1 && SHOULDER_ROM.on && SHOULDER_ROM.contact && !JOINT_LIMITS.armPost) this.bendTurn(s, q);
     const a = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1));
     B[key] = (B[key] || 0) + a;
     this.turnArm(s, k, q, pivot, sword);
     return a;
+  }
+  // an upper-arm turn q (world, in place) held to the shoulder range (SHOULDER_ROM): where it would
+  // take the humerus further out of range than it already is, the part that does is taken out (the
+  // turned direction moved back to the range's edge on its meridian); the rest of the turn stands
+  romTurn(s, q) {
+    const d0 = this._rt0 || (this._rt0 = v3()), d1 = this._rt1 || (this._rt1 = v3()), fx = this._rtf || (this._rtf = v3()), nr = !SHOULDER_ROM.contactRate;
+    d0.copy(AY).applyQuaternion(this.mQ['upperarm_' + s]);
+    const e0 = this.armLimEx(s, d0, null, nr);
+    if (this.armLimEx(s, d1.copy(d0).applyQuaternion(q), fx, nr) <= e0 + 1e-5) return q;
+    if (e0 > 1e-5) return q.identity();   // already out (upstream): no turn makes it worse
+    return q.premultiply(_rQ.setFromUnitVectors(d1, fx));
   }
   // the rotation about `pivot` that carries point p by `move`, its angle capped
   turnFor(pivot, p, move, cap) {
@@ -1126,13 +1442,130 @@ class Rig {
     // rebuild the arms from the filtered turns, down each chain from the shoulder
     for (const s of ['l', 'r']) {
       const u = 'upperarm_' + s, l = 'lowerarm_' + s, h = 'hand_' + s;
-      this.mQ[u].copy(F[u]).multiply(pre[u]);
+      // the filtered turn (it lags the contact push) is held to the shoulder range like the push itself
+      this.mQ[u].copy(pre[u]);
+      const fu = (this._hfu || (this._hfu = new T.Quaternion())).copy(F[u]);
+      if (SHOULDER_ROM.on && SHOULDER_ROM.contact) this.romTurn(s, fu);
+      this.mQ[u].premultiply(fu);
       this.place(l, this._hq3 = (this._hq3 || new T.Quaternion()).copy(F[l]).multiply(pre[l]));
       this.place(h, this._hq4 = (this._hq4 || new T.Quaternion()).copy(F[h]).multiply(pre[h]));
     }
     if (OUT_SMOOTH.post) this.smoothArms(ARM, dt, 'post');
     if (slot1) { this.swordQ.copy(this.mQ[hb]).multiply(swL.q); this.swordP.copy(swL.p).applyQuaternion(this.mQ[hb]).add(this.mP[hb]); }
+    // close the grip again, or let go. The turns above are filtered bone by bone,
+    // each arm on its own, so the second hand drifted off the hilt the master hand
+    // carries (median 15 cm; above the master hand, the grip's order crossed, in 22%
+    // of two-handed frames). Re-solve the second arm onto where it held the sword when
+    // this pass began, its elbow on the side the contact pass left it. Where that arm
+    // would sit in the body (deeper than GRIP_HOLD.release) the hand lets go instead:
+    // it keeps the contact pass's pose, off the hilt, and grips again once the closed
+    // arm has been clear for GRIP_HOLD.wait s. Between the two, each bone is blended,
+    // let go over GRIP_HOLD.releaseT s, regrip over GRIP_HOLD.regripT s.
+    if (carry && GRIP_HOLD.on) {
+      // the target is the second hand's own slot (not where it sat: once off, that would keep it off)
+      const gs = this._gs || (this._gs = { p: v3(), q: new T.Quaternion() });
+      if (GRIP_HOLD.aim > 0) { slotFrame(this.swordP, this.swordQ, slot2, gs); this.aimGrip(first, second, gs, dt); }
+      slotFrame(this.swordP, this.swordQ, slot2, gs); this.holdGrip(second, gs, S, dt);
+    }
     // (armSeg, which next frame's swivel search reads, keeps the soft solve's arms: no loop through this pass)
+  }
+  // two hands on one grip: the contact pass pushed the second arm out of the body,
+  // so turn the sword (and the master fist) about the master wrist toward where the
+  // second hand went, by GRIP_HOLD.aim of the way, at most aimMax rad: the grip
+  // gives with the arm instead of the hand leaving it. Followed in time (rise/fall)
+  // like the contact turns, so it never jumps.
+  aimGrip(first, second, carry, dt) {   // carry: the second hand's slot frame (world)
+    const hb = 'hand_' + first, M = this.mP[hb];
+    const a = (this._agA || (this._agA = v3())).copy(carry.p).sub(M);
+    const b = (this._agB || (this._agB = v3())).copy(this.mP['hand_' + second]).sub(M);
+    const q = this._agQ || (this._agQ = new T.Quaternion());
+    if (a.lengthSq() < 1e-6 || b.lengthSq() < 1e-6) q.identity();
+    else {
+      const full = this._agQ2 || (this._agQ2 = new T.Quaternion());
+      full.setFromUnitVectors(a.normalize(), b.normalize());
+      const an = 2 * Math.acos(clamp(Math.abs(full.w), 0, 1)), want = Math.min(an * GRIP_HOLD.aim, GRIP_HOLD.aimMax) * (this.gripAim === undefined ? 1 : this.gripAim);
+      q.identity().slerp(full, an > 1e-6 ? want / an : 0);
+    }
+    const F = this._agF || (this._agF = { l: new T.Quaternion(), r: new T.Quaternion() }), f = F[first];
+    const f0 = this._agF0 || (this._agF0 = new T.Quaternion()); f0.copy(f);
+    const ang = (x) => 2 * Math.acos(clamp(Math.abs(x.w), 0, 1));
+    if (dt > 0) f.slerp(q, 1 - Math.exp(-(ang(q) > ang(f) ? HARD.rise : HARD.fall) * dt));
+    // never into the body with the blade (torso, head, thighs: bladeSelf): the turn is cut
+    // back (bisection) to what keeps the blade out, or no deeper in than it is unturned
+    const sQ = this._agSQ || (this._agSQ = new T.Quaternion()), sP = this._agSP || (this._agSP = v3());
+    sQ.copy(this.swordQ); sP.copy(this.swordP);
+    const o = this._agBs || (this._agBs = {});
+    const bd = (qq) => {
+      this.swordQ.copy(sQ).premultiply(qq); this.swordP.copy(sP).sub(M).applyQuaternion(qq).add(M);
+      const r = this.bladeSelf(0, this.swordP, this.swordQ, o); return Math.max(r.torso.d, r.head.d, r.thigh.d, GRIP_HOLD.bladeArm ? r.arm.d : -1);
+    };
+    const tol = Math.max(0, bd(this._agI || (this._agI = new T.Quaternion())) + 1e-4);
+    const fa = this._agFa || (this._agFa = new T.Quaternion()); fa.copy(f);
+    if (bd(fa) > tol) {
+      const q1 = this._agQ3 || (this._agQ3 = new T.Quaternion()), qq = this._agQ4 || (this._agQ4 = new T.Quaternion());
+      q1.copy(fa); let lo = 0, hi = 1;
+      for (let i = 0; i < GRIP_HOLD.iters; i++) { const m = 0.5 * (lo + hi); qq.identity().slerp(q1, m); if (bd(qq) <= tol) lo = m; else hi = m; }
+      fa.identity().slerp(q1, lo);
+    }
+    // and never faster than aimRate rad/s (a cut-back is a move too, not a snap);
+    // dt = 0, a re-solve in the same frame: the held turn stays as it is
+    if (dt > 0) {
+      const dq = (this._agDq || (this._agDq = new T.Quaternion())).copy(f0).invert().multiply(fa), a0 = ang(dq), mx = GRIP_HOLD.aimRate * dt;
+      if (a0 > mx) fa.copy(f0).slerp(fa, mx / a0);
+      f.copy(fa);
+    } else fa.copy(f0);
+    this.swordQ.copy(sQ); this.swordP.copy(sP);
+    this.mQ[hb].premultiply(fa);
+    this.swordQ.premultiply(fa);
+    this.swordP.sub(M).applyQuaternion(fa).add(M);
+  }
+  holdGrip(s, carry, S, dt) {   // carry: the slot frame (world) the hand closes on
+    const U = 'upperarm_' + s, Lw = 'lowerarm_' + s, H = 'hand_' + s;
+    const A = this._ghA || (this._ghA = { u: new T.Quaternion(), l: new T.Quaternion(), h: new T.Quaternion() });
+    const B = this._ghB || (this._ghB = { u: new T.Quaternion(), l: new T.Quaternion(), h: new T.Quaternion() });
+    A.u.copy(this.mQ[U]); A.l.copy(this.mQ[Lw]); A.h.copy(this.mQ[H]);
+    const t = this._hst || (this._hst = { p: v3(), q: new T.Quaternion() });
+    t.q.copy(carry.q); t.p.copy(carry.p);
+    const pole = (this._hrp || (this._hrp = v3())).subVectors(this.mP[Lw], S[s]);
+    // (armSeg and elbowP, which next frame's solve reads, keep the soft solve's arm, as in hardSecond)
+    const sg = this.armSeg && this.armSeg[s], kE = sg && (this._ghE || (this._ghE = v3())).copy(sg.E), kW = sg && (this._ghW || (this._ghW = v3())).copy(sg.W);
+    const eb = this.elbowP && (this._ghEb || (this._ghEb = v3())).copy(this.elbowP[s]);
+    const rr = this.ikArm(S[s], t.p, pole, 0, s); this.commitArm(s, S[s], rr, t.q);
+    if (sg) { sg.E.copy(kE); sg.W.copy(kW); } if (eb) this.elbowP[s].copy(eb);
+    B.u.copy(this.mQ[U]); B.l.copy(this.mQ[Lw]); B.h.copy(this.mQ[H]);
+    // a blend k of the two (0: the contact pass's arm, off the hilt; 1: on it), placed
+    const pose = (k) => {
+      this.mQ[U].copy(A.u).slerp(B.u, k);
+      this.place(Lw, (this._ghq || (this._ghq = new T.Quaternion())).copy(A.l).slerp(B.l, k));
+      this.place(H, this._ghq.copy(A.h).slerp(B.h, k));
+    };
+    // how deep an arm sits in the body (and the other arm, with GRIP_HOLD.arms): deepest point
+    const depth = () => {
+      const ag = HARD.agg; HARD.agg = 'max';
+      const d = Math.max(this.armWorst(s, 0, GRIP_HOLD.arms).d, this.armWorst(s, 1, GRIP_HOLD.arms).d) - HARD.margin;
+      HARD.agg = ag; return d;
+    };
+    // the most of the way onto the hilt the arm can go while no deeper than `hold`
+    // (or than the contact pass left it, if that was deeper)
+    const dB = depth();
+    let kT = 1;
+    if (dB > GRIP_HOLD.hold) {
+      pose(0); const tol = Math.max(GRIP_HOLD.hold, depth() + 1e-4);
+      if (dB > tol) {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < GRIP_HOLD.iters; i++) { const m = 0.5 * (lo + hi); pose(m); if (depth() <= tol) lo = m; else hi = m; }
+        kT = lo;
+      }
+    }
+    // followed in time: the hand lets go within releaseT s, regrips over regripT s
+    const G = this.grip || (this.grip = { l: { g: 1, lets: 0 }, r: { g: 1, lets: 0 } }), g = G[s];
+    if (dt > 0) {
+      const was = g.g;
+      g.g = kT < g.g ? Math.max(kT, g.g - dt / GRIP_HOLD.releaseT) : Math.min(kT, g.g + dt / GRIP_HOLD.regripT);
+      if (was >= GRIP_HOLD.on_ && g.g < GRIP_HOLD.on_) g.lets++;
+    }
+    this.gripOn = this.gripOn || { l: 1, r: 1 }; this.gripOn[s] = g.g;
+    if (g.g >= 1) pose(1); else pose(g.g);
   }
   // The last word on smoothness: each arm bone's rotation, relative to its parent,
   // follows the solved one through a critically damped spring (OUT_SMOOTH.w), so
@@ -1172,7 +1605,11 @@ class Rig {
       // state keeps its lag, but carries the re-solve's change since this frame's solve
       if (dt > 0) tq.copy(par).multiply(st.q);
       else { dq.copy(tq).multiply(pi.copy(st.t).invert()).multiply(st.q); tq.copy(par).multiply(dq); }
-      if (n.startsWith('upperarm')) this.mQ[n].copy(tq); else this.place(n, tq);
+      if (n.startsWith('upperarm')) {
+        // the smoothed upper arm (it trails the solve) stays in the shoulder range
+        if (SHOULDER_ROM.on && SHOULDER_ROM.contact) { const dq2 = this._smR || (this._smR = new T.Quaternion()); dq2.copy(tq).multiply(pi.copy(this.mQ[n]).invert()); this.romTurn(n.slice(-1), dq2); tq.copy(dq2).multiply(this.mQ[n]); }
+        this.mQ[n].copy(tq);
+      } else this.place(n, tq);
     }
   }
   // the pauldron swing's via-direction (right arm, rest chest frame; x mirrored for the left):
@@ -1243,9 +1680,17 @@ class Rig {
 }
 
 // ============================================================================
-// Joint maximum range (Rig.clampJoints / Rig.jointExcess) -- hard anatomical
-// limits on the FINAL pose: after IK, hardCollide and smoothArms, before skinning.
+// Joint maximum range (Rig.clampJoints / Rig.jointExcess) -- hard anatomical limits.
 // One table. Angles in degrees. Every bone's Y is its length axis.
+// The ARM's limits are constraints of the arm solve, not clamps on its result: the shoulder's
+// swing cone and its turn rate (with SHOULDER_ROM's backward range, Rig.armLimEx) and the elbow's
+// bend (Rig.ikArmRaw's least reach, Rig.bendTurn in the contact pass) shape the elbow swivel and,
+// where the swivel cannot, the hand target (both hands and the sword together on a two-handed
+// grip). A clamp after the solve turned an arm's subtree, so it pulled a hand off the hilt.
+// `postFix` lists those old post-solve clamps; JOINT_LIMITS.armPost = 1 brings them (and the rate
+// cap, capArmRate) back in place of the solver's, for before/after measurement only. What is still
+// enforced on the finished pose: the trunk (spine, neck), the knee bend, and the elbow's hinge
+// plane, which only rolls the upper arm about its own axis (no hand, elbow or sword moves).
 //   ball:  cone (deg) of the child's Y about `center` (a model-space direction in
 //          the parent's rest frame, written for the left side, x mirrored on the
 //          right; null = the child's rest direction), twist [lo, hi] about the
@@ -1261,23 +1706,23 @@ class Rig {
 // solver that owns them: a wrist/forearm twist or wrist swing clamp turns the held sword off its
 // authored line (and broke grips: hand snaps x6, landed hits halved), and a hip clamp lifts a
 // planted foot. Those need the arm IK's swivel / grip choice (01 ikArm, owned elsewhere).
-// rate: the most the upper arm's direction may turn in one frame (deg per
-// 1/60 s, scaled by dt); `teleport` (m): a pelvis jump that lifts the cap.
+// rate: the most the upper arm's direction may turn in one frame (deg per 1/60 s, scaled by dt),
+// a constraint of the arm solve (Rig.armLimEx); `teleport` (m): a pelvis jump that lifts it.
 // ============================================================================
 const JOINT_LIMITS = window.JOINT_LIMITS = {
-  on: 1, rate: 30, planeRate: 25, teleport: 0.25,   // planeRate: deg per 60 Hz frame for the elbow-plane twist correction
+  on: 1, rate: 30, planeRate: 25, teleport: 0.25, armPost: 0,   // planeRate: deg per 60 Hz frame for the elbow-plane twist correction
   joints: [
     { name: 'spine', kind: 'ball', fix: ['swing', 'twist'], p: 'pelvis', c: 'spine_02', cone: 60, twist: [-50, 50] },
     { name: 'neck', kind: 'ball', fix: ['swing', 'twist'], p: 'spine_02', c: 'head', cone: 70, twist: [-80, 80] },
-    { name: 'shoulder_l', kind: 'ball', fix: ['swing'], p: 'spine_02', c: 'upperarm_l', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
-    { name: 'elbow_l', kind: 'hinge', fix: ['bend', 'plane'], planeChild: 0, p: 'upperarm_l', c: 'lowerarm_l', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
+    { name: 'shoulder_l', kind: 'ball', fix: [], postFix: ['swing'], p: 'spine_02', c: 'upperarm_l', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
+    { name: 'elbow_l', kind: 'hinge', fix: ['plane'], postFix: ['bend'], planeChild: 0, p: 'upperarm_l', c: 'lowerarm_l', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
     { name: 'wrist_l', kind: 'ball', fix: [], p: 'lowerarm_l', c: 'hand_l', cone: 85, twist: [-95, 95] },
-    { name: 'shoulder_r', kind: 'ball', fix: ['swing'], p: 'spine_02', c: 'upperarm_r', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
-    { name: 'elbow_r', kind: 'hinge', fix: ['bend', 'plane'], planeChild: 0, p: 'upperarm_r', c: 'lowerarm_r', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
+    { name: 'shoulder_r', kind: 'ball', fix: [], postFix: ['swing'], p: 'spine_02', c: 'upperarm_r', center: [0.8, -0.25, 0.55], cone: 125, twist: [-100, 100] },
+    { name: 'elbow_r', kind: 'hinge', fix: ['plane'], postFix: ['bend'], planeChild: 0, p: 'upperarm_r', c: 'lowerarm_r', flex: [0, 0, 1], hi: 150, plane: 20, twist: [-95, 95], fixParent: 1 },
     { name: 'wrist_r', kind: 'ball', fix: [], p: 'lowerarm_r', c: 'hand_r', cone: 85, twist: [-95, 95] },
-    { name: 'hip_l', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_l', center: [0.12, -0.75, 0.65], cone: 85, twist: [-45, 45] },
+    { name: 'hip_l', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_l', center: null, cone: 30, twist: [-45, 45] },
     { name: 'knee_l', kind: 'hinge', fix: ['bend'], p: 'thigh_l', c: 'calf_l', flex: [0, 0, -1], hi: 150, plane: 15, twist: [-35, 35], fixParent: 0 },
-    { name: 'hip_r', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_r', center: [0.12, -0.75, 0.65], cone: 85, twist: [-45, 45] },
+    { name: 'hip_r', kind: 'ball', fix: [], p: 'pelvis', c: 'thigh_r', center: null, cone: 30, twist: [-45, 45] },
     { name: 'knee_r', kind: 'hinge', fix: ['bend'], p: 'thigh_r', c: 'calf_r', flex: [0, 0, -1], hi: 150, plane: 15, twist: [-35, 35], fixParent: 0 },
   ],
 };
@@ -1350,7 +1795,7 @@ const JOINT_LIMITS = window.JOINT_LIMITS = {
       const o = {}, q = _jq3;
       for (const e of this.jointSetup()) {
         const j = e.j;
-        const F = j.fix || [];
+        const F = JOINT_LIMITS.armPost ? (j.fix || []).concat(j.postFix || []) : (j.fix || []);
         if (j.kind === 'hinge') {
           const Yp = v3(0, 1, 0).applyQuaternion(this.mQ[j.p]);
           // 1. the bend out of the hinge plane: the parent turns about its own axis (free for the chain's end)
@@ -1391,7 +1836,7 @@ const JOINT_LIMITS = window.JOINT_LIMITS = {
         if (F.includes('twist') && tw !== o.twist) { q.setFromAxisAngle(v3(0, 1, 0).applyQuaternion(this.mQ[j.c]), tw - o.twist); this.jointTurn(e, q); }
       }
       // last, so the rendered upper arm never turns faster than the cap (the limits above included)
-      this.capArmRate(dt);
+      if (JOINT_LIMITS.armPost) this.capArmRate(dt);
     },
     // no wrong-side bend this frame: a rate-limited plane correction left from earlier frames
     // eases back to none at the same rate rather than dropping out in one frame
